@@ -194,6 +194,7 @@ function nearest(list,point,exclude=null){
 }
 function givePossession(side,player=null){
   possession=side;
+  ball.looseControlAssigned=false;
   controls.setActionMode(side==='away');
   const team=teamFor(side);
   const receiver=player||team[0];
@@ -226,6 +227,7 @@ function shoot(power=.7, shooter=ball.owner){
   setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
 function launchBall(x,y,target,isShot,points=2,made=false){
+  ball.looseControlAssigned=false;
   ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
   ball.flight=.72;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
   ball.target=target;ball.shot=isShot;ball.points=points;ball.made=made;ball.z=0;
@@ -309,29 +311,53 @@ function updateAI(dt){
   const carrier=ball.owner;
   if(possession==='away'&&carrier){
     aiTimer-=dt;
-    // The ball handler advances toward the basket, while teammates create passing lanes.
+    // Away offense advances toward its basket and spreads its four teammates into passing lanes.
     movePlayer(carrier,carrier.x-100,270,dt,1);
-    away.forEach((p,i)=>{if(p!==carrier){const spot=awaySpots[i];movePlayer(p,Math.max(175,spot[0]-65),spot[1],dt,.82);}});
+    away.forEach((p,i)=>{
+      if(p===carrier)return;
+      const lane=i%2===0?-1:1;
+      const targetX=clamp(carrier.x+65-(Math.floor(i/2)*45),155,760);
+      const targetY=clamp(270+lane*(92+Math.floor(i/2)*42),75,465);
+      movePlayer(p,targetX,targetY,dt,.82);
+    });
+    // Every home defender tracks an opposing player; the user controls the nearest defender.
+    home.forEach((defender,i)=>{
+      const mark=away[i]||carrier;
+      const gap=mark===carrier?30:22;
+      const targetX=clamp(mark.x+gap,45,915);
+      const targetY=clamp(mark.y+(i%2===0?-12:12),55,485);
+      if(defender!==controlled)movePlayer(defender,targetX,targetY,dt,.88);
+    });
     if(aiTimer<=0){
       aiTimer=1.15+Math.random()*.85;
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
       if(d<330&&Math.random()<.48){shoot(.65,carrier);}
       else{
-        const receiver=nearest(away,carrier);
+        const receiver=away.filter(p=>p!==carrier).reduce((best,p)=>!best||distance(p,hoop)<distance(best,hoop)?p:best,null);
         if(receiver){launchBall(receiver.x,receiver.y,receiver,false);setMessage('THEY PASS!');}
       }
     }
-  }else if(possession==='home'){
-    away.forEach((p,i)=>{
-      const mark=home[i]||controlled;
-      movePlayer(p,clamp(mark.x+24,60,900),mark.y,dt,.9);
+  }else if(possession==='home'&&carrier){
+    // Home teammates move into useful lanes ahead of and around the ball handler.
+    home.forEach((p,i)=>{
+      if(p===carrier)return;
+      const lane=i%2===0?-1:1;
+      const targetX=clamp(carrier.x+75+(Math.floor(i/2)*38),95,825);
+      const targetY=clamp(270+lane*(88+Math.floor(i/2)*45),70,470);
+      movePlayer(p,targetX,targetY,dt,.72);
     });
-    home.forEach((p,i)=>{if(p!==controlled&&p!==ball.owner){const spot=homeSpots[i];movePlayer(p,spot[0]+70,spot[1],dt,.65);}});
+    // Opposing defenders stay attached to their assignments and shift with the offense.
+    away.forEach((defender,i)=>{
+      const mark=home[i]||carrier;
+      movePlayer(defender,clamp(mark.x-25,45,915),clamp(mark.y+(i%2===0?-10:10),55,485),dt,.9);
+    });
   }
-  if(possession==='away'){
-    // Automatically select the nearest defender, then let the joystick take over.
-    const closest=nearest(home,ball.owner||ball);
-    if(closest&&(!controlled||distance(closest,ball.owner||ball)<distance(controlled,ball.owner||ball)))controlled=closest;
+  // When the ball is loose on the floor, select the nearest home player once.
+  // Do not keep changing the selected player while the user is steering them.
+  if(!ball.owner&&ball.flight<=0&&!ball.looseControlAssigned){
+    const closest=nearest(home,ball);
+    if(closest)controlled=closest;
+    ball.looseControlAssigned=true;
   }
 }
 function update(dt){
@@ -343,17 +369,17 @@ function update(dt){
   if(remaining<=0){running=false;setInGameMenu(false);controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE WITH JOYSTICK • TAP PASS OR SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
-  if(possession==='home'){
-    if(ball.owner===controlled){
-      controlled.x=clamp(controlled.x+move.x*155*dt,55,820);
+  if(controlled){
+    const looseOnFloor=!ball.owner&&ball.flight<=0;
+    const userHasBall=possession==='home'&&ball.owner===controlled;
+    const userIsDefending=possession==='away';
+    if(userHasBall||userIsDefending||looseOnFloor){
+      controlled.x=clamp(controlled.x+move.x*155*dt,55,905);
       controlled.y=clamp(controlled.y+move.y*155*dt,65,475);
       if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
-    }else if(ball.owner){
+    }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
     }
-    home.forEach(p=>{if(p!==controlled&&p!==ball.owner){const i=home.indexOf(p);movePlayer(p,homeSpots[i][0]+65,homeSpots[i][1],dt,.7);}});
-  }else{
-    if(controlled){controlled.x=clamp(controlled.x+move.x*155*dt,55,905);controlled.y=clamp(controlled.y+move.y*155*dt,65,475);}
   }
   updateAI(dt);
   checkInjuryRisk(dt);
