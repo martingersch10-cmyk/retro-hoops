@@ -1,0 +1,651 @@
+import { createControls } from './controls.js';
+import { TEAMS, EASTERN_CONFERENCE, WESTERN_CONFERENCE, getLineup } from './teams.js';
+
+const canvas = document.getElementById('court');
+const ctx = canvas.getContext('2d');
+const ui = {
+  home: document.getElementById('home-score'), away: document.getElementById('away-score'),
+  clock: document.getElementById('clock'), period: document.getElementById('period'),
+  homeName: document.getElementById('home-name'), awayName: document.getElementById('away-name'),
+  overlay: document.getElementById('overlay'), pause: document.getElementById('pause-overlay'),
+  hint: document.getElementById('hint'), status: document.getElementById('status')
+};
+const W = 960, H = 540;
+let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining = 120;
+let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
+const homeTeam = TEAMS[0], awayTeam = TEAMS[1];
+const leagueInfo = { teams: TEAMS.length, eastern: EASTERN_CONFERENCE.length, western: WESTERN_CONFERENCE.length };
+const lineup = getLineup(homeTeam);
+ui.homeName.textContent = `${homeTeam.city.toUpperCase()} ${homeTeam.name.toUpperCase()}`;
+ui.awayName.textContent = `${awayTeam.city.toUpperCase()} ${awayTeam.name.toUpperCase()}`;
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  scale = Math.min(canvas.width / W, canvas.height / H);
+  ctx.setTransform(scale, 0, 0, scale, (canvas.width - W * scale) / 2, (canvas.height - H * scale) / 2);
+}
+window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe(canvas);
+resize();
+
+const homeSpots = [[180,270],[270,150],[270,390],[365,205],[365,335]];
+const awaySpots = [[780,270],[690,150],[690,390],[595,205],[595,335]];
+const positions = ['PG','SG','SF','PF','C'];
+function createPlayerStats(index) {
+  return {
+    stamina: 92 - index * 2, condition: 100,
+    strength: [66,70,75,82,90][index] || 72,
+    height: [74,77,79,81,83][index] || 78,
+    finishing: [72,78,82,84,86][index] || 75,
+    shooting: [86,84,78,70,64][index] || 75,
+    morale: 75, salary: 550000 + index * 95000, injury: null, injuryDaysRemaining: 0, xp: 0, xpLevel: 1, potential: 3 + (index % 3), minutesPlayed: 0
+  };
+}
+const coaching = {
+  headCoach: { name: 'Head Coach', level: 1, xp: 0, salary: 1250000, practiceIntensity: 2 },
+  trainer: { name: 'Athletic Trainer', level: 1, xp: 0, salary: 425000 },
+  day: 1, gamesCompleted: 0
+};
+function xpNeeded(level){ return level * 100; }
+function addPlayerXP(player, amount){
+  const a=player.stats;
+  if(a.xpLevel>=a.potential)return 0;
+  a.xp+=Math.max(0,Math.round(amount));
+  let levels=0;
+  while(a.xp>=xpNeeded(a.xpLevel)&&a.xpLevel<a.potential){a.xp-=xpNeeded(a.xpLevel);a.xpLevel++;levels++;}
+  if(a.xpLevel>=a.potential)a.xp=0;
+  if(levels){
+    const growth=['shooting','finishing','strength'];
+    const attribute=growth[(player.number+levels)%growth.length];
+    a[attribute]=Math.min(99,a[attribute]+levels);
+    a.morale=Math.min(100,a.morale+2*levels);
+  }
+  return levels;
+}
+function awardGameDevelopment(){
+  coaching.gamesCompleted++;
+  coaching.headCoach.xp+=25+Math.round(coaching.headCoach.level*8);
+  while(coaching.headCoach.xp>=coaching.headCoach.level*150){
+    coaching.headCoach.xp-=coaching.headCoach.level*150;coaching.headCoach.level++;
+  }
+  home.concat(benchPlayers).forEach(player=>{
+    const minutes=player.stats.minutesPlayed||0;
+    const intensityBonus=1+(coaching.headCoach.practiceIntensity-1)*.08;
+    const earned=minutes*8*(1+coaching.headCoach.level*.12)*intensityBonus;
+    const levels=addPlayerXP(player,earned);
+    if(levels)player.stats.lastDevelopment='LEVEL UP';
+    player.stats.morale=clamp(player.stats.morale+(homeScore>=awayScore?2:-2),0,100);
+  });
+  coaching.trainer.xp+=12;
+  while(coaching.trainer.xp>=coaching.trainer.level*180){
+    coaching.trainer.xp-=coaching.trainer.level*180;coaching.trainer.level++;
+  }
+}
+function practiceTeam(){
+  if(running){setMessage('PRACTICE IS AVAILABLE BETWEEN GAMES');return;}
+  const intensity=coaching.headCoach.practiceIntensity;
+  home.concat(benchPlayers).forEach(player=>{
+    const a=player.stats;
+    if(a.injuryDaysRemaining>0)return;
+    const earned=(8+coaching.headCoach.level*2)*intensity;
+    addPlayerXP(player,earned);
+    a.condition=Math.max(35,a.condition-(2.5+intensity*2));
+    a.stamina=Math.max(25,a.stamina-(3+intensity*3));
+  });
+  coaching.headCoach.xp+=5*intensity;
+  setMessage('PRACTICE COMPLETE · INTENSITY '+intensity);
+  renderCoachPanel();
+}
+function takeRestDay(){
+  if(running){setMessage('REST DAYS ARE AVAILABLE BETWEEN GAMES');return;}
+  coaching.day++;
+  const recovery=10+coaching.trainer.level*5;
+  home.concat(benchPlayers,away).forEach(player=>{
+    player.stats.condition=Math.min(100,player.stats.condition+recovery);
+    player.stats.stamina=Math.min(100,player.stats.stamina+recovery*1.4);
+    if(player.stats.injuryDaysRemaining>0){
+      const daysRecovered=1+Math.floor((coaching.trainer.level-1)/3);
+      player.stats.injuryDaysRemaining=Math.max(0,player.stats.injuryDaysRemaining-daysRecovered);
+      if(player.stats.injuryDaysRemaining===0)player.stats.injury=null;
+    }
+  });
+  coaching.trainer.xp+=8;
+  while(coaching.trainer.xp>=coaching.trainer.level*180){
+    coaching.trainer.xp-=coaching.trainer.level*180;coaching.trainer.level++;
+  }
+  setMessage('REST DAY · TEAM RECOVERED');
+  renderCoachPanel();
+}
+
+const injuryTypes = [
+  { name:'Ankle sprain', min:1, max:3 },
+  { name:'Knee soreness', min:1, max:4 },
+  { name:'Wrist injury', min:1, max:2 },
+  { name:'Muscle strain', min:2, max:5 }
+];
+function injurePlayer(player){
+  if(!player||player.stats.injuryDaysRemaining>0)return;
+  const type=injuryTypes[Math.floor(Math.random()*injuryTypes.length)];
+  const days=type.min+Math.floor(Math.random()*(type.max-type.min+1));
+  player.stats.injury=type.name;
+  player.stats.injuryDaysRemaining=days;
+  player.stats.condition=Math.max(20,player.stats.condition-12);
+  player.stats.morale=Math.max(0,player.stats.morale-4);
+  setMessage(player.name.toUpperCase()+' INJURED · '+days+' DAYS');
+  if(home.includes(player)){
+    const slot=home.indexOf(player);
+    const reserveIndex=benchPlayers.findIndex(reserve=>reserve.stats.injuryDaysRemaining===0);
+    if(reserveIndex>=0)makeSubstitution(slot,reserveIndex);
+    else setMessage('INJURY: '+player.name.toUpperCase()+' OUT · SHORT-HANDED');
+  }
+  renderManagementPanel();
+}
+function checkInjuryRisk(dt){
+  home.forEach(player=>{
+    const a=player.stats;
+    if(!player.movingThisFrame||a.injuryDaysRemaining>0)return;
+    const fatigueRisk=Math.max(0,(35-a.stamina)/35)+Math.max(0,(65-a.condition)/65);
+    const chancePerSecond=.00015+fatigueRisk*.004;
+    if(Math.random()<chancePerSecond*dt)injurePlayer(player);
+  });
+}
+function prepareHealthyLineup(){
+  home.forEach((player,slot)=>{
+    if(player.stats.injuryDaysRemaining>0){
+      const reserveIndex=benchPlayers.findIndex(reserve=>reserve.stats.injuryDaysRemaining===0);
+      if(reserveIndex>=0)makeSubstitution(slot,reserveIndex);
+    }
+  });
+  return home.filter(player=>player.stats.injuryDaysRemaining===0).length===5;
+}
+
+function makeTeam(spots, color, dark, side, roster) {
+  return spots.map(([x,y],i)=>({
+    x,y,homeX:x,homeY:y,r:17,speed:side==='home'?1:0.88,color,dark,
+    number:[3,7,11,21,24][i],name:roster[i],side,dx:0,dy:0,hasBall:false,
+    position:positions[i],stats:createPlayerStats(i),movingThisFrame:false
+  }));
+}
+const home = makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);
+const away = makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster);
+let controlled = home[0];
+let ball = {x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2};
+let possession = 'home';
+let move = {x:0,y:0};
+
+const controls = createControls(canvas,{
+  onMove:(x,y)=>{move={x,y};},
+  onPass:()=>{if(!running||paused)return; if(possession==='home')passBall();else attemptSteal();},
+  onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();}
+});
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function teamFor(side){return side==='home'?home:away;}
+function opponent(side){return side==='home'?'away':'home';}
+function hoopFor(side){return side==='home'?{x:850,y:270}:{x:110,y:270};}
+function setMessage(t){ui.hint.textContent=t;messageTimer=1.7;}
+function nearest(list,point,exclude=null){
+  return list.filter(p=>p!==exclude).reduce((best,p)=>!best||distance(p,point)<distance(best,point)?p:best,null);
+}
+function givePossession(side,player=null){
+  possession=side;
+  const team=teamFor(side);
+  const receiver=player||team[0];
+  ball.owner=receiver;ball.flight=0;ball.z=0;ball.shot=false;
+  ball.x=receiver.x;ball.y=receiver.y-18;
+  team.forEach(p=>p.hasBall=p===receiver);
+  if(side==='home'){
+    controlled=receiver;
+    setMessage('YOUR BALL — ATTACK!');
+  }else{
+    controlled=nearest(home,receiver);
+    setMessage('DEFEND! TRY TO WIN IT BACK!');
+  }
+}
+function passBall(){
+  if(!ball.owner||ball.owner.side!=='home'||ball.flight>0)return;
+  const options=home.filter(p=>p!==ball.owner);
+  const receiver=options.reduce((best,p)=>!best||distance(p,controlled)<distance(best,controlled)?p:best,null);
+  launchBall(receiver.x,receiver.y,receiver,false,2);
+  setMessage('PASS!');
+}
+function shoot(power=.7, shooter=ball.owner){
+  if(!shooter||ball.owner!==shooter||ball.flight>0)return;
+  const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);
+  const accuracy=clamp(.84-d/1250+power*.10,.30,.90);
+  const made=Math.random()<accuracy;
+  const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
+  const points=d>285?3:2;
+  launchBall(target.x,target.y,null,true,points,made);
+  setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
+}
+function launchBall(x,y,target,isShot,points=2,made=false){
+  ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
+  ball.flight=.72;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
+  ball.target=target;ball.shot=isShot;ball.points=points;ball.made=made;ball.z=0;
+}
+function attemptSteal(){
+  if(possession!=='away'||!ball.owner||stealCooldown>0)return;
+  const defender=controlled;
+  const carrier=ball.owner;
+  if(distance(defender,carrier)<43){
+    stealCooldown=1.1;
+    if(Math.random()<.48){
+      givePossession('home',defender);setMessage('STEAL! GREAT DEFENSE!');
+    }else setMessage('REACH-IN — STAY WITH THEM!');
+  }else setMessage('GET CLOSER TO THE BALL!');
+}
+function attemptBlock(){
+  if(possession!=='away'||!ball.owner||stealCooldown>0)return;
+  const defender=controlled,carrier=ball.owner;
+  if(distance(defender,carrier)<58){
+    stealCooldown=1;
+    if(Math.random()<.24){setMessage('BLOCKED! LOOSE BALL!');launchBall(carrier.x+(Math.random()-.5)*100,carrier.y+(Math.random()-.5)*80,null,false);}
+    else setMessage('CONTESTED SHOT!');
+  }else setMessage('MOVE CLOSER TO CONTEST!');
+}
+function updateBall(dt){
+  if(ball.owner){
+    ball.x=ball.owner.x;ball.y=ball.owner.y-18;ball.z=0;return;
+  }
+  if(ball.flight>0){
+    ball.flight-=dt;
+    const t=clamp(1-ball.flight/.72,0,1);
+    ball.x=ball.start.x+(ball.end.x-ball.start.x)*t;
+    ball.y=ball.start.y+(ball.end.y-ball.start.y)*t;
+    ball.z=Math.sin(t*Math.PI)*95;
+    if(ball.flight<=0){
+      ball.z=0;
+      if(ball.shot){
+        if(ball.made){
+          if(possession==='home'){homeScore+=ball.points;ui.home.textContent=homeScore;givePossession('away');}
+          else{awayScore+=ball.points;ui.away.textContent=awayScore;givePossession('home');}
+          setMessage(ball.points===3?'THREE POINTER!':'BUCKET!');
+        }else{
+          setMessage('MISSED — GET THE REBOUND!');
+          ball.shot=false;
+          ball.x=clamp(ball.x+(Math.random()-.5)*70,55,905);
+          ball.y=clamp(ball.y+(Math.random()-.5)*70,55,485);
+          const rebounder=nearest(home.concat(away),ball);
+          ball.looseTarget=rebounder;
+        }
+      }else if(ball.target){
+        givePossession(ball.target.side,ball.target);
+      }else{
+        const rebounder=nearest(home.concat(away),ball);
+        if(rebounder)givePossession(rebounder.side,rebounder);
+      }
+      ball.target=null;
+    }
+    return;
+  }
+  if(!ball.owner){
+    const rebounder=ball.looseTarget||nearest(home.concat(away),ball);
+    if(rebounder&&distance(rebounder,ball)<25){givePossession(rebounder.side,rebounder);ball.looseTarget=null;}
+  }
+}
+function movePlayer(p,tx,ty,dt,factor=1){
+  const dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy)||1;
+  const fatigue=.72+(p.stats.stamina/100)*.28;
+  const conditionFactor=.75+(p.stats.condition/400);
+  const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt);
+  p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);
+  if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
+}
+function updateAI(dt){
+  const carrier=ball.owner;
+  if(possession==='away'&&carrier){
+    aiTimer-=dt;
+    // The ball handler advances toward the basket, while teammates create passing lanes.
+    movePlayer(carrier,carrier.x-100,270,dt,1);
+    away.forEach((p,i)=>{if(p!==carrier){const spot=awaySpots[i];movePlayer(p,Math.max(175,spot[0]-65),spot[1],dt,.82);}});
+    if(aiTimer<=0){
+      aiTimer=1.15+Math.random()*.85;
+      const hoop=hoopFor('away'),d=distance(carrier,hoop);
+      if(d<330&&Math.random()<.48){shoot(.65,carrier);}
+      else{
+        const receiver=nearest(away,carrier);
+        if(receiver){launchBall(receiver.x,receiver.y,receiver,false);setMessage('THEY PASS!');}
+      }
+    }
+  }else if(possession==='home'){
+    away.forEach((p,i)=>{
+      const mark=home[i]||controlled;
+      movePlayer(p,clamp(mark.x+24,60,900),mark.y,dt,.9);
+    });
+    home.forEach((p,i)=>{if(p!==controlled&&p!==ball.owner){const spot=homeSpots[i];movePlayer(p,spot[0]+70,spot[1],dt,.65);}});
+  }
+  if(possession==='away'){
+    // Automatically select the nearest defender, then let the joystick take over.
+    const closest=nearest(home,ball.owner||ball);
+    if(closest&&(!controlled||distance(closest,ball.owner||ball)<distance(controlled,ball.owner||ball)))controlled=closest;
+  }
+}
+function update(dt){
+  if(!running||paused)return;
+  home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
+  home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
+  elapsed+=dt;remaining=Math.max(0,120-elapsed);
+  ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
+  if(remaining<=0){running=false;awardGameDevelopment();setMessage(homeScore>=awayScore?'FINAL — BEES WIN!':'FINAL — STARS WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
+  if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE • TAP TO PASS • SWIPE UP TO SHOOT';}
+  stealCooldown=Math.max(0,stealCooldown-dt);
+  if(possession==='home'){
+    if(ball.owner===controlled){
+      controlled.x=clamp(controlled.x+move.x*155*dt,55,820);
+      controlled.y=clamp(controlled.y+move.y*155*dt,65,475);
+      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
+    }else if(ball.owner){
+      movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
+    }
+    home.forEach(p=>{if(p!==controlled&&p!==ball.owner){const i=home.indexOf(p);movePlayer(p,homeSpots[i][0]+65,homeSpots[i][1],dt,.7);}});
+  }else{
+    if(controlled){controlled.x=clamp(controlled.x+move.x*155*dt,55,905);controlled.y=clamp(controlled.y+move.y*155*dt,65,475);}
+  }
+  updateAI(dt);
+  checkInjuryRisk(dt);
+  updateBall(dt);
+  home.concat(away).forEach(p=>{if(!p.movingThisFrame)p.stats.stamina=Math.min(100,p.stats.stamina+dt*.55);});
+}
+function drawCourt(){
+  ctx.fillStyle='#c98449';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#d7975b';ctx.fillRect(22,22,W-44,H-44);
+  ctx.strokeStyle='#f5d7a5';ctx.lineWidth=4;ctx.strokeRect(24,24,W-48,H-48);
+  ctx.beginPath();ctx.moveTo(W/2,24);ctx.lineTo(W/2,H-24);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,82,0,Math.PI*2);ctx.stroke();
+  ctx.strokeRect(24,150,170,240);ctx.strokeRect(W-194,150,170,240);
+  ctx.beginPath();ctx.arc(194,270,150,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W-194,270,150,Math.PI/2,Math.PI*1.5);ctx.stroke();
+  ctx.fillStyle='#f6e4bd';ctx.fillRect(15,247,10,46);ctx.fillRect(W-25,247,10,46);
+  ctx.strokeStyle='#f9e7c9';ctx.lineWidth=5;
+  ctx.beginPath();ctx.arc(33,270,18,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W-33,270,18,Math.PI/2,Math.PI*1.5);ctx.stroke();
+  ctx.fillStyle='#fff4d9';ctx.font='900 17px "Barlow Condensed"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,48);
+}
+function drawPlayer(p){
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.fillStyle='#39291f55';ctx.beginPath();ctx.ellipse(0,16,18,7,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=p.dark;ctx.fillRect(-13,-2,26,22);
+  ctx.fillStyle=p.color;ctx.fillRect(-14,-6,28,22);
+  ctx.fillStyle='#e7ad83';ctx.beginPath();ctx.arc(0,-17,11,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#382b29';ctx.fillRect(-9,-26,18,5);
+  ctx.fillStyle=p.dark;ctx.font='bold 10px "DM Mono"';ctx.textAlign='center';ctx.fillText(p.number,0,9);
+  if(p===controlled){ctx.strokeStyle='#fff4a6';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-3,22,0,Math.PI*2);ctx.stroke();}
+  ctx.restore();
+}
+function render(){
+  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();
+  [...home,...away].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
+  ctx.save();ctx.translate(ball.x,ball.y-ball.z);
+  ctx.fillStyle='#6b321d';ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#f6bd73';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(8,0);ctx.moveTo(0,-8);ctx.lineTo(0,8);ctx.stroke();ctx.restore();
+  ctx.restore();
+}
+function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+document.getElementById('start-btn').addEventListener('click',()=>{
+  if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
+  homeScore=0;awayScore=0;elapsed=0;remaining=120;home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
+  home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
+  away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
+  controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
+  givePossession('home',controlled);running=true;paused=false;
+  ui.overlay.classList.add('hidden');ui.pause.classList.add('hidden');setMessage('TIP OFF!');
+});
+document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;ui.pause.classList.remove('hidden');});
+document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;ui.pause.classList.add('hidden');});
+ui.status.textContent='READY';
+
+
+// MANUAL SIXTH-MAN SUBSTITUTIONS
+const subStyle = document.createElement('style');
+subStyle.textContent = `
+  #bench-toggle{position:fixed;z-index:30;top:72px;right:12px;border:2px solid #f6e4bd;background:#182b2b;color:#fff4d9;padding:10px 15px;font:900 13px Arial,sans-serif;letter-spacing:1px;border-radius:8px;box-shadow:0 3px 0 #0c1718}
+  #bench-panel{position:fixed;z-index:29;top:116px;right:12px;width:min(290px,calc(100vw - 24px));max-height:58vh;overflow:auto;background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:12px;box-shadow:0 8px 28px #0009;display:none;font:14px Arial,sans-serif}
+  #bench-panel.open{display:block}
+  #bench-panel h3{margin:0 0 8px;font-size:16px;letter-spacing:1px}
+  #bench-panel .bench-status{padding:8px;background:#243b38;border-radius:6px;margin-bottom:10px;line-height:1.4}
+  #bench-panel .sub-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #ffffff22}
+  #bench-panel .sub-row small{display:block;color:#c5c9b7;margin-top:3px}
+  #bench-panel button{background:#e8c77b;color:#172323;border:0;border-radius:6px;padding:7px 9px;font-weight:800}
+  #bench-panel .close-bench{width:100%;margin-top:10px;background:#38504a;color:#fff4d9}
+  @media(max-width:520px){#bench-toggle{top:66px;right:8px;padding:8px 11px}#bench-panel{top:108px;right:8px}}
+`;
+document.head.appendChild(subStyle);
+const benchToggle = document.createElement('button');
+benchToggle.id = 'bench-toggle';
+benchToggle.type = 'button';
+benchToggle.textContent = 'BENCH / SUBS';
+benchToggle.setAttribute('aria-label','Open substitutions');
+document.body.appendChild(benchToggle);
+const benchPanel = document.createElement('section');
+benchPanel.id = 'bench-panel';
+benchPanel.setAttribute('aria-label','Team substitutions');
+document.body.appendChild(benchPanel);
+
+const lineupPositions = ['PG','SG','SF','PF','C'];
+let benchPlayers = homeTeam.roster.slice(5,8).map((name,index)=>({
+  ...home[0],x:0,y:0,homeX:0,homeY:0,number:30+index,name,position:'RESERVE',
+  stats:{...createPlayerStats(5+index),salary:725000+index*125000},hasBall:false
+}));
+let selectedSubSlot = 0;
+function teamPayroll(){return home.reduce((sum,p)=>sum+p.stats.salary,0)+benchPlayers.reduce((sum,p)=>sum+p.stats.salary,0)+coaching.headCoach.salary+coaching.trainer.salary;}
+function renderBenchPanel() {
+  benchPanel.replaceChildren();
+  const heading=document.createElement('h3');heading.textContent='TEAM SUBSTITUTIONS';benchPanel.appendChild(heading);
+  const status=document.createElement('div');status.className='bench-status';status.textContent='ON COURT: 5  |  RESERVES: '+benchPlayers.length;benchPanel.appendChild(status);
+  home.forEach((player,index)=>{
+    const row=document.createElement('div');row.className='sub-row';
+    const info=document.createElement('div');const name=document.createElement('strong');name.textContent=player.name;
+    const meta=document.createElement('small');meta.textContent=lineupPositions[index]+' · #'+player.number+(player.stats.injuryDaysRemaining>0?' · INJURED '+player.stats.injuryDaysRemaining+'D':'')+(selectedSubSlot===index?' · SELECTED':'');
+    info.append(name,meta);const action=document.createElement('button');action.type='button';action.textContent=selectedSubSlot===index?'SELECTED':'SELECT SLOT';
+    action.addEventListener('click',()=>{selectedSubSlot=index;renderBenchPanel();});row.append(info,action);benchPanel.appendChild(row);
+  });
+  const reserveHeading=document.createElement('h3');reserveHeading.textContent='BENCH · '+benchPlayers.length+' PLAYERS';reserveHeading.style.marginTop='14px';benchPanel.appendChild(reserveHeading);
+  benchPlayers.forEach((player,index)=>{
+    const row=document.createElement('div');row.className='sub-row';const info=document.createElement('div');
+    const name=document.createElement('strong');name.textContent=player.name;const meta=document.createElement('small');meta.textContent='RESERVE · #'+player.number+' · OVR '+Math.round((player.stats.shooting+player.stats.finishing+player.stats.strength)/3)+(player.stats.injuryDaysRemaining>0?' · INJURED '+player.stats.injuryDaysRemaining+'D':'');
+    info.append(name,meta);const action=document.createElement('button');action.type='button';action.textContent=player.stats.injuryDaysRemaining>0?'OUT':'SUB IN';action.disabled=player.stats.injuryDaysRemaining>0;action.addEventListener('click',()=>makeSubstitution(selectedSubSlot,index));row.append(info,action);benchPanel.appendChild(row);
+  });
+  const close=document.createElement('button');close.type='button';close.className='close-bench';close.textContent='CLOSE';close.addEventListener('click',()=>benchPanel.classList.remove('open'));benchPanel.appendChild(close);
+}
+function makeSubstitution(slot,reserveIndex){
+  if(slot<0||slot>=home.length||reserveIndex<0||reserveIndex>=benchPlayers.length)return;
+  const outgoing=home[slot],incoming=benchPlayers[reserveIndex];
+  if(incoming.stats.injuryDaysRemaining>0){setMessage(incoming.name.toUpperCase()+' IS INJURED · '+incoming.stats.injuryDaysRemaining+' DAYS');return;}
+  incoming.x=outgoing.x;incoming.y=outgoing.y;incoming.homeX=outgoing.homeX;incoming.homeY=outgoing.homeY;
+  incoming.speed=outgoing.speed;incoming.side='home';incoming.color=homeTeam.primary;incoming.dark=homeTeam.secondary;incoming.hasBall=outgoing.hasBall;incoming.position=lineupPositions[slot];
+  if(controlled===outgoing)controlled=incoming;
+  if(ball.owner===outgoing){ball.owner=incoming;ball.x=incoming.x;ball.y=incoming.y-18;}
+  outgoing.x=0;outgoing.y=0;outgoing.homeX=0;outgoing.homeY=0;outgoing.hasBall=false;outgoing.position='RESERVE';
+  benchPlayers[reserveIndex]=outgoing;home[slot]=incoming;
+  setMessage(incoming.name.toUpperCase()+' CHECKS IN!');renderBenchPanel();renderManagementPanel();
+}
+benchToggle.addEventListener('click',() => {
+  renderBenchPanel();
+  benchPanel.classList.toggle('open');
+});
+
+// LIVE PLAYER ATTRIBUTES + CONDITION PANEL
+const statsStyle = document.createElement('style');
+statsStyle.textContent = `
+  #player-stats{position:absolute;z-index:4;top:48px;left:12px;width:190px;padding:9px 11px;background:#142323eF;color:#fff4d9;border:1px solid #e8c77b;border-radius:8px;box-shadow:0 4px 15px #0006;font:10px Arial,sans-serif;pointer-events:none}
+  #player-stats .stats-head{display:flex;justify-content:space-between;gap:8px;font-weight:900;font-size:12px;margin-bottom:7px}
+  #player-stats .stats-sub{color:#c8d1c4;font-size:9px;margin-bottom:7px}
+  #player-stats .meter-label{display:flex;justify-content:space-between;margin:4px 0 3px}
+  #player-stats .meter{height:6px;background:#34443d;border-radius:5px;overflow:hidden}
+  #player-stats .meter i{display:block;height:100%;background:#8bd18b;width:100%}
+  #player-stats .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:7px;color:#e8dfc7}
+  #player-stats .stats-grid b{color:#fff;font-size:10px}
+  @media(max-width:600px){#player-stats{top:43px;left:8px;width:155px;padding:7px 8px}#player-stats .stats-grid{gap:3px 6px}}
+`;
+document.head.appendChild(statsStyle);
+const statsPanel=document.createElement('section');statsPanel.id='player-stats';
+statsPanel.innerHTML=`<div class="stats-head"><span id="stats-name">PLAYER</span><span id="stats-position">PG</span></div><div class="stats-sub" id="stats-level">LEVEL 1 · POTENTIAL 3</div><div class="meter-label"><span>STAMINA</span><b id="stats-stamina-value">92%</b></div><div class="meter"><i id="stats-stamina-bar"></i></div><div class="meter-label"><span>CONDITION</span><b id="stats-condition-value">100%</b></div><div class="meter"><i id="stats-condition-bar"></i></div><div class="stats-grid"><span>SHOOTING <b id="stats-shooting">86</b></span><span>FINISHING <b id="stats-finishing">72</b></span><span>STRENGTH <b id="stats-strength">66</b></span><span>MORALE <b id="stats-morale">75</b></span><span>HEIGHT <b id="stats-height">6 ft 2 in</b></span><span>XP <b id="stats-xp">0</b></span></div>`;
+canvas.parentElement.appendChild(statsPanel);
+function renderPlayerStats(){
+  const p=controlled;if(!p||!p.stats)return;
+  const a=p.stats;
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  set('stats-name',p.name.toUpperCase());set('stats-position',p.position||'PLAYER');
+  set('stats-level','LEVEL '+a.xpLevel+' · POTENTIAL '+a.potential);
+  set('stats-stamina-value',Math.round(a.stamina)+'%');set('stats-condition-value',Math.round(a.condition)+'%');
+  const staminaBar=document.getElementById('stats-stamina-bar'),conditionBar=document.getElementById('stats-condition-bar');
+  if(staminaBar)staminaBar.style.width=a.stamina+'%';if(conditionBar)conditionBar.style.width=a.condition+'%';
+  set('stats-shooting',a.shooting);set('stats-finishing',a.finishing);set('stats-strength',a.strength);set('stats-morale',a.morale);set('stats-height',Math.floor(a.height/12)+' ft '+(a.height%12)+' in');set('stats-xp',a.xp);
+}
+let statsRefresh=0;
+const statsLoop=setInterval(()=>{if(!statsPanel.isConnected){clearInterval(statsLoop);return;}statsRefresh++;renderPlayerStats();},250);
+renderPlayerStats();
+
+// COACHING, PRACTICE AND RECOVERY MANAGEMENT
+const coachStyle=document.createElement('style');
+coachStyle.textContent=`
+ #coach-toggle{position:fixed;right:14px;bottom:18px;z-index:20;border:2px solid #e8c77b;border-radius:8px;background:#142323;color:#fff4d9;padding:11px 15px;font-weight:900;letter-spacing:1px}
+ #coach-panel{display:none;position:fixed;right:12px;bottom:66px;z-index:21;width:min(310px,calc(100vw - 24px));background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:14px;font:12px Arial,sans-serif;box-shadow:0 8px 24px #0008}
+ #coach-panel.open{display:block}#coach-panel h3{margin:0 0 10px;font-size:15px}#coach-panel p{margin:6px 0;color:#d6dfd2;line-height:1.4}
+ #coach-panel button{border:1px solid #d5b66f;border-radius:6px;background:#e8c77b;color:#142323;padding:8px 10px;font-weight:800;margin:5px 4px 0 0}
+ #coach-panel .coach-actions{display:flex;flex-wrap:wrap;margin-top:8px}#coach-panel .coach-muted{font-size:10px;color:#b9c6b9}
+`;
+document.head.appendChild(coachStyle);
+const coachToggle=document.createElement('button');coachToggle.id='coach-toggle';coachToggle.textContent='COACH';document.body.appendChild(coachToggle);
+const coachPanel=document.createElement('section');coachPanel.id='coach-panel';document.body.appendChild(coachPanel);
+function renderCoachPanel(){
+ const c=coaching.headCoach,t=coaching.trainer;
+ coachPanel.replaceChildren();
+ const h=document.createElement('h3');h.textContent='TEAM DEVELOPMENT';coachPanel.appendChild(h);
+ const info=document.createElement('p');info.textContent='Day '+coaching.day+' · Games completed '+coaching.gamesCompleted;coachPanel.appendChild(info);
+ const injuredCount=home.concat(benchPlayers).filter(player=>player.stats.injuryDaysRemaining>0).length;
+ const injuryInfo=document.createElement('p');injuryInfo.textContent='INJURY REPORT · '+injuredCount+' player(s) unavailable. Rest days and trainer level speed recovery.';coachPanel.appendChild(injuryInfo);
+ const coach=document.createElement('p');coach.textContent='HEAD COACH · Level '+c.level+' · XP '+c.xp+'/'+(c.level*150);coachPanel.appendChild(coach);
+ const trainer=document.createElement('p');trainer.textContent='ATHLETIC TRAINER · Level '+t.level+' · XP '+t.xp+'/'+(t.level*180);coachPanel.appendChild(trainer);
+ const payroll=document.createElement('p');payroll.textContent='TEAM PAYROLL: $'+teamPayroll().toLocaleString()+' per season (players + both coaches)';coachPanel.appendChild(payroll);
+ const intensity=document.createElement('p');intensity.textContent='Practice intensity: '+c.practiceIntensity+'/5. Higher intensity gives more XP but costs more condition and stamina.';coachPanel.appendChild(intensity);
+ const actions=document.createElement('div');actions.className='coach-actions';
+ const practice=document.createElement('button');practice.textContent='RUN PRACTICE';practice.addEventListener('click',practiceTeam);actions.appendChild(practice);
+ const lower=document.createElement('button');lower.textContent='LOWER INTENSITY';lower.addEventListener('click',()=>{c.practiceIntensity=Math.max(1,c.practiceIntensity-1);renderCoachPanel();});actions.appendChild(lower);
+ const higher=document.createElement('button');higher.textContent='RAISE INTENSITY';higher.addEventListener('click',()=>{c.practiceIntensity=Math.min(5,c.practiceIntensity+1);renderCoachPanel();});actions.appendChild(higher);
+ const rest=document.createElement('button');rest.textContent='TAKE REST DAY';rest.addEventListener('click',takeRestDay);actions.appendChild(rest);
+ const close=document.createElement('button');close.textContent='CLOSE';close.addEventListener('click',()=>coachPanel.classList.remove('open'));actions.appendChild(close);
+ coachPanel.appendChild(actions);
+ const note=document.createElement('p');note.className='coach-muted';note.textContent='Player XP comes from minutes played and coach level. Players can develop up to their potential. Trainer level improves recovery on rest days.';coachPanel.appendChild(note);
+}
+coachToggle.addEventListener('click',()=>{renderCoachPanel();coachPanel.classList.toggle('open');});
+
+// EIGHT-PLAYER ROSTER, PLAYER MORALE AND TEAM PAYROLL
+const managementStyle=document.createElement('style');
+managementStyle.textContent=`
+ #manage-toggle{position:fixed;left:14px;bottom:18px;z-index:20;border:2px solid #e8c77b;border-radius:8px;background:#142323;color:#fff4d9;padding:11px 15px;font-weight:900;letter-spacing:1px}
+ #manage-panel{display:none;position:fixed;left:12px;bottom:66px;z-index:22;width:min(360px,calc(100vw - 24px));max-height:68vh;overflow:auto;background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:14px;font:12px Arial,sans-serif;box-shadow:0 8px 24px #0008}
+ #manage-panel.open{display:block}#manage-panel h3{margin:0 0 9px;font-size:15px}#manage-panel .payroll{background:#29443b;padding:9px;border-radius:7px;margin-bottom:9px;line-height:1.6}
+ #manage-panel .roster-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #ffffff22}#manage-panel small{display:block;color:#c4d0c4;margin-top:3px}
+ #manage-panel button{border:1px solid #d5b66f;border-radius:6px;background:#e8c77b;color:#142323;padding:8px 10px;font-weight:800;margin-top:9px}
+`;
+document.head.appendChild(managementStyle);
+const manageToggle=document.createElement('button');manageToggle.id='manage-toggle';manageToggle.textContent='ROSTER / PAYROLL';document.body.appendChild(manageToggle);
+const managePanel=document.createElement('section');managePanel.id='manage-panel';document.body.appendChild(managePanel);
+function renderManagementPanel(){
+ managePanel.replaceChildren();const title=document.createElement('h3');title.textContent=homeTeam.city.toUpperCase()+' '+homeTeam.name.toUpperCase()+' · ROSTER';managePanel.appendChild(title);
+ const payroll=document.createElement('div');payroll.className='payroll';payroll.innerHTML='<strong>TEAM PAYROLL</strong><br>Players: $'+(home.reduce((a,p)=>a+p.stats.salary,0)+benchPlayers.reduce((a,p)=>a+p.stats.salary,0)).toLocaleString()+'<br>Head coach: $'+coaching.headCoach.salary.toLocaleString()+'<br>Athletic trainer: $'+coaching.trainer.salary.toLocaleString()+'<br><strong>Total: $'+teamPayroll().toLocaleString()+' / season</strong>';managePanel.appendChild(payroll);
+ const allPlayers=home.concat(benchPlayers);
+ allPlayers.forEach(player=>{const row=document.createElement('div');row.className='roster-row';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=player.name;const meta=document.createElement('small');meta.textContent=(home.includes(player)?'ACTIVE':'RESERVE')+' · #'+player.number+' · Morale '+player.stats.morale+'/100'+(player.stats.injuryDaysRemaining>0?' · INJURED: '+player.stats.injury+' ('+player.stats.injuryDaysRemaining+' days)':' · FIT');info.append(name,meta);const controls=document.createElement('div');controls.style.textAlign='right';const salary=document.createElement('strong');salary.textContent='$'+player.stats.salary.toLocaleString();const adjust=document.createElement('div');const down=document.createElement('button');down.textContent='−$50K';down.style.margin='3px 3px 0 0';down.addEventListener('click',()=>{player.stats.salary=Math.max(300000,player.stats.salary-50000);renderManagementPanel();});const up=document.createElement('button');up.textContent='+$50K';up.style.margin='3px 0 0 0';up.addEventListener('click',()=>{player.stats.salary=Math.min(5000000,player.stats.salary+50000);renderManagementPanel();});adjust.append(down,up);controls.append(salary,adjust);row.append(info,controls);managePanel.appendChild(row);});
+ const league=document.createElement('p');league.textContent='LEAGUE · '+leagueInfo.teams+' TEAMS · EAST '+leagueInfo.eastern+' · WEST '+leagueInfo.western;managePanel.appendChild(league);
+ const staff=document.createElement('p');staff.textContent='STAFF CONTRACTS · Head Coach (Level '+coaching.headCoach.level+') · Athletic Trainer (Level '+coaching.trainer.level+'). Both salaries are included in payroll.';managePanel.appendChild(staff);
+ [['Head coach',coaching.headCoach],['Athletic trainer',coaching.trainer]].forEach(([label,person])=>{const row=document.createElement('div');row.className='roster-row';const name=document.createElement('strong');name.textContent=label;const controls=document.createElement('div');const amount=document.createElement('strong');amount.textContent='$'+person.salary.toLocaleString();const down=document.createElement('button');down.textContent='−$25K';down.style.margin='3px 3px 0 0';down.addEventListener('click',()=>{person.salary=Math.max(150000,person.salary-25000);renderManagementPanel();});const up=document.createElement('button');up.textContent='+$25K';up.style.margin='3px 0 0 0';up.addEventListener('click',()=>{person.salary=Math.min(5000000,person.salary+25000);renderManagementPanel();});controls.append(amount,document.createElement('br'),down,up);row.append(name,controls);managePanel.appendChild(row);});
+ const close=document.createElement('button');close.textContent='CLOSE';close.addEventListener('click',()=>managePanel.classList.remove('open'));managePanel.appendChild(close);
+}
+manageToggle.addEventListener('click',()=>{renderManagementPanel();managePanel.classList.toggle('open');});
+
+
+// SEASON MODE: 20 regular-season rounds, conference playoffs, finals and rookie draft.
+const seasonStyle=document.createElement('style');
+seasonStyle.textContent=`
+ #season-toggle{position:fixed;right:14px;bottom:18px;z-index:24;border:2px solid #f0cf79;border-radius:8px;background:#8a432c;color:#fff4d9;padding:11px 15px;font-weight:900;letter-spacing:1px}
+ #season-panel{display:none;position:fixed;inset:4vh 3vw;z-index:30;overflow:auto;background:#142323;color:#fff4d9;border:3px solid #e8c77b;border-radius:12px;padding:16px;font:13px Arial,sans-serif;box-shadow:0 10px 40px #000b}
+ #season-panel.open{display:block}#season-panel h2{margin:0 0 5px;font-size:22px}#season-panel h3{margin:14px 0 7px;color:#f0cf79}#season-panel .season-muted{color:#c3d1c6;font-size:11px}#season-panel .season-card{background:#213b35;border:1px solid #496458;border-radius:8px;padding:10px;margin:8px 0}
+ #season-panel button{border:1px solid #e8c77b;border-radius:6px;background:#e8c77b;color:#142323;padding:9px 11px;font-weight:900;margin:4px 4px 4px 0}#season-panel button:disabled{opacity:.4}
+ #season-panel table{width:100%;border-collapse:collapse;font-size:11px}#season-panel td,#season-panel th{text-align:left;padding:6px 4px;border-bottom:1px solid #ffffff20}#season-panel th{color:#f0cf79}
+ #season-panel .season-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}#season-panel .season-tabs button{background:#29443b;color:#fff4d9}#season-panel .season-tabs button.active{background:#e8c77b;color:#142323}
+`;
+document.head.appendChild(seasonStyle);
+const seasonToggle=document.createElement('button');seasonToggle.id='season-toggle';seasonToggle.textContent='SEASON MODE';document.body.appendChild(seasonToggle);
+const seasonPanel=document.createElement('section');seasonPanel.id='season-panel';document.body.appendChild(seasonPanel);
+const seasonState={round:0,phase:'regular',fixtures:[],standings:{},playerStats:{},playoffSeeds:null,series:{},draft:[],draftPick:0,champion:null,view:'schedule',lastResult:'',seasonNumber:1};
+const seasonTeamByCode=Object.fromEntries(TEAMS.map(t=>[t.short,t]));
+function makeRoundRobin(list){
+ const rotation=list.slice();if(rotation.length%2)rotation.push(null);const rounds=[];const n=rotation.length;const homeCount=Object.fromEntries(list.map(t=>[t.short,0]));
+ for(let r=0;r<n-1;r++){const games=[];for(let i=0;i<n/2;i++){const a=rotation[i],b=rotation[n-1-i];if(a&&b){const aHome=homeCount[a.short]<homeCount[b.short]||(homeCount[a.short]===homeCount[b.short]&&(r+i)%2===0);const home=aHome?a:b,away=aHome?b:a;games.push({home,away,played:false,homeScore:null,awayScore:null});homeCount[home.short]++;}}rounds.push(games);rotation.splice(1,0,rotation.pop());}
+ return rounds;
+}
+function buildSeasonSchedule(){
+ const first=makeRoundRobin(TEAMS),homeCount=Object.fromEntries(TEAMS.map(t=>[t.short,0]));
+ first.forEach(round=>round.forEach(g=>homeCount[g.home.short]++));
+ // Pair teams with 9 home games against teams with 10, and host the rematch at the former's arena.
+ const nine=TEAMS.filter(t=>homeCount[t.short]===9),ten=TEAMS.filter(t=>homeCount[t.short]===10);
+ const rematch=nine.map((team,i)=>({home:team,away:ten[i],played:false,homeScore:null,awayScore:null}));
+ seasonState.fixtures=first.concat([rematch]).map((games,index)=>({round:index+1,games}));
+}
+function initSeasonStats(){
+ seasonState.standings=Object.fromEntries(TEAMS.map(t=>[t.short,{w:0,l:0,pf:0,pa:0,conference:t.conference}]));
+ seasonState.playerStats={};TEAMS.forEach(t=>{t.roster.forEach((name,i)=>{const id=t.short+'-'+i;seasonState.playerStats[id]={team:t.short,name,gp:0,pts:0,reb:0,ast:0,stl:0};});});
+}
+function seasonRandomScore(team,opponent){const base=82+Math.round((team.roster.length+opponent.roster.length)/2);return Math.max(65,base+Math.floor(Math.random()*34)-17);}
+function updateSeasonPlayerStats(team,score){
+ const players=team.roster.map((name,i)=>seasonState.playerStats[team.short+'-'+i]);
+ players.forEach(p=>p.gp++);
+ let pointsLeft=score,rebLeft=35+Math.floor(Math.random()*16),astLeft=17+Math.floor(Math.random()*14);
+ players.forEach((p,i)=>{const share=i<5?1.15:.55;const pts=i===4?Math.min(pointsLeft,Math.floor(score*.22)):Math.min(pointsLeft,Math.floor((score*.78/5)*share));p.pts+=pts;pointsLeft-=pts;const reb=i<5?Math.floor(rebLeft/5):Math.floor(Math.random()*3);p.reb+=reb;rebLeft-=reb;const ast=i<5?Math.floor(astLeft/5):Math.floor(Math.random()*2);p.ast+=ast;astLeft-=ast;if(Math.random()<.45)p.stl++;});
+}
+function simulateRound(round){
+ if(!round)return;round.games.forEach(g=>{if(g.played)return;const a=seasonTeamByCode[g.home],b=seasonTeamByCode[g.away];let as=seasonRandomScore(a,b),bs=seasonRandomScore(b,a);if(as===bs)as++;
+ g.homeScore=as;g.awayScore=bs;g.played=true;const sa=seasonState.standings[g.home],sb=seasonState.standings[g.away];sa.pf+=as;sa.pa+=bs;sb.pf+=bs;sb.pa+=as;if(as>bs){sa.w++;sb.l++;}else{sb.w++;sa.l++;}updateSeasonPlayerStats(a,as);updateSeasonPlayerStats(b,bs);
+ });
+}
+function sortedConference(conf){return TEAMS.filter(t=>t.conference===conf).sort((a,b)=>{const x=seasonState.standings[a.short],y=seasonState.standings[b.short];return y.w-x.w||(y.pf-y.pa)-(x.pf-x.pa);});}
+function startPlayoffs(){seasonState.phase='playoffs';seasonState.playoffSeeds={Eastern:sortedConference('Eastern').slice(0,4).map(t=>t.short),Western:sortedConference('Western').slice(0,4).map(t=>t.short)};seasonState.series={};seasonState.lastResult='Regular season complete. Top four teams in each conference qualify.';}
+function playSeries(name,a,b,target){const key=name;if(!seasonState.series[key])seasonState.series[key]={a,b,aw:0,bw:0,target,done:false};const s=seasonState.series[key];if(s.done)return s;while(s.aw<target&&s.bw<target){const sa=seasonRandomScore(seasonTeamByCode[s.a],seasonTeamByCode[s.b]),sb=seasonRandomScore(seasonTeamByCode[s.b],seasonTeamByCode[s.a]);if(sa>=sb)s.aw++;else s.bw++;}s.done=true;s.winner=s.aw>s.bw?s.a:s.b;return s;}
+function simulatePlayoffStage(){
+ if(seasonState.phase==='playoffs'){
+  const e=seasonState.playoffSeeds.Eastern,w=seasonState.playoffSeeds.Western;
+  const e1=playSeries('East semifinal 1',e[0],e[3],2),e2=playSeries('East semifinal 2',e[1],e[2],2),w1=playSeries('West semifinal 1',w[0],w[3],2),w2=playSeries('West semifinal 2',w[1],w[2],2);
+  seasonState.eastFinal=playSeries('Eastern final',e1.winner,e2.winner,2);seasonState.westFinal=playSeries('Western final',w1.winner,w2.winner,2);seasonState.phase='finals';seasonState.lastResult='Conference champions: '+seasonTeamByCode[seasonState.eastFinal.winner].name+' and '+seasonTeamByCode[seasonState.westFinal.winner].name+'.';
+ }else if(seasonState.phase==='finals'){
+  const final=playSeries('Championship Finals',seasonState.eastFinal.winner,seasonState.westFinal.winner,3);seasonState.champion=final.winner;seasonState.phase='draft';seasonState.lastResult='CHAMPIONS: '+seasonTeamByCode[final.winner].city+' '+seasonTeamByCode[final.winner].name+'!';buildDraft();
+ }
+}
+function buildDraft(){const worst=TEAMS.slice().sort((a,b)=>seasonState.standings[a.short].w-seasonState.standings[b.short].w).slice(0,8);seasonState.draft=worst.map((t,i)=>({team:t.short,name:['KJ Rivers','Darius Cole','Malik Stone','Trey Jackson','Andre Wells','Cameron Price','Jalen Brooks','Noah Carter'][i],position:['PG','SG','SF','PF','C','SG','SF','PF'][i],overall:70+Math.floor(Math.random()*10),potential:82+Math.floor(Math.random()*16),selected:false}));seasonState.draftPick=0;}
+function draftPlayer(index){if(seasonState.phase!=='draft'||seasonState.draftPick>=seasonState.draft.length)return;const prospect=seasonState.draft[index];if(!prospect||prospect.selected)return;prospect.selected=true;prospect.draftedBy=prospect.team;const franchise=seasonTeamByCode[prospect.team];franchise.roster.push(prospect.name);seasonState.playerStats[prospect.team+'-rookie-'+seasonState.draftPick]={team:prospect.team,name:prospect.name,gp:0,pts:0,reb:0,ast:0,stl:0};seasonState.draftPick++;if(seasonState.draftPick>=seasonState.draft.length)seasonState.phase='complete';}
+function seasonTable(conf){const teams=sortedConference(conf);return '<table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PF</th><th>PA</th></tr></thead><tbody>'+teams.map((t,i)=>{const s=seasonState.standings[t.short];return '<tr><td>'+(i+1)+'</td><td>'+t.city+' '+t.name+'</td><td>'+s.w+'-'+s.l+'</td><td>'+s.pf+'</td><td>'+s.pa+'</td></tr>';}).join('')+'</tbody></table>';}
+function seasonButton(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.addEventListener('click',fn);return b;}
+function renderSeasonPanel(){
+ seasonPanel.replaceChildren();const head=document.createElement('h2');head.textContent='RETRO HOOPS · SEASON '+seasonState.seasonNumber;seasonPanel.appendChild(head);
+ const sub=document.createElement('div');sub.className='season-muted';sub.textContent='20 teams · 10 per conference · 20 regular-season games per team';seasonPanel.appendChild(sub);
+ const tabs=document.createElement('div');tabs.className='season-tabs';[['schedule','SCHEDULE'],['standings','STANDINGS'],['stats','PLAYER STATS'],['playoffs','PLAYOFFS'],['draft','DRAFT']].forEach(([v,label])=>{const b=seasonButton(label,()=>{seasonState.view=v;renderSeasonPanel();});if(seasonState.view===v)b.classList.add('active');tabs.appendChild(b);});seasonPanel.appendChild(tabs);
+ const summary=document.createElement('div');summary.className='season-card';summary.textContent='PHASE: '+seasonState.phase.toUpperCase()+' · ROUND: '+Math.min(seasonState.round,20)+'/20'+(seasonState.champion?' · CHAMPION: '+seasonTeamByCode[seasonState.champion].name:'');seasonPanel.appendChild(summary);
+ if(seasonState.lastResult){const result=document.createElement('p');result.textContent=seasonState.lastResult;seasonPanel.appendChild(result);}
+ if(seasonState.view==='schedule'){
+  const h=document.createElement('h3');h.textContent='REGULAR SEASON SCHEDULE';seasonPanel.appendChild(h);
+  const round=seasonState.fixtures[seasonState.round];if(round){const list=document.createElement('div');list.className='season-card';list.textContent='ROUND '+round.round+' · '+round.games.filter(g=>g.played).length+'/'+round.games.length+' games completed';round.games.forEach(g=>{const line=document.createElement('div');line.textContent=seasonTeamByCode[g.home].short+' '+(g.played?g.homeScore+' - '+g.awayScore:'vs')+' '+seasonTeamByCode[g.away].short;list.appendChild(line);});seasonPanel.appendChild(list);}
+  seasonPanel.appendChild(seasonButton('SIMULATE ROUND '+(seasonState.round+1),()=>{if(seasonState.phase!=='regular')return;simulateRound(seasonState.fixtures[seasonState.round]);seasonState.round++;if(seasonState.round===20)startPlayoffs();renderSeasonPanel();},seasonState.phase!=='regular'));
+  seasonPanel.appendChild(seasonButton('SIMULATE REST OF REGULAR SEASON',()=>{while(seasonState.phase==='regular'&&seasonState.round<20){simulateRound(seasonState.fixtures[seasonState.round]);seasonState.round++;}if(seasonState.round===20)startPlayoffs();renderSeasonPanel();},seasonState.phase!=='regular'));
+ }else if(seasonState.view==='standings'){
+  ['Eastern','Western'].forEach(conf=>{const h=document.createElement('h3');h.textContent=conf.toUpperCase()+' CONFERENCE';seasonPanel.appendChild(h);const wrap=document.createElement('div');wrap.innerHTML=seasonTable(conf);seasonPanel.appendChild(wrap);});
+ }else if(seasonState.view==='stats'){
+  const h=document.createElement('h3');h.textContent='PLAYER LEADERS';seasonPanel.appendChild(h);const players=Object.values(seasonState.playerStats).filter(p=>p.gp).sort((a,b)=>b.pts-a.pts).slice(0,20);const table=document.createElement('div');table.innerHTML='<table><thead><tr><th>Player</th><th>Team</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th></tr></thead><tbody>'+players.map(p=>'<tr><td>'+p.name+'</td><td>'+p.team+'</td><td>'+p.gp+'</td><td>'+p.pts+'</td><td>'+p.reb+'</td><td>'+p.ast+'</td><td>'+p.stl+'</td></tr>').join('')+'</tbody></table>';seasonPanel.appendChild(table);
+ }else if(seasonState.view==='playoffs'){
+  const h=document.createElement('h3');h.textContent='CONFERENCE PLAYOFFS & FINALS';seasonPanel.appendChild(h);
+  if(seasonState.phase==='regular'){const note=document.createElement('p');note.textContent='Complete all 20 regular-season rounds to qualify the top four teams in each conference.';seasonPanel.appendChild(note);}else{Object.entries(seasonState.series).forEach(([name,v])=>{const line=document.createElement('p');line.textContent=name+': '+v.a+' '+v.aw+' - '+v.bw+' '+v.b+(v.winner?' · '+v.winner+' advance':'');seasonPanel.appendChild(line);});}
+  if(seasonState.phase==='playoffs'||seasonState.phase==='finals')seasonPanel.appendChild(seasonButton('SIMULATE NEXT PLAYOFF STAGE',()=>{simulatePlayoffStage();renderSeasonPanel();}));
+  if(seasonState.champion){const champ=document.createElement('h3');champ.textContent='CHAMPIONS: '+seasonTeamByCode[seasonState.champion].city+' '+seasonTeamByCode[seasonState.champion].name;seasonPanel.appendChild(champ);}
+ }else if(seasonState.view==='draft'){
+  const h=document.createElement('h3');h.textContent='ROOKIE DRAFT · EIGHT PICKS';seasonPanel.appendChild(h);
+  if(!seasonState.draft.length){const note=document.createElement('p');note.textContent='The draft opens after the championship finals.';seasonPanel.appendChild(note);}else seasonState.draft.forEach((p,i)=>{const card=document.createElement('div');card.className='season-card';card.textContent='#'+(i+1)+' · '+p.name+' · '+p.position+' · OVR '+p.overall+' · POT '+p.potential+' · '+(p.selected?'DRAFTED':'Available');if(!p.selected)card.appendChild(seasonButton('DRAFT FOR '+p.team,()=>{draftPlayer(i);renderSeasonPanel();},seasonState.phase!=='draft'));seasonPanel.appendChild(card);});
+ }
+ seasonPanel.appendChild(seasonButton('CLOSE SEASON HUB',()=>seasonPanel.classList.remove('open')));
+}
+initSeasonStats();buildSeasonSchedule();
+seasonToggle.addEventListener('click',()=>{renderSeasonPanel();seasonPanel.classList.add('open');});
