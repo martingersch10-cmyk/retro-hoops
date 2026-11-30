@@ -1,6 +1,7 @@
 // Original fictional teams using familiar basketball-market cities.
 // Each roster contains five starters followed by one sixth man (roster[5]).
 export const TEAMS = [
+  { city: 'Atlanta', name: 'Flight', short: 'ATL', primary: '#d87955', secondary: '#26384e', roster: ['Kendrick Miles','Tariq Bell','Damon Brooks','Jalen Price','Micah Stone','Andre Wells'] },
   { city: 'Boston', name: 'Bees', short: 'BOS', primary: '#f4c84b', secondary: '#183b35', roster: ['Eddie Banks','Miles Carter','Theo Brooks','Jamal Price','Nico Reed','Calvin Stone'] },
   { city: 'Los Angeles', name: 'Stars', short: 'LA', primary: '#f1d45b', secondary: '#553b82', roster: ['Kai Rivers','Dante Cole','Jordan Hayes','Andre King','Leo Grant','Mason West'] },
   { city: 'Brooklyn', name: 'Knights', short: 'BKN', primary: '#5b6f91', secondary: '#182334', roster: ['Malik Ford','Evan Cross','Jace Miller','Noah Banks','Trey Ellis','Cameron Lane'] },
@@ -15,7 +16,7 @@ export const TEAMS = [
   { city: 'Indiana', name: 'Racers', short: 'IND', primary: '#e6b94f', secondary: '#24436a', roster: ['Caleb Turner','Micah James','Devin Price','Tyson Reed','Eli Walker','Nico Hayes'] },
   { city: 'Los Angeles', name: 'Waves', short: 'LAW', primary: '#48b9c7', secondary: '#173c59', roster: ['Zay Mitchell','Luca Moore','Ari Scott','Devon Cruz','Jaylen Fox','Owen Blake'] },
   { city: 'Memphis', name: 'Sound', short: 'MEM', primary: '#69a4d4', secondary: '#26334c', roster: ['Cam Brooks','Jace Howard','Milo Davis','Trey Lewis','Kai Morgan','Drew Parker'] },
-  { city: 'Miami', name: 'Vice', short: 'MIA', primary: '#f28b68', secondary: '#17616a', roster: ['Zay Mitchell','Luca Moore','Ari Scott','Devon Cruz','Jaylen Fox','Owen Blake'] },
+  { city: 'Miami', name: 'Vice', short: 'MIA', primary: '#f28b68', secondary: '#17616a', roster: ['Zane Mitchell','Lucas Moore','Arlo Scott','Devon Cruz','Jaylen Fox','Owen Blake'] },
   { city: 'Milwaukee', name: 'Hammers', short: 'MIL', primary: '#78a98b', secondary: '#243d35', roster: ['Grant Ellis','Marcus Reed','Tyler James','Nate Hill','Cory West','Ben Carter'] },
   { city: 'Minnesota', name: 'Frost', short: 'MIN', primary: '#9bc8df', secondary: '#283d5b', roster: ['Aiden Frost','Noah Wells','Evan Brooks','Mason Hill','Riley James','Cole Turner'] },
   { city: 'New Orleans', name: 'Voodoo', short: 'NO', primary: '#a58acb', secondary: '#343052', roster: ['Jalen King','Andre Scott','Darius Moore','Micah Price','Theo Lane','Calvin Reed'] },
@@ -32,10 +33,6 @@ export const TEAMS = [
   { city: 'Washington', name: 'Monuments', short: 'WAS', primary: '#d66c68', secondary: '#293d5a', roster: ['Jordan Carter','Amir Brooks','Kai Davis','Milo West','Eli Price','Marcus Lane'] }
 ];
 
-// The sixth man is the sixth roster entry and is not part of the starting five.
 export function getLineup(team) {
-  return {
-    starters: team.roster.slice(0, 5),
-    sixthMan: team.roster[5]
-  };
+  return { starters: team.roster.slice(0, 5), sixthMan: team.roster[5] };
 }
