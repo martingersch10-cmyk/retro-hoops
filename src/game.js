@@ -365,29 +365,24 @@ function drawCourt(){
     ctx.strokeStyle='#b77c48';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y+.5);ctx.lineTo(left+cw,y+.5);ctx.stroke();
     for(let x=left+(row%2)*42;x<left+cw;x+=168){ctx.strokeStyle='#bd8550';ctx.beginPath();ctx.moveTo(x,y+2);ctx.lineTo(x,y+22);ctx.stroke();}
   }
-  // Subtle center-court lacquer panel.
   ctx.fillStyle='#d39a5d';ctx.fillRect(360,top,240,ch);
   ctx.strokeStyle='#f8e6c7';ctx.lineWidth=3.5;ctx.lineJoin='round';
   ctx.strokeRect(left,top,cw,ch);
-  // Half court and center circle / center mark.
   ctx.beginPath();ctx.moveTo(W/2,top);ctx.lineTo(W/2,top+ch);ctx.stroke();
   ctx.beginPath();ctx.arc(W/2,H/2,76,0,Math.PI*2);ctx.stroke();
   ctx.beginPath();ctx.arc(W/2,H/2,9,0,Math.PI*2);ctx.fillStyle='#f8e6c7';ctx.fill();
-  // Keys, free-throw circles and lane hash marks.
   ctx.strokeRect(28,174,190,192);ctx.strokeRect(W-218,174,190,192);
   ctx.beginPath();ctx.arc(218,270,76,-Math.PI/2,Math.PI/2);ctx.stroke();
   ctx.beginPath();ctx.arc(W-218,270,76,Math.PI/2,Math.PI*1.5);ctx.stroke();
   ctx.save();ctx.setLineDash([7,6]);ctx.beginPath();ctx.arc(218,270,76,Math.PI/2,Math.PI*1.5);ctx.stroke();ctx.beginPath();ctx.arc(W-218,270,76,-Math.PI/2,Math.PI/2);ctx.stroke();ctx.restore();
-  // Restricted areas and NBA-style three-point arcs with corner lines.
   ctx.beginPath();ctx.arc(110,270,34,-Math.PI/2,Math.PI/2);ctx.stroke();
   ctx.beginPath();ctx.arc(850,270,34,Math.PI/2,Math.PI*1.5);ctx.stroke();
-  ctx.beginPath();ctx.arc(110,270,224,-1.18,1.18);ctx.stroke();
-  ctx.beginPath();ctx.arc(850,270,224,Math.PI-1.18,Math.PI+1.18);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(110,46);ctx.lineTo(110,90);ctx.moveTo(110,450);ctx.lineTo(110,494);ctx.moveTo(850,46);ctx.lineTo(850,90);ctx.moveTo(850,450);ctx.lineTo(850,494);ctx.stroke();
-  // Small center-court wordmark, kept subtle beneath play.
-  ctx.fillStyle='#9a633d';ctx.font='900 17px "Barlow Condensed"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,252);
+  // Continuous three-point boundaries: corner lines meet the arc at its exact endpoints.
+  const arcY=270-224*Math.sin(1.18),leftArcX=110+224*Math.cos(1.18),rightArcX=850-224*Math.cos(1.18);
+  ctx.beginPath();ctx.moveTo(leftArcX,top);ctx.lineTo(leftArcX,arcY);ctx.arc(110,270,224,-1.18,1.18);ctx.lineTo(leftArcX,top+ch);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(rightArcX,top+ch);ctx.lineTo(rightArcX,270+224*Math.sin(1.18));ctx.arc(850,270,224,Math.PI-1.18,Math.PI+1.18);ctx.lineTo(rightArcX,top);ctx.stroke();
+  ctx.fillStyle='#9a633d';ctx.font='900 17px \"Barlow Condensed\"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,252);
   ctx.restore();
-  // Thick painted boundary and arena edge highlights.
   ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);
   ctx.strokeStyle='#f2d5a7';ctx.lineWidth=2;ctx.strokeRect(28,28,W-56,H-56);
 }
@@ -395,18 +390,19 @@ function drawHoops(){
   for(const side of ['left','right']){
     const x=side==='left'?110:850,dir=side==='left'?1:-1,y=270;
     ctx.save();
-    // Steel stanchion and angled brace, with dark shadow for depth.
+    // Support structure stays behind the backboard, toward the baseline.
     ctx.strokeStyle='#292e33';ctx.lineWidth=13;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x-dir*78, y+4);ctx.lineTo(x-dir*78, y+82);ctx.lineTo(x-dir*18,y+82);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x-dir*78,y+4);ctx.lineTo(x-dir*78,y+82);ctx.lineTo(x-dir*18,y+82);ctx.stroke();
     ctx.strokeStyle='#68747b';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-dir*78,y+8);ctx.lineTo(x-dir*78,y+76);ctx.lineTo(x-dir*18,y+76);ctx.stroke();
     ctx.strokeStyle='#303a40';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x-dir*75,y+10);ctx.lineTo(x-dir*25,y-27);ctx.stroke();
-    // Transparent backboard with visible frame, side thickness and support brackets.
-    const bx=x+dir*24;ctx.fillStyle='#0005';ctx.fillRect(bx-3,y-40,7,80);
+    // Backboard is behind the rim (outside the playing court); its target faces center court.
+    const bx=x-dir*24;
+    ctx.fillStyle='#0005';ctx.fillRect(bx-3,y-40,7,80);
     ctx.fillStyle='#d9edf0';ctx.fillRect(bx-2,y-39,4,78);
     ctx.strokeStyle='#f9fbf7';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-39,4,78);
     ctx.strokeStyle='#e65b36';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-13,4,26);
-    ctx.strokeStyle='#3c464c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-dir*24,y-7);ctx.lineTo(bx,y-7);ctx.stroke();
-    // Orange rim in perspective and white net strands.
+    ctx.strokeStyle='#3c464c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-dir*78,y-7);ctx.lineTo(bx,y-7);ctx.stroke();
+    // Rim projects from the court-facing side of the backboard; net hangs below it.
     ctx.strokeStyle='#8e351d';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(x,y,22,8,0,0,Math.PI*2);ctx.stroke();
     ctx.strokeStyle='#f07832';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(x,y-2,21,7,0,0,Math.PI*2);ctx.stroke();
     ctx.strokeStyle='#f5eee0';ctx.lineWidth=1.5;
