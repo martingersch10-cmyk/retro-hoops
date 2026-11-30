@@ -301,7 +301,8 @@ function shoot(power=.7, shooter=ball.owner){
   const accuracy=clamp(.84-d/1250+power*.10,.30,.90);
   const made=Math.random()<accuracy;
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
-  const points=d>285?3:2;
+  // Match the scoring radius to the three-point arc drawn on the court (224 units).
+  const points=d>224?3:2;
   shooter.action='shoot';shooter.actionUntil=performance.now()+520;launchBall(target.x,target.y,null,true,points,made);ball.shooter=shooter;playSfx('shot');
   setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
