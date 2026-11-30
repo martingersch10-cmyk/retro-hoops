@@ -315,10 +315,12 @@ function updateInbound(dt){
 }
 function passBall(){
   if(!ball.owner||ball.owner.side!=='home'||ball.flight>0)return;
-  const options=home.filter(p=>p!==ball.owner);
+  const passer=ball.owner;
+  const options=home.filter(p=>p!==passer);
   const receiver=options.reduce((best,p)=>!best||distance(p,controlled)<distance(best,controlled)?p:best,null);
-  launchBall(receiver.x,receiver.y,receiver,false,2);playSfx('pass');
-  setMessage('PASS!');
+  const lead=passer.side==='home'?1:-1;
+  launchBall(receiver.x+lead*24,receiver.y,receiver,false,2);
+  playSfx('pass');setMessage('PASS!');
 }
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
@@ -332,7 +334,9 @@ function shoot(power=.7, shooter=ball.owner){
   setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
 function launchBall(x,y,target,isShot,points=2,made=false){
-  if(ball.owner)ball.lastTouchSide=ball.owner.side;
+  const passer=ball.owner;
+  if(passer)ball.lastTouchSide=passer.side;
+  ball.passer=(!isShot&&passer)?passer:null;
   ball.looseControlAssigned=false;
   ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
   const travelDistance=Math.hypot(x-ball.x,y-ball.y);
@@ -458,6 +462,23 @@ function movePlayer(p,tx,ty,dt,factor=1){
 function updateAI(dt){
   if(inbound){updateInbound(dt);return;}
   const carrier=ball.owner;
+  if(ball.flight>0&&!ball.shot&&ball.passer){
+    const passer=ball.passer,receiver=ball.target,attackers=teamFor(passer.side),defenders=teamFor(opponent(passer.side));
+    const direction=passer.side==='home'?1:-1;
+    attackers.forEach((p,i)=>{
+      if(p===passer||p===receiver)return;
+      const lane=i%2===0?-1:1;
+      const targetX=clamp(p.x+direction*(105+(i%3)*18),105,845);
+      const targetY=clamp(p.y+lane*(i%2===0?34:24),65,475);
+      movePlayer(p,targetX,targetY,dt,1.5);
+    });
+    defenders.forEach((p,i)=>{
+      const mark=attackers[i]||receiver||passer,hoop=hoopFor(p.side);
+      const goalSide=Math.sign(hoop.x-mark.x);
+      movePlayer(p,clamp(mark.x+goalSide*72,45,915),clamp(mark.y*.78+hoop.y*.22+(i%2===0?-10:10),55,485),dt,.98);
+    });
+    return;
+  }
   if(possession==='away'&&carrier){
     aiTimer-=dt;
     movePlayer(carrier,carrier.x-100,270,dt,1);
@@ -482,7 +503,7 @@ function updateAI(dt){
       if(d<330&&Math.random()<.48)shoot(.65,carrier);
       else{
         const receiver=away.filter(p=>p!==carrier).reduce((best,p)=>!best||distance(p,hoop)<distance(best,hoop)?p:best,null);
-        if(receiver){launchBall(receiver.x,receiver.y,receiver,false);setMessage('THEY PASS!');}
+        if(receiver){launchBall(receiver.x-24,receiver.y,receiver,false);setMessage('THEY PASS!');}
       }
     }
   }else if(possession==='home'&&carrier){
