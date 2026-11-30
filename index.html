@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#101b2a">
+  <meta name="description" content="Retro Hoops — a mobile-first arcade basketball game.">
+  <title>Retro Hoops</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">RH</span><span>RETRO <b>HOOPS</b></span></div>
+      <div class="scoreboard" aria-live="polite">
+        <div class="team-score"><span class="team-name" id="home-name">BOSTON BEES</span><strong id="home-score">0</strong></div>
+        <div class="clock"><span id="period">Q1</span><strong id="clock">2:00</strong></div>
+        <div class="team-score away"><strong id="away-score">0</strong><span class="team-name" id="away-name">LOS ANGELES STARS</span></div>
+      </div>
+      <button id="pause-btn" class="pause-btn" aria-label="Pause game">Ⅱ</button>
+    </header>
+    <section class="court-wrap">
+      <canvas id="court" aria-label="Basketball game. Move with the joystick, tap the right side to pass, swipe up to shoot."></canvas>
+      <div class="court-hint" id="hint">MOVE · PASS · SHOOT</div>
+      <div class="joystick" id="joystick"><div class="stick" id="stick"></div></div>
+      <div class="action-hint"><span>SWIPE UP</span><b>SHOOT</b><span>TAP</span><b>PASS</b></div>
+      <div class="overlay" id="overlay">
+        <div class="panel">
+          <div class="eyebrow">ARCADE BASKETBALL</div>
+          <h1>RETRO <em>HOOPS</em></h1>
+          <p>Take the court. Make the play.</p>
+          <div class="matchup"><span>BOSTON BEES</span><b>VS</b><span>LA STARS</span></div>
+          <button id="start-btn" class="primary-btn">TIP OFF</button>
+          <small>Move · Tap to pass · Swipe up to shoot</small>
+        </div>
+      </div>
+      <div class="pause-overlay hidden" id="pause-overlay">
+        <div class="panel"><h2>PAUSED</h2><button id="resume-btn" class="primary-btn">RESUME</button></div>
+      </div>
+    </section>
+    <footer class="footer"><span>EXHIBITION GAME</span><span>BUILT FOR THE COURT</span><span id="status">READY</span></footer>
+  </main>
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>
