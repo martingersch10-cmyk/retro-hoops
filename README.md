@@ -15,7 +15,7 @@ https://martingersch10-cmyk.github.io/retro-hoops/
 - Responsive canvas basketball court.
 - Five players per side on the court.
 - 30 fictional city-based teams with original nicknames.
-- Six-player roster data for every team: five starters plus one sixth man.
+- Six-player roster data for every team: five starters plus one sixth man. The home team has a manual in-game substitution panel: open BENCH / SUBS and tap SUB OUT beside the starter you want to replace.
 - Basic movement, passing, shooting, scoring, game clock, and pause/restart.
 - Touch-first controls; keyboard support is not required.
 

@@ -259,3 +259,97 @@ document.getElementById('start-btn').addEventListener('click',()=>{
 document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;ui.pause.classList.remove('hidden');});
 document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;ui.pause.classList.add('hidden');});
 ui.status.textContent='READY';
+
+
+// MANUAL SIXTH-MAN SUBSTITUTIONS
+const subStyle = document.createElement('style');
+subStyle.textContent = `
+  #bench-toggle{position:fixed;z-index:30;top:72px;right:12px;border:2px solid #f6e4bd;background:#182b2b;color:#fff4d9;padding:10px 15px;font:900 13px Arial,sans-serif;letter-spacing:1px;border-radius:8px;box-shadow:0 3px 0 #0c1718}
+  #bench-panel{position:fixed;z-index:29;top:116px;right:12px;width:min(290px,calc(100vw - 24px));max-height:58vh;overflow:auto;background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:12px;box-shadow:0 8px 28px #0009;display:none;font:14px Arial,sans-serif}
+  #bench-panel.open{display:block}
+  #bench-panel h3{margin:0 0 8px;font-size:16px;letter-spacing:1px}
+  #bench-panel .bench-status{padding:8px;background:#243b38;border-radius:6px;margin-bottom:10px;line-height:1.4}
+  #bench-panel .sub-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #ffffff22}
+  #bench-panel .sub-row small{display:block;color:#c5c9b7;margin-top:3px}
+  #bench-panel button{background:#e8c77b;color:#172323;border:0;border-radius:6px;padding:7px 9px;font-weight:800}
+  #bench-panel .close-bench{width:100%;margin-top:10px;background:#38504a;color:#fff4d9}
+  @media(max-width:520px){#bench-toggle{top:66px;right:8px;padding:8px 11px}#bench-panel{top:108px;right:8px}}
+`;
+document.head.appendChild(subStyle);
+const benchToggle = document.createElement('button');
+benchToggle.id = 'bench-toggle';
+benchToggle.type = 'button';
+benchToggle.textContent = 'BENCH / SUBS';
+benchToggle.setAttribute('aria-label','Open substitutions');
+document.body.appendChild(benchToggle);
+const benchPanel = document.createElement('section');
+benchPanel.id = 'bench-panel';
+benchPanel.setAttribute('aria-label','Team substitutions');
+document.body.appendChild(benchPanel);
+
+let benchPlayer = { ...home[0], x:0, y:0, homeX:0, homeY:0, number:30, name:homeTeam.roster[5] || 'Sixth Man', hasBall:false };
+const lineupPositions = ['PG','SG','SF','PF','C'];
+function renderBenchPanel() {
+  benchPanel.replaceChildren();
+  const heading = document.createElement('h3');
+  heading.textContent = 'TEAM SUBSTITUTIONS';
+  benchPanel.appendChild(heading);
+  const status = document.createElement('div');
+  status.className = 'bench-status';
+  status.textContent = 'ON COURT: 5 players  |  BENCH: ' + benchPlayer.name;
+  benchPanel.appendChild(status);
+  home.forEach((player,index) => {
+    const row = document.createElement('div');
+    row.className = 'sub-row';
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = player.name;
+    const meta = document.createElement('small');
+    meta.textContent = lineupPositions[index] + '  ·  #' + player.number;
+    info.append(name,meta);
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.textContent = 'SUB OUT';
+    action.addEventListener('click',() => makeSubstitution(index));
+    row.append(info,action);
+    benchPanel.appendChild(row);
+  });
+  const benchInfo = document.createElement('div');
+  benchInfo.className = 'sub-row';
+  const benchLabel = document.createElement('div');
+  const benchName = document.createElement('strong');
+  benchName.textContent = benchPlayer.name;
+  const benchMeta = document.createElement('small');
+  benchMeta.textContent = '6TH MAN  ·  #' + benchPlayer.number;
+  benchLabel.append(benchName,benchMeta);
+  benchInfo.appendChild(benchLabel);
+  benchPanel.appendChild(benchInfo);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'close-bench';
+  close.textContent = 'CLOSE';
+  close.addEventListener('click',() => benchPanel.classList.remove('open'));
+  benchPanel.appendChild(close);
+}
+function makeSubstitution(index) {
+  if (index < 0 || index >= home.length) return;
+  const outgoing = home[index];
+  const incoming = benchPlayer;
+  incoming.x = outgoing.x; incoming.y = outgoing.y;
+  incoming.homeX = outgoing.homeX; incoming.homeY = outgoing.homeY;
+  incoming.speed = outgoing.speed; incoming.side = 'home';
+  incoming.color = homeTeam.primary; incoming.dark = homeTeam.secondary;
+  incoming.hasBall = outgoing.hasBall;
+  if (controlled === outgoing) controlled = incoming;
+  if (ball.owner === outgoing) {
+    ball.owner = incoming; ball.x = incoming.x; ball.y = incoming.y - 18;
+  }
+  benchPlayer = { ...outgoing, x:0, y:0, homeX:0, homeY:0, hasBall:false };
+  home[index] = incoming;
+  setMessage(incoming.name.toUpperCase() + ' CHECKS IN!');
+  renderBenchPanel();
+}
+benchToggle.addEventListener('click',() => {
+  renderBenchPanel();
+  benchPanel.classList.toggle('open');
+});
