@@ -32,10 +32,22 @@ resize();
 
 const homeSpots = [[180,270],[270,150],[270,390],[365,205],[365,335]];
 const awaySpots = [[780,270],[690,150],[690,390],[595,205],[595,335]];
+const positions = ['PG','SG','SF','PF','C'];
+function createPlayerStats(index) {
+  return {
+    stamina: 92 - index * 2, condition: 100,
+    strength: [66,70,75,82,90][index] || 72,
+    height: [74,77,79,81,83][index] || 78,
+    finishing: [72,78,82,84,86][index] || 75,
+    shooting: [86,84,78,70,64][index] || 75,
+    morale: 75, xp: 0, xpLevel: 1, potential: 3 + (index % 3)
+  };
+}
 function makeTeam(spots, color, dark, side, roster) {
   return spots.map(([x,y],i)=>({
     x,y,homeX:x,homeY:y,r:17,speed:side==='home'?1:0.88,color,dark,
-    number:[3,7,11,21,24][i],name:roster[i],side,dx:0,dy:0,hasBall:false
+    number:[3,7,11,21,24][i],name:roster[i],side,dx:0,dy:0,hasBall:false,
+    position:positions[i],stats:createPlayerStats(i),movingThisFrame:false
   }));
 }
 const home = makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);
@@ -158,8 +170,11 @@ function updateBall(dt){
 }
 function movePlayer(p,tx,ty,dt,factor=1){
   const dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy)||1;
-  const step=Math.min(len,130*p.speed*factor*dt);
+  const fatigue=.72+(p.stats.stamina/100)*.28;
+  const conditionFactor=.75+(p.stats.condition/400);
+  const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt);
   p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);
+  if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
 }
 function updateAI(dt){
   const carrier=ball.owner;
@@ -192,6 +207,7 @@ function updateAI(dt){
 }
 function update(dt){
   if(!running||paused)return;
+  home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
   elapsed+=dt;remaining=Math.max(0,120-elapsed);
   ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
   if(remaining<=0){running=false;setMessage(homeScore>=awayScore?'FINAL — BEES WIN!':'FINAL — STARS WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
@@ -201,6 +217,7 @@ function update(dt){
     if(ball.owner===controlled){
       controlled.x=clamp(controlled.x+move.x*155*dt,55,820);
       controlled.y=clamp(controlled.y+move.y*155*dt,65,475);
+      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
     }else if(ball.owner){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
     }
@@ -287,7 +304,7 @@ benchPanel.id = 'bench-panel';
 benchPanel.setAttribute('aria-label','Team substitutions');
 document.body.appendChild(benchPanel);
 
-let benchPlayer = { ...home[0], x:0, y:0, homeX:0, homeY:0, number:30, name:homeTeam.roster[5] || 'Sixth Man', hasBall:false };
+let benchPlayer = { ...home[0], x:0, y:0, homeX:0, homeY:0, number:30, name:homeTeam.roster[5] || 'Sixth Man', position:'6TH', stats:createPlayerStats(5), hasBall:false };
 const lineupPositions = ['PG','SG','SF','PF','C'];
 function renderBenchPanel() {
   benchPanel.replaceChildren();
@@ -353,3 +370,35 @@ benchToggle.addEventListener('click',() => {
   renderBenchPanel();
   benchPanel.classList.toggle('open');
 });
+
+// LIVE PLAYER ATTRIBUTES + CONDITION PANEL
+const statsStyle = document.createElement('style');
+statsStyle.textContent = `
+  #player-stats{position:absolute;z-index:4;top:48px;left:12px;width:190px;padding:9px 11px;background:#142323eF;color:#fff4d9;border:1px solid #e8c77b;border-radius:8px;box-shadow:0 4px 15px #0006;font:10px Arial,sans-serif;pointer-events:none}
+  #player-stats .stats-head{display:flex;justify-content:space-between;gap:8px;font-weight:900;font-size:12px;margin-bottom:7px}
+  #player-stats .stats-sub{color:#c8d1c4;font-size:9px;margin-bottom:7px}
+  #player-stats .meter-label{display:flex;justify-content:space-between;margin:4px 0 3px}
+  #player-stats .meter{height:6px;background:#34443d;border-radius:5px;overflow:hidden}
+  #player-stats .meter i{display:block;height:100%;background:#8bd18b;width:100%}
+  #player-stats .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:7px;color:#e8dfc7}
+  #player-stats .stats-grid b{color:#fff;font-size:10px}
+  @media(max-width:600px){#player-stats{top:43px;left:8px;width:155px;padding:7px 8px}#player-stats .stats-grid{gap:3px 6px}}
+`;
+document.head.appendChild(statsStyle);
+const statsPanel=document.createElement('section');statsPanel.id='player-stats';
+statsPanel.innerHTML=`<div class="stats-head"><span id="stats-name">PLAYER</span><span id="stats-position">PG</span></div><div class="stats-sub" id="stats-level">LEVEL 1 · POTENTIAL 3</div><div class="meter-label"><span>STAMINA</span><b id="stats-stamina-value">92%</b></div><div class="meter"><i id="stats-stamina-bar"></i></div><div class="meter-label"><span>CONDITION</span><b id="stats-condition-value">100%</b></div><div class="meter"><i id="stats-condition-bar"></i></div><div class="stats-grid"><span>SHOOTING <b id="stats-shooting">86</b></span><span>FINISHING <b id="stats-finishing">72</b></span><span>STRENGTH <b id="stats-strength">66</b></span><span>MORALE <b id="stats-morale">75</b></span><span>HEIGHT <b id="stats-height">6 ft 2 in</b></span><span>XP <b id="stats-xp">0</b></span></div>`;
+canvas.parentElement.appendChild(statsPanel);
+function renderPlayerStats(){
+  const p=controlled;if(!p||!p.stats)return;
+  const a=p.stats;
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  set('stats-name',p.name.toUpperCase());set('stats-position',p.position||'PLAYER');
+  set('stats-level','LEVEL '+a.xpLevel+' · POTENTIAL '+a.potential);
+  set('stats-stamina-value',Math.round(a.stamina)+'%');set('stats-condition-value',Math.round(a.condition)+'%');
+  const staminaBar=document.getElementById('stats-stamina-bar'),conditionBar=document.getElementById('stats-condition-bar');
+  if(staminaBar)staminaBar.style.width=a.stamina+'%';if(conditionBar)conditionBar.style.width=a.condition+'%';
+  set('stats-shooting',a.shooting);set('stats-finishing',a.finishing);set('stats-strength',a.strength);set('stats-morale',a.morale);set('stats-height',Math.floor(a.height/12)+' ft '+(a.height%12)+' in');set('stats-xp',a.xp);
+}
+let statsRefresh=0;
+const statsLoop=setInterval(()=>{if(!statsPanel.isConnected){clearInterval(statsLoop);return;}statsRefresh++;renderPlayerStats();},250);
+renderPlayerStats();
