@@ -1,11 +1,11 @@
-// Touch-first controls: left-side virtual joystick, right-side tap to pass and swipe up to shoot.
+// Mobile controls: left joystick plus dedicated PASS and SHOOT buttons.
 export function createControls(canvas, handlers) {
   let activeStick = null;
   let origin = { x: 0, y: 0 };
   let vector = { x: 0, y: 0 };
-  let gesture = null;
   const stick = document.getElementById('stick');
   const joystick = document.getElementById('joystick');
+  const wrap = canvas.parentElement;
 
   function updateStick(x, y) {
     const dx = x - origin.x, dy = y - origin.y;
@@ -16,7 +16,8 @@ export function createControls(canvas, handlers) {
     handlers.onMove(vector.x, vector.y);
   }
   function resetStick() {
-    activeStick = null; vector = { x: 0, y: 0 };
+    activeStick = null;
+    vector = { x: 0, y: 0 };
     stick.style.transform = 'translate(0,0)';
     joystick.style.opacity = '.85';
     handlers.onMove(0, 0);
@@ -24,36 +25,52 @@ export function createControls(canvas, handlers) {
   canvas.addEventListener('pointerdown', e => {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    if (x < rect.width * .46) {
-      activeStick = e.pointerId;
-      origin = { x, y };
-      joystick.style.left = `${Math.max(8, Math.min(rect.width * .34, x - 48))}px`;
-      joystick.style.top = `${Math.max(8, Math.min(rect.height - 108, y - 48))}px`;
-      joystick.style.bottom = 'auto'; joystick.style.opacity = '1';
-      updateStick(x, y);
-    } else {
-      gesture = { id: e.pointerId, x, y, time: performance.now() };
-    }
+    if (x >= rect.width * .46) return;
+    activeStick = e.pointerId;
+    origin = { x, y };
+    joystick.style.left = `${Math.max(8, Math.min(rect.width * .34, x - 48))}px`;
+    joystick.style.top = `${Math.max(8, Math.min(rect.height - 108, y - 48))}px`;
+    joystick.style.bottom = 'auto';
+    joystick.style.opacity = '1';
+    updateStick(x, y);
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== activeStick) return;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    if (e.pointerId === activeStick) updateStick(x, y);
-    if (gesture && gesture.id === e.pointerId) gesture.lastY = y;
+    updateStick(e.clientX - rect.left, e.clientY - rect.top);
   });
-  function finish(e) {
-    if (e.pointerId === activeStick) resetStick();
-    if (gesture && gesture.id === e.pointerId) {
-      const rect = canvas.getBoundingClientRect();
-      const endY = e.clientY - rect.top;
-      const dy = endY - gesture.y;
-      if (dy < -35) handlers.onShoot(Math.min(1, Math.max(.35, Math.abs(dy) / (rect.height * .45))));
-      else handlers.onPass();
-      gesture = null;
-    }
-  }
-  canvas.addEventListener('pointerup', finish);
-  canvas.addEventListener('pointercancel', finish);
-  return { getVector: () => vector, reset: resetStick };
+  canvas.addEventListener('pointerup', e => { if (e.pointerId === activeStick) resetStick(); });
+  canvas.addEventListener('pointercancel', e => { if (e.pointerId === activeStick) resetStick(); });
+
+  const actions = document.createElement('div');
+  actions.className = 'game-actions';
+  actions.style.display = 'none';
+  actions.setAttribute('aria-label', 'Game actions');
+  const pass = document.createElement('button');
+  pass.type = 'button'; pass.className = 'game-action pass-action';
+  pass.innerHTML = '<span class="action-icon">↗</span><span>PASS</span>';
+  pass.setAttribute('aria-label', 'Pass the ball');
+  pass.addEventListener('click', () => handlers.onPass());
+  const shoot = document.createElement('button');
+  shoot.type = 'button'; shoot.className = 'game-action shoot-action';
+  shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
+  shoot.setAttribute('aria-label', 'Shoot the ball');
+  shoot.addEventListener('click', () => handlers.onShoot(.72));
+  actions.append(pass, shoot);
+  wrap.appendChild(actions);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .game-actions{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+    .game-action{width:76px;height:76px;border-radius:50%;border:3px solid #fff1ce;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff8e8;font:900 12px 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px;text-shadow:0 2px 2px #0008;box-shadow:0 5px 0 #0005, inset 0 2px 5px #ffffff55;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    .pass-action{background:linear-gradient(145deg,#367c8a,#174451)}
+    .shoot-action{width:88px;height:88px;background:linear-gradient(145deg,#ffb34c,#d75c24);font-size:14px}
+    .game-action:active{transform:translateY(3px);box-shadow:0 2px 0 #0005,inset 0 2px 5px #ffffff55}
+    .action-icon{font:900 23px Arial,sans-serif;line-height:24px}
+    @media(max-width:600px){.game-actions{right:10px;bottom:12px;gap:8px}.game-action{width:64px;height:64px;font-size:10px}.shoot-action{width:76px;height:76px;font-size:12px}}
+    @media(orientation:portrait){.game-actions{right:8px;bottom:10px}.game-action{width:60px;height:60px}.shoot-action{width:72px;height:72px}}
+  `;
+  document.head.appendChild(style);
+  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; } };
 }
