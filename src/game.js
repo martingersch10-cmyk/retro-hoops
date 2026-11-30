@@ -206,7 +206,8 @@ function switchDefender(){
   if(next){controlled=next;setMessage('CONTROL: '+next.name.toUpperCase());}
 }
 function givePossession(side,player=null){
-  if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
+  const possessionChanged=side!==possession;
+  if(possessionChanged){shotClock=24;shotClockShotInFlight=false;}
   possession=side;
   ball.looseControlAssigned=false;
   controls.setActionMode(side==='away');
@@ -219,7 +220,9 @@ function givePossession(side,player=null){
     controlled=receiver;
     setMessage('YOUR BALL — ATTACK!');
   }else{
-    controlled=nearest(home,receiver);
+    // Select a defender only when possession first changes to the opponent.
+    // Opponent passes and same-team rebounds must never steal manual control.
+    if(possessionChanged||!controlled||controlled.side!=='home')controlled=nearest(home,receiver);
     setMessage('DEFEND! TAP SWITCH TO CHANGE DEFENDER.');
   }
 }
@@ -438,8 +441,9 @@ function updateAI(dt){
     });
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
-      const targetX=clamp(mark.x+(mark===carrier?30:22),45,915);
-      const targetY=clamp(mark.y+(i%2===0?-12:12),55,485);
+      // Stay on the basket side of the assignment: home protects the left hoop.
+      const targetX=clamp(mark.x-(mark===carrier?42:34),45,915);
+      const targetY=clamp(mark.y+(i%2===0?-9:9),55,485);
       if(defender!==controlled)movePlayer(defender,targetX,targetY,dt,.88);
     });
     if(aiTimer<=0){
@@ -461,7 +465,8 @@ function updateAI(dt){
     });
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
-      movePlayer(defender,clamp(mark.x-25,45,915),clamp(mark.y+(i%2===0?-10:10),55,485),dt,.9);
+      // Away defenders protect the right hoop, so shade to the right of each mark.
+      movePlayer(defender,clamp(mark.x+36,45,915),clamp(mark.y+(i%2===0?-9:9),55,485),dt,.9);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
