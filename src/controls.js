@@ -51,17 +51,17 @@ export function createControls(canvas, handlers) {
   pass.type = 'button'; pass.className = 'game-action pass-action';
   pass.innerHTML = '<span class="action-icon">↗</span><span>PASS</span>';
   pass.setAttribute('aria-label', 'Pass the ball');
-  pass.addEventListener('click', () => handlers.onPass());
+  pass.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); handlers.onPass(); });
   const shoot = document.createElement('button');
   shoot.type = 'button'; shoot.className = 'game-action shoot-action';
   shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
   shoot.setAttribute('aria-label', 'Shoot the ball');
-  shoot.addEventListener('click', () => handlers.onShoot(.72));
+  shoot.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); handlers.onShoot(.72); });
   const switchButton = document.createElement('button');
   switchButton.type = 'button'; switchButton.className = 'game-action switch-action';
   switchButton.innerHTML = '<span class="action-icon">⇄</span><span>SWITCH</span>';
   switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
-  switchButton.addEventListener('click', () => handlers.onSwitch && handlers.onSwitch());
+  switchButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (handlers.onSwitch) handlers.onSwitch(); });
   actions.append(pass, shoot, switchButton);
   function setActionMode(defense) {
     switchButton.style.display = defense ? 'flex' : 'none';
@@ -78,7 +78,7 @@ export function createControls(canvas, handlers) {
   const style = document.createElement('style');
   style.textContent = `
     .game-actions{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
-    .game-action{width:76px;height:76px;border-radius:50%;border:3px solid #fff1ce;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff8e8;font:900 12px 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px;text-shadow:0 2px 2px #0008;box-shadow:0 5px 0 #0005, inset 0 2px 5px #ffffff55;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    .game-action{width:76px;height:76px;border-radius:50%;border:3px solid #fff1ce;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff8e8;font:900 12px 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px;text-shadow:0 2px 2px #0008;box-shadow:0 5px 0 #0005, inset 0 2px 5px #ffffff55;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
     .pass-action{background:linear-gradient(145deg,#367c8a,#174451)}
     .shoot-action{width:88px;height:88px;background:linear-gradient(145deg,#ffb34c,#d75c24);font-size:14px}
     .steal-action{background:linear-gradient(145deg,#438b62,#20543b)}
