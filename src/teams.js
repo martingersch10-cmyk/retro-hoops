@@ -1,5 +1,5 @@
 // Original fictional teams using familiar basketball-market cities.
-// Each roster contains eight players: five starters and three reserves (roster[5] through roster[7]).
+// Each roster contains eight players: five starters and three reserves (roster[5] through roster[7]). The league has 20 teams, 10 per conference.
 export const TEAMS = [
   { city: 'Atlanta', name: 'Flight', short: 'ATL', primary: '#d87955', secondary: '#26384e', roster: ['Kendrick Miles','Tariq Bell','Damon Brooks','Jalen Price','Micah Stone','Andre Wells'] },
   { city: 'Boston', name: 'Bees', short: 'BOS', primary: '#f4c84b', secondary: '#183b35', roster: ['Eddie Banks','Miles Carter','Theo Brooks','Jamal Price','Nico Reed','Calvin Stone'] },
@@ -33,6 +33,17 @@ export const TEAMS = [
   { city: 'Washington', name: 'Monuments', short: 'WAS', primary: '#d66c68', secondary: '#293d5a', roster: ['Jordan Carter','Amir Brooks','Kai Davis','Milo West','Eli Price','Marcus Lane'] }
 ];
 
+
+
+// Retro Hoops league: 20 franchises, split evenly into two conferences.
+const leagueOrder = ['BOS','LA','ATL','BKN','CHA','CHI','CLE','DET','MIA','NY','PHI','DAL','DEN','GS','HOU','MEM','MIN','PHX','POR','SA'];
+const easternCodes = new Set(['BOS','ATL','BKN','CHA','CHI','CLE','DET','MIA','NY','PHI']);
+const westernCodes = new Set(['LA','DAL','DEN','GS','HOU','MEM','MIN','PHX','POR','SA']);
+const selectedTeams = new Map(TEAMS.filter(team => leagueOrder.includes(team.short)).map(team => [team.short, team]));
+TEAMS.splice(0, TEAMS.length, ...leagueOrder.map(code => selectedTeams.get(code)).filter(Boolean));
+TEAMS.forEach(team => { team.conference = easternCodes.has(team.short) ? 'Eastern' : 'Western'; });
+export const EASTERN_CONFERENCE = TEAMS.filter(team => team.conference === 'Eastern');
+export const WESTERN_CONFERENCE = TEAMS.filter(team => team.conference === 'Western');
 
 // Fill every team to an eight-player roster with fictional reserve prospects.
 const reserveFirst = ['Avery','Jordan','Cameron','Rylan','Quincy','DeAndre','Tatum','Kobe','Marley','Jules','Rene','Shawn','Dylan','Terrence','Corey','Jaden','Reese','Kendall','Skyler','Payton','Lennox','Dorian','Ari','Terry','Rory','Micah','Zaire','Ellis','Noel','Emery','Blaine','Sage','Tristan','Kieran','Milan','Remy','Drew','Jalen','Tyson','Cruz','Nico','Malik','Elliot','Aiden','Marquis','Sterling','Tobias','Cade','Luka','Kellan','Zion','Amari','Bryce','Devin','Marcus','Caleb','Jace','Myles','Andre','Theo'];
