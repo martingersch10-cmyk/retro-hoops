@@ -226,17 +226,18 @@ function givePossession(side,player=null){
     setMessage('DEFEND! TAP SWITCH TO CHANGE DEFENDER.');
   }
 }
-function beginInbound(side,x,y){
+function beginInbound(side,x,y,baseline=false){
   if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
   possession=side;ball.owner=null;ball.flight=0;ball.z=0;ball.shot=false;ball.made=false;
-  ball.x=clamp(x,42,918);ball.y=clamp(y,42,498);ball.vx=0;ball.vy=0;ball.vz=0;
+  ball.x=baseline?(side==='home'?58:902):clamp(x,42,918);ball.y=baseline?270:clamp(y,42,498);ball.vx=0;ball.vy=0;ball.vz=0;
   ball.target=null;ball.lastShotSide=null;ball.looseControlAssigned=true;
   home.concat(away).forEach(p=>p.hasBall=false);
   const edges=[{d:Math.abs(ball.x-58),x:32,y:ball.y},{d:Math.abs(902-ball.x),x:928,y:ball.y},{d:Math.abs(ball.y-58),x:ball.x,y:32},{d:Math.abs(482-ball.y),x:ball.x,y:508}];
-  const edge=edges.reduce((best,e)=>e.d<best.d?e:best,edges[0]);
+  const edge=baseline?{x:side==='home'?32:928,y:270}:edges.reduce((best,e)=>e.d<best.d?e:best,edges[0]);
   const inbounder=nearest(teamFor(side),{x:ball.x,y:ball.y});
   if(inbounder){inbounder.x=edge.x;inbounder.y=edge.y;}
-  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null,inbounder,outX:edge.x,outY:edge.y};
+  const defaultReceiver=baseline?nearest(teamFor(side).filter(p=>p!==inbounder),{x:ball.x,y:ball.y}):null;
+  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null,inbounder,outX:edge.x,outY:edge.y,baseline,direction:side==='home'?1:-1,defaultReceiver};
   controls.setActionMode(side==='away');controls.setActionsVisible(false);controls.reset();
   if(side==='home'){
     controlled=inbounder;
@@ -248,7 +249,7 @@ function beginInbound(side,x,y){
 function selectInboundReceiver(x,y){
   if(!inbound||inbound.side!=='home')return false;
   const receiver=nearest(home.filter(p=>p!==inbound.inbounder),{x,y});
-  if(!receiver||distance(receiver,{x,y})>42)return true;
+  if(!receiver||distance(receiver,{x,y})>58)return true;
   inbound.target=receiver;inbound.elapsed=0;
   setMessage('INBOUND TO '+receiver.name.toUpperCase());
   return true;
@@ -268,21 +269,40 @@ function updateInbound(dt){
   inbound.elapsed+=dt;
   const team=teamFor(inbound.side),receiver=inbound.target;
   if(inbound.inbounder){inbound.inbounder.x=inbound.outX;inbound.inbounder.y=inbound.outY;}
-  team.forEach((p,i)=>{
-    if(p===receiver||p===inbound.inbounder)return;
-    const lane=i%2===0?-1:1;
-    const targetX=inbound.x+(inbound.side==='home'?65:-65)+(i%2)*34;
-    const targetY=clamp(inbound.y+lane*(65+Math.floor(i/2)*48),82,458);
-    movePlayer(p,clamp(targetX,82,878),targetY,dt,.95);
-  });
-  if(receiver){
-    const cutX=clamp(inbound.x+(inbound.side==='home'?118:-118),82,878);
-    const cutY=clamp(receiver.y+(receiver.y<270?48:-48),82,458);
-    movePlayer(receiver,cutX,cutY,dt,1.18);
+  if(inbound.baseline){
+    const waitingReceiver=receiver||inbound.defaultReceiver;
+    team.forEach((p,i)=>{
+      if(p===inbound.inbounder)return;
+      if(p===waitingReceiver){
+        const receiveX=clamp(inbound.x+inbound.direction*82,82,878);
+        const receiveY=clamp(270+(i%2===0?-22:22),82,458);
+        movePlayer(p,receiveX,receiveY,dt,1.12);
+        return;
+      }
+      const runners=team.filter(q=>q!==inbound.inbounder&&q!==waitingReceiver);
+      const rank=runners.indexOf(p);
+      const lane=[-1,1,0][rank]||0;
+      const targetX=clamp(inbound.x+inbound.direction*(205+rank*54),82,878);
+      const targetY=clamp(270+lane*(92+rank*12),76,464);
+      movePlayer(p,targetX,targetY,dt,1.75);
+    });
+  }else{
+    team.forEach((p,i)=>{
+      if(p===receiver||p===inbound.inbounder)return;
+      const lane=i%2===0?-1:1;
+      const targetX=inbound.x+(inbound.side==='home'?65:-65)+(i%2)*34;
+      const targetY=clamp(inbound.y+lane*(65+Math.floor(i/2)*48),82,458);
+      movePlayer(p,clamp(targetX,82,878),targetY,dt,.95);
+    });
+    if(receiver){
+      const cutX=clamp(inbound.x+(inbound.side==='home'?118:-118),82,878);
+      const cutY=clamp(receiver.y+(receiver.y<270?48:-48),82,458);
+      movePlayer(receiver,cutX,cutY,dt,1.18);
+    }
   }
-  if(inbound.side==='away'&&!receiver&&inbound.elapsed>.75){
-    const candidates=away.filter(p=>p!==inbound.inbounder).sort((a,b)=>distance(a,{x:inbound.x,y:inbound.y})-distance(b,{x:inbound.x,y:inbound.y}));
-    inbound.target=candidates.find(p=>p.x>130&&p.x<830)||candidates[0];
+  if(inbound.side==='away'&&!receiver&&inbound.elapsed>.55){
+    const candidates=away.filter(p=>p!==inbound.inbounder);
+    inbound.target=inbound.baseline?(inbound.defaultReceiver||candidates[0]):(candidates.find(p=>p.x>130&&p.x<830)||candidates[0]);
     inbound.elapsed=0;
   }
   if(receiver&&inbound.elapsed>.72){
@@ -372,8 +392,8 @@ function updateBall(dt){
       if(ball.shot){
         if(ball.made){
           playSfx('score');
-          if(possession==='home'){homeScore+=ball.points;ui.home.textContent=homeScore;givePossession('away');}
-          else{awayScore+=ball.points;ui.away.textContent=awayScore;givePossession('home');}
+          if(possession==='home'){homeScore+=ball.points;ui.home.textContent=homeScore;beginInbound('away',902,270,true);}
+          else{awayScore+=ball.points;ui.away.textContent=awayScore;beginInbound('home',58,270,true);}
           setMessage(ball.points===3?'THREE POINTER!':'BUCKET!');
         }else{
           setMessage('MISSED — CRASH THE BOARDS!');
