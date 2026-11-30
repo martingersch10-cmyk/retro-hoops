@@ -47,3 +47,10 @@ src/
 4. Add sound effects and final polish.
 
 All team identities and player names are fictional. The project uses original branding and does not use official NBA logos or player likenesses.
+
+### Phase 7 — pixel-art and audio polish
+
+- Procedurally generated crisp pixel-art player sprites with distinct skin tones, team uniforms, jersey numbers, and simple facial details.
+- Animated idle, running, dribbling, and shooting poses; pixel basketball with a rotating flight animation.
+- Original synthesized arcade sound effects for passing, shooting, scoring, steals, blocks, and the final buzzer. Sound is off until enabled with the on-screen toggle.
+- Graphics and sound are generated in the browser; no external image or audio assets are required.
