@@ -332,8 +332,8 @@ function update(dt){
   home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   elapsed+=dt;remaining=Math.max(0,120-elapsed);
   ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
-  if(remaining<=0){running=false;const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
-  if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE • TAP TO PASS • SWIPE UP TO SHOOT';}
+  if(remaining<=0){running=false;controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
+  if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE WITH JOYSTICK • TAP PASS OR SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
   if(possession==='home'){
     if(ball.owner===controlled){
@@ -353,21 +353,70 @@ function update(dt){
   home.concat(away).forEach(p=>{if(!p.movingThisFrame)p.stats.stamina=Math.min(100,p.stats.stamina+dt*.55);});
 }
 function drawCourt(){
-  ctx.fillStyle='#c98449';ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#d7975b';ctx.fillRect(22,22,W-44,H-44);
-  ctx.strokeStyle='#f5d7a5';ctx.lineWidth=4;ctx.strokeRect(24,24,W-48,H-48);
-  ctx.beginPath();ctx.moveTo(W/2,24);ctx.lineTo(W/2,H-24);ctx.stroke();
-  ctx.beginPath();ctx.arc(W/2,H/2,82,0,Math.PI*2);ctx.stroke();
-  ctx.strokeRect(24,150,170,240);ctx.strokeRect(W-194,150,170,240);
-  ctx.beginPath();ctx.arc(194,270,150,-Math.PI/2,Math.PI/2);ctx.stroke();
-  ctx.beginPath();ctx.arc(W-194,270,150,Math.PI/2,Math.PI*1.5);ctx.stroke();
-  ctx.fillStyle='#f6e4bd';ctx.fillRect(15,247,10,46);ctx.fillRect(W-25,247,10,46);
-  ctx.strokeStyle='#f9e7c9';ctx.lineWidth=5;
-  ctx.beginPath();ctx.arc(33,270,18,-Math.PI/2,Math.PI/2);ctx.stroke();
-  ctx.beginPath();ctx.arc(W-33,270,18,Math.PI/2,Math.PI*1.5);ctx.stroke();
-  ctx.fillStyle='#fff4d9';ctx.font='900 17px "Barlow Condensed"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,48);
+  // Dark arena surround and warm maple floor.
+  ctx.fillStyle='#38251d';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#704329';ctx.fillRect(18,18,W-36,H-36);
+  const left=28,top=28,cw=W-56,ch=H-56;
+  ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
+  ctx.fillStyle='#d9a568';ctx.fillRect(left,top,cw,ch);
+  // Alternating maple boards with subtle seams and end-grain variation.
+  for(let y=top;y<top+ch;y+=24){
+    const row=Math.floor((y-top)/24);ctx.fillStyle=row%2?'#d49a5c':'#e0ad70';ctx.fillRect(left,y,cw,24);
+    ctx.strokeStyle='#b77c48';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y+.5);ctx.lineTo(left+cw,y+.5);ctx.stroke();
+    for(let x=left+(row%2)*42;x<left+cw;x+=168){ctx.strokeStyle='#bd8550';ctx.beginPath();ctx.moveTo(x,y+2);ctx.lineTo(x,y+22);ctx.stroke();}
+  }
+  // Subtle center-court lacquer panel.
+  ctx.fillStyle='#d39a5d';ctx.fillRect(360,top,240,ch);
+  ctx.strokeStyle='#f8e6c7';ctx.lineWidth=3.5;ctx.lineJoin='round';
+  ctx.strokeRect(left,top,cw,ch);
+  // Half court and center circle / center mark.
+  ctx.beginPath();ctx.moveTo(W/2,top);ctx.lineTo(W/2,top+ch);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,76,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,9,0,Math.PI*2);ctx.fillStyle='#f8e6c7';ctx.fill();
+  // Keys, free-throw circles and lane hash marks.
+  ctx.strokeRect(28,174,190,192);ctx.strokeRect(W-218,174,190,192);
+  ctx.beginPath();ctx.arc(218,270,76,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W-218,270,76,Math.PI/2,Math.PI*1.5);ctx.stroke();
+  ctx.save();ctx.setLineDash([7,6]);ctx.beginPath();ctx.arc(218,270,76,Math.PI/2,Math.PI*1.5);ctx.stroke();ctx.beginPath();ctx.arc(W-218,270,76,-Math.PI/2,Math.PI/2);ctx.stroke();ctx.restore();
+  // Restricted areas and NBA-style three-point arcs with corner lines.
+  ctx.beginPath();ctx.arc(110,270,34,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(850,270,34,Math.PI/2,Math.PI*1.5);ctx.stroke();
+  ctx.beginPath();ctx.arc(110,270,224,-1.18,1.18);ctx.stroke();
+  ctx.beginPath();ctx.arc(850,270,224,Math.PI-1.18,Math.PI+1.18);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(110,46);ctx.lineTo(110,90);ctx.moveTo(110,450);ctx.lineTo(110,494);ctx.moveTo(850,46);ctx.lineTo(850,90);ctx.moveTo(850,450);ctx.lineTo(850,494);ctx.stroke();
+  // Small center-court wordmark, kept subtle beneath play.
+  ctx.fillStyle='#9a633d';ctx.font='900 17px "Barlow Condensed"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,252);
+  ctx.restore();
+  // Thick painted boundary and arena edge highlights.
+  ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);
+  ctx.strokeStyle='#f2d5a7';ctx.lineWidth=2;ctx.strokeRect(28,28,W-56,H-56);
 }
-// PIXEL-ART PLAYER SPRITES + PROCEDURAL ARCADE AUDIO
+function drawHoops(){
+  for(const side of ['left','right']){
+    const x=side==='left'?110:850,dir=side==='left'?1:-1,y=270;
+    ctx.save();
+    // Steel stanchion and angled brace, with dark shadow for depth.
+    ctx.strokeStyle='#292e33';ctx.lineWidth=13;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x-dir*78, y+4);ctx.lineTo(x-dir*78, y+82);ctx.lineTo(x-dir*18,y+82);ctx.stroke();
+    ctx.strokeStyle='#68747b';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-dir*78,y+8);ctx.lineTo(x-dir*78,y+76);ctx.lineTo(x-dir*18,y+76);ctx.stroke();
+    ctx.strokeStyle='#303a40';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x-dir*75,y+10);ctx.lineTo(x-dir*25,y-27);ctx.stroke();
+    // Transparent backboard with visible frame, side thickness and support brackets.
+    const bx=x+dir*24;ctx.fillStyle='#0005';ctx.fillRect(bx-3,y-40,7,80);
+    ctx.fillStyle='#d9edf0';ctx.fillRect(bx-2,y-39,4,78);
+    ctx.strokeStyle='#f9fbf7';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-39,4,78);
+    ctx.strokeStyle='#e65b36';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-13,4,26);
+    ctx.strokeStyle='#3c464c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-dir*24,y-7);ctx.lineTo(bx,y-7);ctx.stroke();
+    // Orange rim in perspective and white net strands.
+    ctx.strokeStyle='#8e351d';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(x,y,22,8,0,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#f07832';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(x,y-2,21,7,0,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#f5eee0';ctx.lineWidth=1.5;
+    for(let i=-2;i<=2;i++){const sx=x+i*7;ctx.beginPath();ctx.moveTo(sx,y+2);ctx.lineTo(x+i*4,y+30);ctx.stroke();}
+    ctx.beginPath();ctx.moveTo(x-13,y+13);ctx.lineTo(x+13,y+13);ctx.moveTo(x-9,y+22);ctx.lineTo(x+9,y+22);ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// PIXEL-ART PLAYER SPRITES// PIXEL-ART PLAYER SPRITES + PROCEDURAL ARCADE AUDIO
 const spriteCache=new Map();
 const skinPalette=['#b96f4d','#d99a70','#f0c49a','#8c503c','#c98561','#e4ad82'];
 function playerSkin(p){let h=0;for(const c of p.name)h=(h*31+c.charCodeAt(0))>>>0;return skinPalette[h%skinPalette.length];}
@@ -418,7 +467,7 @@ function drawPixelBall(){
  ctx.save();ctx.translate(Math.round(ball.x),Math.round(ball.y-ball.z-bob));ctx.rotate(Math.floor(performance.now()/85)%4*Math.PI/2);ctx.fillStyle='#a94e24';ctx.fillRect(-6,-6,12,12);ctx.fillStyle='#f6bd73';ctx.fillRect(-5,-6,10,2);ctx.fillRect(-5,4,10,2);ctx.fillRect(-1,-6,2,12);ctx.fillRect(-6,-1,12,2);ctx.fillStyle='#6b321d';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,2,2,2);ctx.restore();
 }
 function render(){
-  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();
+  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();drawHoops();
   [...home,...away].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
   drawPixelBall();
   ctx.restore();
@@ -432,11 +481,11 @@ document.getElementById('start-btn').addEventListener('click',()=>{
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
-  givePossession('home',controlled);running=true;paused=false;const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='none';
+  givePossession('home',controlled);running=true;paused=false;controls.setActionsVisible(true);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='none';
   ui.overlay.classList.add('hidden');ui.pause.classList.add('hidden');setMessage('TIP OFF!');
 });
-document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;ui.pause.classList.remove('hidden');});
-document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;ui.pause.classList.add('hidden');});
+document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;controls.setActionsVisible(false);ui.pause.classList.remove('hidden');});
+document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;controls.setActionsVisible(true);ui.pause.classList.add('hidden');});
 ui.status.textContent='READY';
 
 
