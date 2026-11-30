@@ -40,8 +40,76 @@ function createPlayerStats(index) {
     height: [74,77,79,81,83][index] || 78,
     finishing: [72,78,82,84,86][index] || 75,
     shooting: [86,84,78,70,64][index] || 75,
-    morale: 75, xp: 0, xpLevel: 1, potential: 3 + (index % 3)
+    morale: 75, xp: 0, xpLevel: 1, potential: 3 + (index % 3), minutesPlayed: 0
   };
+}
+const coaching = {
+  headCoach: { name: 'Head Coach', level: 1, xp: 0, practiceIntensity: 2 },
+  trainer: { name: 'Athletic Trainer', level: 1, xp: 0 },
+  day: 1, gamesCompleted: 0
+};
+function xpNeeded(level){ return level * 100; }
+function addPlayerXP(player, amount){
+  const a=player.stats;
+  if(a.xpLevel>=a.potential)return 0;
+  a.xp+=Math.max(0,Math.round(amount));
+  let levels=0;
+  while(a.xp>=xpNeeded(a.xpLevel)&&a.xpLevel<a.potential){a.xp-=xpNeeded(a.xpLevel);a.xpLevel++;levels++;}
+  if(a.xpLevel>=a.potential)a.xp=0;
+  if(levels){
+    const growth=['shooting','finishing','strength'];
+    const attribute=growth[(player.number+levels)%growth.length];
+    a[attribute]=Math.min(99,a[attribute]+levels);
+    a.morale=Math.min(100,a.morale+2*levels);
+  }
+  return levels;
+}
+function awardGameDevelopment(){
+  coaching.gamesCompleted++;
+  coaching.headCoach.xp+=25+Math.round(coaching.headCoach.level*8);
+  while(coaching.headCoach.xp>=coaching.headCoach.level*150){
+    coaching.headCoach.xp-=coaching.headCoach.level*150;coaching.headCoach.level++;
+  }
+  home.forEach(player=>{
+    const minutes=player.stats.minutesPlayed||0;
+    const intensityBonus=1+(coaching.headCoach.practiceIntensity-1)*.08;
+    const earned=minutes*8*(1+coaching.headCoach.level*.12)*intensityBonus;
+    const levels=addPlayerXP(player,earned);
+    if(levels)player.stats.lastDevelopment='LEVEL UP';
+  });
+  coaching.trainer.xp+=12;
+  while(coaching.trainer.xp>=coaching.trainer.level*180){
+    coaching.trainer.xp-=coaching.trainer.level*180;coaching.trainer.level++;
+  }
+}
+function practiceTeam(){
+  if(running){setMessage('PRACTICE IS AVAILABLE BETWEEN GAMES');return;}
+  const intensity=coaching.headCoach.practiceIntensity;
+  home.forEach(player=>{
+    const a=player.stats;
+    const earned=(8+coaching.headCoach.level*2)*intensity;
+    addPlayerXP(player,earned);
+    a.condition=Math.max(35,a.condition-(2.5+intensity*2));
+    a.stamina=Math.max(25,a.stamina-(3+intensity*3));
+  });
+  coaching.headCoach.xp+=5*intensity;
+  setMessage('PRACTICE COMPLETE · INTENSITY '+intensity);
+  renderCoachPanel();
+}
+function takeRestDay(){
+  if(running){setMessage('REST DAYS ARE AVAILABLE BETWEEN GAMES');return;}
+  coaching.day++;
+  const recovery=10+coaching.trainer.level*5;
+  home.concat(away).forEach(player=>{
+    player.stats.condition=Math.min(100,player.stats.condition+recovery);
+    player.stats.stamina=Math.min(100,player.stats.stamina+recovery*1.4);
+  });
+  coaching.trainer.xp+=8;
+  while(coaching.trainer.xp>=coaching.trainer.level*180){
+    coaching.trainer.xp-=coaching.trainer.level*180;coaching.trainer.level++;
+  }
+  setMessage('REST DAY · TEAM RECOVERED');
+  renderCoachPanel();
 }
 function makeTeam(spots, color, dark, side, roster) {
   return spots.map(([x,y],i)=>({
@@ -208,9 +276,10 @@ function updateAI(dt){
 function update(dt){
   if(!running||paused)return;
   home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
+  home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   elapsed+=dt;remaining=Math.max(0,120-elapsed);
   ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
-  if(remaining<=0){running=false;setMessage(homeScore>=awayScore?'FINAL — BEES WIN!':'FINAL — STARS WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
+  if(remaining<=0){running=false;awardGameDevelopment();setMessage(homeScore>=awayScore?'FINAL — BEES WIN!':'FINAL — STARS WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE • TAP TO PASS • SWIPE UP TO SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
   if(possession==='home'){
@@ -266,7 +335,7 @@ function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);rende
 requestAnimationFrame(loop);
 
 document.getElementById('start-btn').addEventListener('click',()=>{
-  homeScore=0;awayScore=0;elapsed=0;remaining=120;ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
+  homeScore=0;awayScore=0;elapsed=0;remaining=120;home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
@@ -402,3 +471,34 @@ function renderPlayerStats(){
 let statsRefresh=0;
 const statsLoop=setInterval(()=>{if(!statsPanel.isConnected){clearInterval(statsLoop);return;}statsRefresh++;renderPlayerStats();},250);
 renderPlayerStats();
+
+// COACHING, PRACTICE AND RECOVERY MANAGEMENT
+const coachStyle=document.createElement('style');
+coachStyle.textContent=`
+ #coach-toggle{position:fixed;right:14px;bottom:18px;z-index:20;border:2px solid #e8c77b;border-radius:8px;background:#142323;color:#fff4d9;padding:11px 15px;font-weight:900;letter-spacing:1px}
+ #coach-panel{display:none;position:fixed;right:12px;bottom:66px;z-index:21;width:min(310px,calc(100vw - 24px));background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:14px;font:12px Arial,sans-serif;box-shadow:0 8px 24px #0008}
+ #coach-panel.open{display:block}#coach-panel h3{margin:0 0 10px;font-size:15px}#coach-panel p{margin:6px 0;color:#d6dfd2;line-height:1.4}
+ #coach-panel button{border:1px solid #d5b66f;border-radius:6px;background:#e8c77b;color:#142323;padding:8px 10px;font-weight:800;margin:5px 4px 0 0}
+ #coach-panel .coach-actions{display:flex;flex-wrap:wrap;margin-top:8px}#coach-panel .coach-muted{font-size:10px;color:#b9c6b9}
+`;
+document.head.appendChild(coachStyle);
+const coachToggle=document.createElement('button');coachToggle.id='coach-toggle';coachToggle.textContent='COACH';document.body.appendChild(coachToggle);
+const coachPanel=document.createElement('section');coachPanel.id='coach-panel';document.body.appendChild(coachPanel);
+function renderCoachPanel(){
+ const c=coaching.headCoach,t=coaching.trainer;
+ coachPanel.replaceChildren();
+ const h=document.createElement('h3');h.textContent='TEAM DEVELOPMENT';coachPanel.appendChild(h);
+ const info=document.createElement('p');info.textContent='Day '+coaching.day+' · Games completed '+coaching.gamesCompleted;coachPanel.appendChild(info);
+ const coach=document.createElement('p');coach.textContent='HEAD COACH · Level '+c.level+' · XP '+c.xp+'/'+(c.level*150);coachPanel.appendChild(coach);
+ const trainer=document.createElement('p');trainer.textContent='ATHLETIC TRAINER · Level '+t.level+' · XP '+t.xp+'/'+(t.level*180);coachPanel.appendChild(trainer);
+ const intensity=document.createElement('p');intensity.textContent='Practice intensity: '+c.practiceIntensity+'/5. Higher intensity gives more XP but costs more condition and stamina.';coachPanel.appendChild(intensity);
+ const actions=document.createElement('div');actions.className='coach-actions';
+ const practice=document.createElement('button');practice.textContent='RUN PRACTICE';practice.addEventListener('click',practiceTeam);actions.appendChild(practice);
+ const lower=document.createElement('button');lower.textContent='LOWER INTENSITY';lower.addEventListener('click',()=>{c.practiceIntensity=Math.max(1,c.practiceIntensity-1);renderCoachPanel();});actions.appendChild(lower);
+ const higher=document.createElement('button');higher.textContent='RAISE INTENSITY';higher.addEventListener('click',()=>{c.practiceIntensity=Math.min(5,c.practiceIntensity+1);renderCoachPanel();});actions.appendChild(higher);
+ const rest=document.createElement('button');rest.textContent='TAKE REST DAY';rest.addEventListener('click',takeRestDay);actions.appendChild(rest);
+ const close=document.createElement('button');close.textContent='CLOSE';close.addEventListener('click',()=>coachPanel.classList.remove('open'));actions.appendChild(close);
+ coachPanel.appendChild(actions);
+ const note=document.createElement('p');note.className='coach-muted';note.textContent='Player XP comes from minutes played and coach level. Players can develop up to their potential. Trainer level improves recovery on rest days.';coachPanel.appendChild(note);
+}
+coachToggle.addEventListener('click',()=>{renderCoachPanel();coachPanel.classList.toggle('open');});
