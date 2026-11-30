@@ -28,3 +28,6 @@
 .court-wrap{background:linear-gradient(145deg,#704329,#38251d)}
 @media(max-width:600px){.game-actions{right:10px;bottom:12px;gap:8px}.game-action{width:64px;height:64px;font-size:10px}.shoot-action{width:76px;height:76px;font-size:12px}}
 @media(orientation:portrait){.game-actions{right:8px;bottom:10px}.game-action{width:60px;height:60px}.shoot-action{width:72px;height:72px}}
+
+.shot-clock-wrap{display:grid;gap:1px;text-align:center;min-width:30px;padding-left:9px;border-left:1px solid #344453}.shot-clock-wrap span{font-size:8px;color:#9aabb7}.shot-clock-wrap strong{font:800 17px 'DM Mono',monospace;color:#f7e9c9}.shot-clock-wrap strong.urgent{color:#ff624f;animation:shotPulse .65s steps(2,end) infinite}@keyframes shotPulse{to{opacity:.45}}
+@media(max-width:600px){.scoreboard{gap:5px;padding:5px 5px}.clock{padding:0 6px}.shot-clock-wrap{padding-left:5px;min-width:25px}.shot-clock-wrap strong{font-size:14px}}

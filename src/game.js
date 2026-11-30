@@ -5,7 +5,7 @@ const canvas = document.getElementById('court');
 const ctx = canvas.getContext('2d');
 const ui = {
   home: document.getElementById('home-score'), away: document.getElementById('away-score'),
-  clock: document.getElementById('clock'), period: document.getElementById('period'),
+  clock: document.getElementById('clock'), shotClock: document.getElementById('shot-clock'), period: document.getElementById('period'),
   homeName: document.getElementById('home-name'), awayName: document.getElementById('away-name'),
   overlay: document.getElementById('overlay'), pause: document.getElementById('pause-overlay'),
   hint: document.getElementById('hint'), status: document.getElementById('status')
@@ -13,6 +13,12 @@ const ui = {
 const W = 960, H = 540;
 let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining = 120;
 let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
+let shotClock = 24, shotClockShotInFlight = false;
+const customCourtImage = new Image();
+let customCourtReady = false;
+customCourtImage.onload = () => { customCourtReady = true; };
+customCourtImage.onerror = () => { customCourtReady = false; };
+customCourtImage.src = new URL('../assets/courts/custom-court.png', import.meta.url).href;
 let homeTeam = TEAMS.find(t=>t.short==='BOS') || TEAMS[0];
 let awayTeam = TEAMS.find(t=>t.short==='LA') || TEAMS.find(t=>t!==homeTeam);
 let activeSeasonFixture=null;
@@ -193,6 +199,7 @@ function nearest(list,point,exclude=null){
   return list.filter(p=>p!==exclude).reduce((best,p)=>!best||distance(p,point)<distance(best,point)?p:best,null);
 }
 function givePossession(side,player=null){
+  if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
   possession=side;
   ball.looseControlAssigned=false;
   controls.setActionMode(side==='away');
@@ -278,6 +285,7 @@ function updateBall(dt){
           setMessage(ball.points===3?'THREE POINTER!':'BUCKET!');
         }else{
           setMessage('MISSED — GET THE REBOUND!');
+          ball.lastShotSide=possession;
           ball.shot=false;
           ball.x=clamp(ball.x+(Math.random()-.5)*70,55,905);
           ball.y=clamp(ball.y+(Math.random()-.5)*70,55,485);
@@ -296,7 +304,7 @@ function updateBall(dt){
   }
   if(!ball.owner){
     const rebounder=ball.looseTarget||nearest(home.concat(away),ball);
-    if(rebounder&&distance(rebounder,ball)<25){givePossession(rebounder.side,rebounder);ball.looseTarget=null;}
+    if(rebounder&&distance(rebounder,ball)<25){const offensiveRebound=rebounder.side===ball.lastShotSide;givePossession(rebounder.side,rebounder);if(offensiveRebound){shotClock=14;shotClockShotInFlight=false;}ball.looseTarget=null;}
   }
 }
 function movePlayer(p,tx,ty,dt,factor=1){
@@ -366,6 +374,9 @@ function update(dt){
   home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   elapsed+=dt;remaining=Math.max(0,120-elapsed);
   ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
+  if(shotClock>0){shotClock=Math.max(0,shotClock-dt);if(shotClock===0&&ball.flight>0&&ball.shot)shotClockShotInFlight=true;}
+  ui.shotClock.textContent=String(Math.ceil(shotClock));ui.shotClock.classList.toggle('urgent',shotClock<=5);
+  if(shotClock<=0&&!shotClockShotInFlight){givePossession(opponent(possession));setMessage('SHOT CLOCK VIOLATION!');}
   if(remaining<=0){running=false;setInGameMenu(false);controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE WITH JOYSTICK • TAP PASS OR SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
@@ -392,6 +403,7 @@ function drawCourt(){
   ctx.fillStyle='#704329';ctx.fillRect(18,18,W-36,H-36);
   const left=28,top=28,cw=W-56,ch=H-56;
   ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
+  if(customCourtReady){ctx.drawImage(customCourtImage,left,top,cw,ch);ctx.restore();ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);ctx.strokeStyle='#f2d5a7';ctx.lineWidth=2;ctx.strokeRect(28,28,W-56,H-56);return;}
   ctx.fillStyle='#d9a568';ctx.fillRect(left,top,cw,ch);
   // Alternating maple boards with subtle seams and end-grain variation.
   for(let y=top;y<top+ch;y+=24){
@@ -523,7 +535,7 @@ function setInGameMenu(active){
 
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
-  homeScore=0;awayScore=0;elapsed=0;remaining=120;home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
+  homeScore=0;awayScore=0;elapsed=0;remaining=120;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
