@@ -24,7 +24,10 @@ https://martingersch10-cmyk.github.io/retro-hoops/
 - Season hub with a 20-round schedule: each team plays every other team once plus one rematch (10 home, 10 away).
 - Simulated league-wide results, conference standings, and season player leaders (points, rebounds, assists, steals).
 - Top-four-per-conference playoffs, conference finals, best-of-five championship finals, and an eight-player rookie draft.
-- Season hub fixtures are currently simulated; the separate exhibition mode remains the live on-court game.
+- Playable season fixtures: play your franchise's scheduled game on the court; the remaining games in that round are simulated and standings/player stats update from the real result.
+- Franchise selector for all 20 teams, with a separate exhibition opponent selector.
+- Local career save/resume using this browser's storage, including season progress, team roster, player condition, coaching, and free-agent signings.
+- Free-agent market with six fictional players and a 10-player roster limit.
 - Touch-first controls; keyboard support is not required.
 
 ## Project structure
@@ -39,9 +42,8 @@ src/
 
 ## Next milestones
 1. Improve possession changes, rebounds, steals, blocks, and defensive AI.
-2. Add full franchise selection and playable season fixtures.
-3. Add persistent career saves and deeper roster/draft management.
-4. Replace placeholder player shapes with original pixel-art sprites and animations.
-5. Add sound effects, polish, and persistent saves.
+2. Expand roster management with player releases, trades, and contract negotiations.
+3. Replace placeholder player shapes with original pixel-art sprites and animations.
+4. Add sound effects and final polish.
 
 All team identities and player names are fictional. The project uses original branding and does not use official NBA logos or player likenesses.
