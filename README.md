@@ -14,9 +14,13 @@ https://martingersch10-cmyk.github.io/retro-hoops/
 ## Current prototype
 - Responsive canvas basketball court.
 - Five players per side on the court.
-- 30 fictional city-based teams with original nicknames.
-- Six-player roster data for every team: five starters plus one sixth man. The home team has a manual in-game substitution panel: open BENCH / SUBS and tap SUB OUT beside the starter you want to replace.
+- 20 fictional city-based teams with original nicknames, split into 10 Eastern and 10 Western Conference teams.
+- Eight-player roster data for every team: five starters and three reserves. The home team has a manual substitution panel and automatically replaces injured starters when a healthy reserve is available.
 - Basic movement, passing, shooting, scoring, game clock, and pause/restart.
+- Player attributes, stamina, condition, morale, XP, coaching and athletic-trainer progression.
+- Injury events, multi-day recovery, healthy-lineup checks, and trainer-level recovery bonuses.
+- Player and staff salary controls with a team payroll overview.
+- 20-team league structure: Eastern Conference (10) and Western Conference (10).
 - Touch-first controls; keyboard support is not required.
 
 ## Project structure
@@ -30,11 +34,12 @@ src/
 ```
 
 ## Next milestones
-1. Add in-game player selection and sixth-man substitutions.
-2. Improve possession changes, rebounds, steals, blocks, and defensive AI.
-3. Add player attributes, stamina, and shot types.
-4. Add team selection, season mode, schedule, standings, and playoffs.
+1. Improve possession changes, rebounds, steals, blocks, and defensive AI.
+2. Add team selection and conference-aware season mode.
+3. Build a roughly 20-game schedule, standings, draft, and conference playoffs.
+4. Replace placeholder player shapes with original pixel-art sprites and animations.
+5. Add sound effects, polish, and persistent saves.
 5. Replace placeholder player shapes with original pixel-art sprites and animations.
 6. Add sound effects, polish, and persistent saves.
 
-All team identities and player names are fictional. The project uses original branding and does not use official NBA logos or player likenesses.
+All team identities and player names are fictitional. The project uses original branding and does not use official NBA logos or player likenesses.
