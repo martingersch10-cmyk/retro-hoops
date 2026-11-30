@@ -232,18 +232,22 @@ function beginInbound(side,x,y){
   ball.x=clamp(x,42,918);ball.y=clamp(y,42,498);ball.vx=0;ball.vy=0;ball.vz=0;
   ball.target=null;ball.lastShotSide=null;ball.looseControlAssigned=true;
   home.concat(away).forEach(p=>p.hasBall=false);
-  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null};
+  const edges=[{d:Math.abs(ball.x-58),x:32,y:ball.y},{d:Math.abs(902-ball.x),x:928,y:ball.y},{d:Math.abs(ball.y-58),x:ball.x,y:32},{d:Math.abs(482-ball.y),x:ball.x,y:508}];
+  const edge=edges.reduce((best,e)=>e.d<best.d?e:best,edges[0]);
+  const inbounder=nearest(teamFor(side),{x:ball.x,y:ball.y});
+  if(inbounder){inbounder.x=edge.x;inbounder.y=edge.y;}
+  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null,inbounder,outX:edge.x,outY:edge.y};
   controls.setActionMode(side==='away');controls.setActionsVisible(false);controls.reset();
   if(side==='home'){
-    controlled=nearest(home,{x:ball.x,y:ball.y});
-    setMessage('OUT OF BOUNDS · TAP A TEAMMATE TO INBOUND');
+    controlled=inbounder;
+    setMessage('INBOUND · TAP A TEAMMATE TO RECEIVE');
   }else{
-    setMessage('OUT OF BOUNDS · OPPONENT INBOUND');
+    setMessage('OPPONENT INBOUND');
   }
 }
 function selectInboundReceiver(x,y){
   if(!inbound||inbound.side!=='home')return false;
-  const receiver=nearest(home,{x,y});
+  const receiver=nearest(home.filter(p=>p!==inbound.inbounder),{x,y});
   if(!receiver||distance(receiver,{x,y})>42)return true;
   inbound.target=receiver;inbound.elapsed=0;
   setMessage('INBOUND TO '+receiver.name.toUpperCase());
@@ -263,8 +267,9 @@ function updateInbound(dt){
   if(!inbound)return;
   inbound.elapsed+=dt;
   const team=teamFor(inbound.side),receiver=inbound.target;
+  if(inbound.inbounder){inbound.inbounder.x=inbound.outX;inbound.inbounder.y=inbound.outY;}
   team.forEach((p,i)=>{
-    if(p===receiver)return;
+    if(p===receiver||p===inbound.inbounder)return;
     const lane=i%2===0?-1:1;
     const targetX=inbound.x+(inbound.side==='home'?65:-65)+(i%2)*34;
     const targetY=clamp(inbound.y+lane*(65+Math.floor(i/2)*48),82,458);
@@ -276,7 +281,7 @@ function updateInbound(dt){
     movePlayer(receiver,cutX,cutY,dt,1.18);
   }
   if(inbound.side==='away'&&!receiver&&inbound.elapsed>.75){
-    const candidates=away.slice().sort((a,b)=>distance(a,{x:inbound.x,y:inbound.y})-distance(b,{x:inbound.x,y:inbound.y}));
+    const candidates=away.filter(p=>p!==inbound.inbounder).sort((a,b)=>distance(a,{x:inbound.x,y:inbound.y})-distance(b,{x:inbound.x,y:inbound.y}));
     inbound.target=candidates.find(p=>p.x>130&&p.x<830)||candidates[0];
     inbound.elapsed=0;
   }
@@ -439,9 +444,9 @@ function updateAI(dt){
     away.forEach((p,i)=>{
       if(p===carrier)return;
       const lane=i%2===0?-1:1;
-      const targetX=clamp(carrier.x+65-(Math.floor(i/2)*45),155,760);
-      const targetY=clamp(270+lane*(92+Math.floor(i/2)*42),75,465);
-      movePlayer(p,targetX,targetY,dt,.82);
+      const targetX=clamp(carrier.x-145-(Math.floor(i/2)*38),125,760);
+      const targetY=clamp(270+lane*(78+Math.floor(i/2)*46),75,465);
+      movePlayer(p,targetX,targetY,dt,1.55);
     });
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
@@ -464,9 +469,9 @@ function updateAI(dt){
     home.forEach((p,i)=>{
       if(p===carrier)return;
       const lane=i%2===0?-1:1;
-      const targetX=clamp(carrier.x+75+(Math.floor(i/2)*38),95,825);
-      const targetY=clamp(270+lane*(88+Math.floor(i/2)*45),70,470);
-      movePlayer(p,targetX,targetY,dt,.72);
+      const targetX=clamp(carrier.x+145+(Math.floor(i/2)*38),140,875);
+      const targetY=clamp(270+lane*(78+Math.floor(i/2)*46),70,470);
+      movePlayer(p,targetX,targetY,dt,1.55);
     });
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
