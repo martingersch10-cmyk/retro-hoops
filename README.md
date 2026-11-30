@@ -1,20 +1,22 @@
 # Retro Hoops
 
-A mobile-first arcade basketball game prototype built with HTML Canvas and vanilla JavaScript.
+A mobile-first, pixel-art arcade basketball game prototype built with HTML Canvas and vanilla JavaScript.
 
-**Play locally:** open the project with a local development server (for example, VS Code Live Server), then visit the served address on your phone or computer. ES modules require a local web server; opening `index.html` directly may not work.
+## Play
+Open the GitHub Pages site: https://martingersch10-cmyk.github.io/retro-hoops/
 
 ## Controls
-- **Left side:** hold and drag the virtual joystick to move your player.
-- **Right side:** tap to pass to a teammate.
-- **Right side:** swipe upward to shoot.
-- **Pause:** use the pause button in the top-right.
+- **Left side:** Hold and drag the virtual joystick to move.
+- **Right side:** Tap to pass to a teammate.
+- **Right side:** Swipe upward to shoot.
+- **Pause:** Use the pause button in the top-right.
 
 ## Current prototype
 - Responsive canvas basketball court.
-- Five players per side and a sixth-man roster slot.
-- Fictional city-based teams (Boston Bees, Los Angeles Stars, Chicago Forge, New York Empire, Miami Waves, Golden State Comets, Dallas Outlaws, Philadelphia Liberty).
-- Basic movement, passing, shooting, shot scoring, game clock and pause/restart.
+- Five players per side on the court.
+- Six-player team data: five starters plus one sixth man.
+- 29 fictional teams using familiar basketball-market cities and original nicknames.
+- Basic movement, passing, shooting, scoring, game clock, and pause/restart.
 - Touch-first controls; keyboard support is not required.
 
 ## Project structure
@@ -28,12 +30,11 @@ src/
 ```
 
 ## Next development milestones
-1. Improve possession changes, rebounds, steals and defensive AI.
-2. Add player selection and sixth-man substitutions.
-3. Add player attributes, stamina and shot types.
-4. Add menus, team selection, settings and game modes.
-5. Replace placeholder player shapes with original sprite art and animations.
-6. Add sound effects, polish and persistent settings.
+1. Add in-game player selection and sixth-man substitutions.
+2. Improve possession changes, rebounds, steals, blocks, and defensive AI.
+3. Add player attributes, stamina, and shot types.
+4. Add team selection, season mode, schedule, standings, and playoffs.
+5. Replace placeholder player shapes with original pixel-art sprites and animations.
+6. Add sound effects, polish, and persistent saves.
 
-## Notes
-This is an early playable foundation, not a finished or balanced basketball simulation. The game uses original fictional team identities and does not use official NBA logos or player likenesses.
+All team identities and player names are fictional. The project uses original branding and does not use official NBA logos or player likenesses.
