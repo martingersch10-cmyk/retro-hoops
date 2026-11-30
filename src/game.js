@@ -187,7 +187,8 @@ let move = {x:0,y:0};
 const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:()=>{if(!running||paused)return; if(possession==='home')passBall();else attemptSteal();},
-  onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();}
+  onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();},
+  onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
@@ -197,6 +198,11 @@ function hoopFor(side){return side==='home'?{x:850,y:270}:{x:110,y:270};}
 function setMessage(t){ui.hint.textContent=t;messageTimer=1.7;}
 function nearest(list,point,exclude=null){
   return list.filter(p=>p!==exclude).reduce((best,p)=>!best||distance(p,point)<distance(best,point)?p:best,null);
+}
+function switchDefender(){
+  const target=ball.owner&&ball.owner.side==='away'?ball.owner:ball;
+  const next=nearest(home,target);
+  if(next){controlled=next;setMessage('CONTROL: '+next.name.toUpperCase());}
 }
 function givePossession(side,player=null){
   if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
@@ -213,7 +219,7 @@ function givePossession(side,player=null){
     setMessage('YOUR BALL — ATTACK!');
   }else{
     controlled=nearest(home,receiver);
-    setMessage('DEFEND! TRY TO WIN IT BACK!');
+    setMessage('DEFEND! TAP SWITCH TO CHANGE DEFENDER.');
   }
 }
 function passBall(){
@@ -328,7 +334,7 @@ function updateAI(dt){
       const targetY=clamp(270+lane*(92+Math.floor(i/2)*42),75,465);
       movePlayer(p,targetX,targetY,dt,.82);
     });
-    // Every home defender tracks an opposing player; the user controls the nearest defender.
+    // Every home defender tracks an opposing player; the selected defender stays user-controlled.
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
       const gap=mark===carrier?30:22;
@@ -360,9 +366,9 @@ function updateAI(dt){
       movePlayer(defender,clamp(mark.x-25,45,915),clamp(mark.y+(i%2===0?-10:10),55,485),dt,.9);
     });
   }
-  // When the ball is loose on the floor, select the nearest home player once.
-  // Do not keep changing the selected player while the user is steering them.
-  if(!ball.owner&&ball.flight<=0&&!ball.looseControlAssigned){
+  // On offense, select the player who collects a loose ball.
+  // On defense, keep the selected defender until SWITCH is pressed.
+  if(possession==='home'&&!ball.owner&&ball.flight<=0&&!ball.looseControlAssigned){
     const closest=nearest(home,ball);
     if(closest)controlled=closest;
     ball.looseControlAssigned=true;

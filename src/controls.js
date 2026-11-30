@@ -57,8 +57,14 @@ export function createControls(canvas, handlers) {
   shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
   shoot.setAttribute('aria-label', 'Shoot the ball');
   shoot.addEventListener('click', () => handlers.onShoot(.72));
-  actions.append(pass, shoot);
+  const switchButton = document.createElement('button');
+  switchButton.type = 'button'; switchButton.className = 'game-action switch-action';
+  switchButton.innerHTML = '<span class="action-icon">⇄</span><span>SWITCH</span>';
+  switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
+  switchButton.addEventListener('click', () => handlers.onSwitch && handlers.onSwitch());
+  actions.append(pass, shoot, switchButton);
   function setActionMode(defense) {
+    switchButton.style.display = defense ? 'flex' : 'none';
     pass.innerHTML = defense ? '<span class="action-icon">✋</span><span>STEAL</span>' : '<span class="action-icon">↗</span><span>PASS</span>';
     pass.setAttribute('aria-label', defense ? 'Attempt to steal the ball' : 'Pass the ball');
     shoot.innerHTML = defense ? '<span class="action-icon">▰</span><span>BLOCK</span>' : '<span class="action-icon">●</span><span>SHOOT</span>';
@@ -77,10 +83,11 @@ export function createControls(canvas, handlers) {
     .shoot-action{width:88px;height:88px;background:linear-gradient(145deg,#ffb34c,#d75c24);font-size:14px}
     .steal-action{background:linear-gradient(145deg,#438b62,#20543b)}
     .block-action{background:linear-gradient(145deg,#7b72b8,#433b78)}
+    .switch-action{width:68px;height:68px;background:linear-gradient(145deg,#b27c43,#76502a);font-size:11px}
     .game-action:active{transform:translateY(3px);box-shadow:0 2px 0 #0005,inset 0 2px 5px #ffffff55}
     .action-icon{font:900 23px Arial,sans-serif;line-height:24px}
-    @media(max-width:600px){.game-actions{right:10px;bottom:12px;gap:8px}.game-action{width:64px;height:64px;font-size:10px}.shoot-action{width:76px;height:76px;font-size:12px}}
-    @media(orientation:portrait){.game-actions{right:8px;bottom:10px}.game-action{width:60px;height:60px}.shoot-action{width:72px;height:72px}}
+    @media(max-width:600px){.game-actions{right:8px;bottom:10px;gap:5px}.game-action{width:56px;height:56px;font-size:9px}.shoot-action{width:68px;height:68px;font-size:11px}.switch-action{width:54px;height:54px;font-size:9px}}
+    @media(orientation:portrait){.game-actions{right:6px;bottom:8px;gap:4px}.game-action{width:52px;height:52px}.shoot-action{width:64px;height:64px}.switch-action{width:50px;height:50px}}
   `;
   document.head.appendChild(style);
   return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode };
