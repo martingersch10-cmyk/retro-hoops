@@ -296,6 +296,7 @@ function update(dt){
   }
   updateAI(dt);
   updateBall(dt);
+  home.concat(away).forEach(p=>{if(!p.movingThisFrame)p.stats.stamina=Math.min(100,p.stats.stamina+dt*.55);});
 }
 function drawCourt(){
   ctx.fillStyle='#c98449';ctx.fillRect(0,0,W,H);
