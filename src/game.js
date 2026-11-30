@@ -373,28 +373,29 @@ const skinPalette=['#b96f4d','#d99a70','#f0c49a','#8c503c','#c98561','#e4ad82'];
 function playerSkin(p){let h=0;for(const c of p.name)h=(h*31+c.charCodeAt(0))>>>0;return skinPalette[h%skinPalette.length];}
 function pixelSprite(p,pose,frame){
  const skin=playerSkin(p),hair='#30251f',jersey=p.color||'#e8c77b',trim=p.dark||'#243b38';
- const key=[jersey,trim,skin,pose,frame].join('|');if(spriteCache.has(key))return spriteCache.get(key);
- const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+ const key=['retro-bowl-inspired-v2',jersey,trim,skin,pose,frame].join('|');if(spriteCache.has(key))return spriteCache.get(key);
+ // Compact 16×20 character: oversized head, short blocky body, almost no facial detail.
+ const c=document.createElement('canvas');c.width=16;c.height=20;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  const px=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
- // Shoes and legs animate independently for a readable 4-frame run cycle.
- const swing=pose==='run'?[0,2,0,-2][frame%4]:pose==='jump'?-2:pose==='idle'?[0,0][frame%2]:0;
- px(5,25,5,5,'#d8b88c');px(14,25,5,5,'#d8b88c');
- px(5+swing,26,5,4,'#292b32');px(14-swing,26,5,4,'#292b32');
- px(6+swing,21,4,6,'#f1c99c');px(14-swing,21,4,6,'#f1c99c');
- // Arms behind the jersey.
- px(2,12,4,8,skin);px(18,12,4,8,skin);
- if(pose==='jump'){px(1,6,4,8,skin);px(19,5,4,8,skin);}
- else if(pose==='shoot'){px(2,8,4,8,skin);px(18,5,4,9,skin);}
- else {px(2,13+(pose==='run'?swing:0),4,7,skin);px(18,13-(pose==='run'?swing:0),4,7,skin);}
- // Jersey silhouette and bright piping.
- px(6,11,12,11,trim);px(5,12,14,9,jersey);px(7,10,10,3,jersey);px(4,13,3,5,jersey);px(17,13,3,5,jersey);
- px(7,13,1,7,'#fff0c8');px(16,13,1,7,'#fff0c8');px(8,18,8,1,'#fff0c8');
- px(10,14,4,4,trim);px(11,14,2,3,'#fff4d9');g.fillStyle='#fff4d9';g.font='bold 6px monospace';g.textAlign='center';g.fillText(String(p.number),12,20);
- // Neck, head, ears, hair and minimal face.
- px(10,8,4,4,skin);px(7,2,10,8,skin);px(6,4,2,4,skin);px(16,4,2,4,skin);
- px(7,1,10,3,hair);px(6,3,3,3,hair);px(15,3,3,2,hair);px(8,0,8,2,hair);
- px(9,6,1,1,'#30251f');px(14,6,1,1,'#30251f');px(11,8,2,1,'#8b5140');
- if(pose==='shoot'||pose==='jump'){px(18,2,4,4,'#e9a23b');px(19,2,2,4,'#7a3f24');}
+ const swing=pose==='run'?[0,1,0,-1][frame%4]:pose==='jump'?-1:pose==='idle'?[0,0][frame%2]:0;
+ // Short legs and square shoes.
+ px(4+swing,14,3,4,'#d8b88c');px(9-swing,14,3,4,'#d8b88c');
+ px(3+swing,18,4,2,'#292b32');px(9-swing,18,4,2,'#292b32');
+ // Arms: simple blocks, raised only for jump and shot poses.
+ if(pose==='jump'||pose==='shoot'){
+  px(1,6,3,5,skin);px(12,4,3,6,skin);
+ }else{
+  px(1,9+(pose==='run'?swing:0),3,5,skin);px(12,9-(pose==='run'?swing:0),3,5,skin);
+ }
+ // One-piece jersey with a tiny contrasting number mark.
+ px(4,8,8,7,trim);px(3,9,10,5,jersey);px(5,7,6,2,jersey);
+ px(7,11,2,2,'#fff4d9');
+ // Large square head, cap-like hair and two-pixel face.
+ px(5,2,6,6,skin);px(4,4,1,3,skin);px(11,4,1,3,skin);
+ px(4,1,8,3,hair);px(4,3,2,2,hair);px(10,3,2,1,hair);
+ px(6,5,1,1,'#30251f');px(9,5,1,1,'#30251f');
+ // Ball cue on shooting/jumping frames; the real ball remains separately rendered.
+ if(pose==='shoot'||pose==='jump')px(13,1,2,2,'#e9a23b');
  const out={canvas:c};spriteCache.set(key,out);return out;
 }
 let soundEnabled=false,audioContext=null;
