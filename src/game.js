@@ -14,6 +14,7 @@ const W = 960, H = 540;
 let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining = 120;
 let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
 let shotClock = 24, shotClockShotInFlight = false;
+let inbound = null;
 const customCourtImage = new Image();
 let customCourtReady = false;
 customCourtImage.onload = () => { customCourtReady = true; };
@@ -180,7 +181,7 @@ function makeTeam(spots, color, dark, side, roster) {
 let home = makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);
 let away = makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
 let controlled = home[0];
-let ball = {x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2};
+let ball = {x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2,lastTouchSide:'home'};
 let possession = 'home';
 let move = {x:0,y:0};
 
@@ -222,6 +223,68 @@ function givePossession(side,player=null){
     setMessage('DEFEND! TAP SWITCH TO CHANGE DEFENDER.');
   }
 }
+function beginInbound(side,x,y){
+  if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
+  possession=side;ball.owner=null;ball.flight=0;ball.z=0;ball.shot=false;ball.made=false;
+  ball.x=clamp(x,42,918);ball.y=clamp(y,42,498);ball.vx=0;ball.vy=0;ball.vz=0;
+  ball.target=null;ball.lastShotSide=null;ball.looseControlAssigned=true;
+  home.concat(away).forEach(p=>p.hasBall=false);
+  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null};
+  controls.setActionMode(side==='away');controls.setActionsVisible(false);controls.reset();
+  if(side==='home'){
+    controlled=nearest(home,{x:ball.x,y:ball.y});
+    setMessage('OUT OF BOUNDS · TAP A TEAMMATE TO INBOUND');
+  }else{
+    setMessage('OUT OF BOUNDS · OPPONENT INBOUND');
+  }
+}
+function selectInboundReceiver(x,y){
+  if(!inbound||inbound.side!=='home')return false;
+  const receiver=nearest(home,{x,y});
+  if(!receiver||distance(receiver,{x,y})>42)return true;
+  inbound.target=receiver;inbound.elapsed=0;
+  setMessage('INBOUND TO '+receiver.name.toUpperCase());
+  return true;
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(!running||paused||!inbound)return;
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)/rect.width*W;
+  const y=(e.clientY-rect.top)/rect.height*H;
+  if(inbound.side==='home'){
+    controls.reset();
+    selectInboundReceiver(x,y);
+  }
+});
+function updateInbound(dt){
+  if(!inbound)return;
+  inbound.elapsed+=dt;
+  const team=teamFor(inbound.side),receiver=inbound.target;
+  team.forEach((p,i)=>{
+    if(p===receiver)return;
+    const lane=i%2===0?-1:1;
+    const targetX=inbound.x+(inbound.side==='home'?65:-65)+(i%2)*34;
+    const targetY=clamp(inbound.y+lane*(65+Math.floor(i/2)*48),82,458);
+    movePlayer(p,clamp(targetX,82,878),targetY,dt,.95);
+  });
+  if(receiver){
+    const cutX=clamp(inbound.x+(inbound.side==='home'?118:-118),82,878);
+    const cutY=clamp(receiver.y+(receiver.y<270?48:-48),82,458);
+    movePlayer(receiver,cutX,cutY,dt,1.18);
+  }
+  if(inbound.side==='away'&&!receiver&&inbound.elapsed>.75){
+    const candidates=away.slice().sort((a,b)=>distance(a,{x:inbound.x,y:inbound.y})-distance(b,{x:inbound.x,y:inbound.y}));
+    inbound.target=candidates.find(p=>p.x>130&&p.x<830)||candidates[0];
+    inbound.elapsed=0;
+  }
+  if(receiver&&inbound.elapsed>.72){
+    const from={x:inbound.x,y:inbound.y};
+    inbound=null;controls.setActionsVisible(true);
+    ball.x=from.x;ball.y=from.y;ball.z=0;
+    launchBall(receiver.x,receiver.y,receiver,false,2);
+    setMessage('INBOUND PASS!');
+  }
+}
 function passBall(){
   if(!ball.owner||ball.owner.side!=='home'||ball.flight>0)return;
   const options=home.filter(p=>p!==ball.owner);
@@ -240,6 +303,7 @@ function shoot(power=.7, shooter=ball.owner){
   setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
 function launchBall(x,y,target,isShot,points=2,made=false){
+  if(ball.owner)ball.lastTouchSide=ball.owner.side;
   ball.looseControlAssigned=false;
   ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
   ball.flight=.72;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
@@ -274,8 +338,14 @@ function attemptBlock(){
   }else setMessage('MOVE CLOSER TO THE SHOOTER!');
 }
 function updateBall(dt){
+  if(inbound)return;
   if(ball.owner){
     ball.x=ball.owner.x;ball.y=ball.owner.y-18;ball.z=0;
+    if(ball.owner.x<58||ball.owner.x>902||ball.owner.y<58||ball.owner.y>482){
+      const side=opponent(ball.owner.side);
+      beginInbound(side,clamp(ball.owner.x,58,902),clamp(ball.owner.y,58,482));
+      return;
+    }
     ball.vx=0;ball.vy=0;ball.vz=0;
     return;
   }
@@ -329,8 +399,12 @@ function updateBall(dt){
       }
     }
     ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
-    if(ball.x<38||ball.x>922){ball.x=clamp(ball.x,38,922);ball.vx*=-.55;}
-    if(ball.y<38||ball.y>502){ball.y=clamp(ball.y,38,502);ball.vy*=-.55;}
+    if(ball.x<58||ball.x>902||ball.y<58||ball.y>482){
+      const side=opponent(ball.lastTouchSide||possession);
+      const ix=clamp(ball.x,58,902),iy=clamp(ball.y,58,482);
+      beginInbound(side,ix,iy);
+      return;
+    }
     const rebounder=nearest(home.concat(away),ball);
     if(rebounder&&distance(rebounder,ball)<23&&ball.z<22){
       const reboundSide=rebounder.side;
@@ -350,6 +424,7 @@ function movePlayer(p,tx,ty,dt,factor=1){
   if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
 }
 function updateAI(dt){
+  if(inbound){updateInbound(dt);return;}
   const carrier=ball.owner;
   if(possession==='away'&&carrier){
     aiTimer-=dt;
@@ -419,13 +494,13 @@ function update(dt){
   if(remaining<=0){running=false;setInGameMenu(false);controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE WITH JOYSTICK • TAP PASS OR SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
-  if(controlled){
+  if(controlled&&!inbound){
     const looseOnFloor=!ball.owner&&ball.flight<=0;
     const userHasBall=possession==='home'&&ball.owner===controlled;
     const userIsDefending=possession==='away';
     if(userHasBall||userIsDefending||looseOnFloor){
-      controlled.x=clamp(controlled.x+move.x*155*dt,55,905);
-      controlled.y=clamp(controlled.y+move.y*155*dt,65,475);
+      controlled.x=clamp(controlled.x+move.x*155*dt,72,888);
+      controlled.y=clamp(controlled.y+move.y*155*dt,72,468);
       if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
     }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
@@ -442,7 +517,7 @@ function drawCourt(){
   ctx.fillStyle='#704329';ctx.fillRect(18,18,W-36,H-36);
   const left=28,top=28,cw=W-56,ch=H-56;
   ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
-  if(customCourtReady){ctx.drawImage(customCourtImage,left,top,cw,ch);ctx.restore();ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);ctx.strokeStyle='#f2d5a7';ctx.lineWidth=2;ctx.strokeRect(28,28,W-56,H-56);return;}
+  if(customCourtReady){ctx.drawImage(customCourtImage,left,top,cw,ch);ctx.restore();ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);ctx.strokeStyle='#f2d5a7';ctx.lineWidth=3;ctx.strokeRect(58,58,W-116,H-116);return;}
   ctx.fillStyle='#d9a568';ctx.fillRect(left,top,cw,ch);
   // Alternating maple boards with subtle seams and end-grain variation.
   for(let y=top;y<top+ch;y+=24){
@@ -452,7 +527,7 @@ function drawCourt(){
   }
   ctx.fillStyle='#d39a5d';ctx.fillRect(360,top,240,ch);
   ctx.strokeStyle='#f8e6c7';ctx.lineWidth=3.5;ctx.lineJoin='round';
-  ctx.strokeRect(left,top,cw,ch);
+  ctx.strokeRect(58,58,W-116,H-116);
   ctx.beginPath();ctx.moveTo(W/2,top);ctx.lineTo(W/2,top+ch);ctx.stroke();
   ctx.beginPath();ctx.arc(W/2,H/2,76,0,Math.PI*2);ctx.stroke();
   ctx.beginPath();ctx.arc(W/2,H/2,9,0,Math.PI*2);ctx.fillStyle='#f8e6c7';ctx.fill();
@@ -469,7 +544,7 @@ function drawCourt(){
   ctx.fillStyle='#9a633d';ctx.font='900 17px \"Barlow Condensed\"';ctx.textAlign='center';ctx.fillText('RETRO HOOPS',W/2,252);
   ctx.restore();
   ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);
-  ctx.strokeStyle='#f2d5a7';ctx.lineWidth=2;ctx.strokeRect(28,28,W-56,H-56);
+  ctx.strokeStyle='#f2d5a7';ctx.lineWidth=3;ctx.strokeRect(58,58,W-116,H-116);
 }
 function drawHoops(){
   for(const side of ['left','right']){
@@ -574,7 +649,7 @@ function setInGameMenu(active){
 
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
-  homeScore=0;awayScore=0;elapsed=0;remaining=120;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
+  homeScore=0;awayScore=0;elapsed=0;remaining=120;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
