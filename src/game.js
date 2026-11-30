@@ -243,6 +243,7 @@ function launchBall(x,y,target,isShot,points=2,made=false){
   ball.looseControlAssigned=false;
   ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
   ball.flight=.72;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
+  ball.vx=0;ball.vy=0;ball.vz=0;ball.bounces=0;
   ball.target=target;ball.shot=isShot;ball.points=points;ball.made=made;ball.z=0;
 }
 function attemptSteal(){
@@ -274,7 +275,9 @@ function attemptBlock(){
 }
 function updateBall(dt){
   if(ball.owner){
-    ball.x=ball.owner.x;ball.y=ball.owner.y-18;ball.z=0;return;
+    ball.x=ball.owner.x;ball.y=ball.owner.y-18;ball.z=0;
+    ball.vx=0;ball.vy=0;ball.vz=0;
+    return;
   }
   if(ball.flight>0){
     ball.flight-=dt;
@@ -286,17 +289,18 @@ function updateBall(dt){
       ball.z=0;
       if(ball.shot){
         if(ball.made){
-          playSfx('score');if(possession==='home'){homeScore+=ball.points;ui.home.textContent=homeScore;givePossession('away');}
+          playSfx('score');
+          if(possession==='home'){homeScore+=ball.points;ui.home.textContent=homeScore;givePossession('away');}
           else{awayScore+=ball.points;ui.away.textContent=awayScore;givePossession('home');}
           setMessage(ball.points===3?'THREE POINTER!':'BUCKET!');
         }else{
-          setMessage('MISSED — GET THE REBOUND!');
+          setMessage('MISSED — CRASH THE BOARDS!');
           ball.lastShotSide=possession;
-          ball.shot=false;
-          ball.x=clamp(ball.x+(Math.random()-.5)*70,55,905);
-          ball.y=clamp(ball.y+(Math.random()-.5)*70,55,485);
-          const rebounder=nearest(home.concat(away),ball);
-          ball.looseTarget=rebounder;
+          // Carry the shot's horizontal momentum into a floor bounce instead of stopping at the rim.
+          ball.vx=(ball.end.x-ball.start.x)/.72*.38;
+          ball.vy=(ball.end.y-ball.start.y)/.72*.38;
+          ball.vz=155;ball.bounces=0;
+          ball.shot=false;ball.target=null;ball.looseTarget=null;
         }
       }else if(ball.target){
         givePossession(ball.target.side,ball.target);
@@ -309,8 +313,32 @@ function updateBall(dt){
     return;
   }
   if(!ball.owner){
-    const rebounder=ball.looseTarget||nearest(home.concat(away),ball);
-    if(rebounder&&distance(rebounder,ball)<25){const offensiveRebound=rebounder.side===ball.lastShotSide;givePossession(rebounder.side,rebounder);if(offensiveRebound){shotClock=14;shotClockShotInFlight=false;}ball.looseTarget=null;}
+    // Free-ball motion: gravity, diminishing bounce height, court friction and boundary rebound.
+    ball.vz-=520*dt;
+    ball.z+=ball.vz*dt;
+    if(ball.z<=0){
+      ball.z=0;
+      if(ball.vz < -35 && ball.bounces<4){
+        ball.vz=-ball.vz*(ball.bounces===0?.48:.36);
+        ball.bounces++;
+        playSfx('bounce');
+      }else{
+        ball.vz=0;
+        ball.vx*=Math.exp(-2.15*dt);
+        ball.vy*=Math.exp(-2.15*dt);
+      }
+    }
+    ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+    if(ball.x<38||ball.x>922){ball.x=clamp(ball.x,38,922);ball.vx*=-.55;}
+    if(ball.y<38||ball.y>502){ball.y=clamp(ball.y,38,502);ball.vy*=-.55;}
+    const rebounder=nearest(home.concat(away),ball);
+    if(rebounder&&distance(rebounder,ball)<23&&ball.z<22){
+      const reboundSide=rebounder.side;
+      const offensiveRebound=reboundSide===ball.lastShotSide;
+      givePossession(reboundSide,rebounder);
+      if(offensiveRebound){shotClock=14;shotClockShotInFlight=false;}
+      ball.looseTarget=null;
+    }
   }
 }
 function movePlayer(p,tx,ty,dt,factor=1){
@@ -325,7 +353,6 @@ function updateAI(dt){
   const carrier=ball.owner;
   if(possession==='away'&&carrier){
     aiTimer-=dt;
-    // Away offense advances toward its basket and spreads its four teammates into passing lanes.
     movePlayer(carrier,carrier.x-100,270,dt,1);
     away.forEach((p,i)=>{
       if(p===carrier)return;
@@ -334,25 +361,22 @@ function updateAI(dt){
       const targetY=clamp(270+lane*(92+Math.floor(i/2)*42),75,465);
       movePlayer(p,targetX,targetY,dt,.82);
     });
-    // Every home defender tracks an opposing player; the selected defender stays user-controlled.
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
-      const gap=mark===carrier?30:22;
-      const targetX=clamp(mark.x+gap,45,915);
+      const targetX=clamp(mark.x+(mark===carrier?30:22),45,915);
       const targetY=clamp(mark.y+(i%2===0?-12:12),55,485);
       if(defender!==controlled)movePlayer(defender,targetX,targetY,dt,.88);
     });
     if(aiTimer<=0){
       aiTimer=1.15+Math.random()*.85;
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
-      if(d<330&&Math.random()<.48){shoot(.65,carrier);}
+      if(d<330&&Math.random()<.48)shoot(.65,carrier);
       else{
         const receiver=away.filter(p=>p!==carrier).reduce((best,p)=>!best||distance(p,hoop)<distance(best,hoop)?p:best,null);
         if(receiver){launchBall(receiver.x,receiver.y,receiver,false);setMessage('THEY PASS!');}
       }
     }
   }else if(possession==='home'&&carrier){
-    // Home teammates move into useful lanes ahead of and around the ball handler.
     home.forEach((p,i)=>{
       if(p===carrier)return;
       const lane=i%2===0?-1:1;
@@ -360,20 +384,29 @@ function updateAI(dt){
       const targetY=clamp(270+lane*(88+Math.floor(i/2)*45),70,470);
       movePlayer(p,targetX,targetY,dt,.72);
     });
-    // Opposing defenders stay attached to their assignments and shift with the offense.
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
       movePlayer(defender,clamp(mark.x-25,45,915),clamp(mark.y+(i%2===0?-10:10),55,485),dt,.9);
     });
-  }
-  // On offense, select the player who collects a loose ball.
-  // On defense, keep the selected defender until SWITCH is pressed.
-  if(possession==='home'&&!ball.owner&&ball.flight<=0&&!ball.looseControlAssigned){
-    const closest=nearest(home,ball);
-    if(closest)controlled=closest;
-    ball.looseControlAssigned=true;
+  }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
+    // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
+    // the two furthest away sprint back toward their defensive half in transition.
+    const attacking=teamFor(ball.lastShotSide);
+    const chasers=attacking.filter(p=>p!==ball.shooter).sort((a,b)=>distance(a,ball)-distance(b,ball)).slice(0,2);
+    const retreaters=attacking.filter(p=>p!==ball.shooter&&!chasers.includes(p));
+    chasers.forEach((p,i)=>movePlayer(p,ball.x+(i===0?-8:8),ball.y+(i===0?-8:8),dt,1.12));
+    retreaters.forEach((p,i)=>{
+      const targetX=ball.lastShotSide==='home'?390+i*28:570-i*28;
+      const targetY=i===0?145:395;
+      movePlayer(p,targetX,targetY,dt,1.08);
+    });
+    // The defending team holds its shape and shades toward the loose ball.
+    teamFor(opponent(ball.lastShotSide)).forEach((p,i)=>{
+      if(p!==controlled)movePlayer(p,clamp(ball.x+(i%2===0?-35:35),55,905),clamp(ball.y+(i%2===0?-45:45),65,475),dt,.72);
+    });
   }
 }
+
 function update(dt){
   if(!running||paused)return;
   home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
@@ -638,7 +671,7 @@ benchToggle.addEventListener('click',() => {
 const franchiseStyle=document.createElement('style');franchiseStyle.textContent=`#franchise-toggle{position:fixed;top:72px;left:12px;z-index:31;border:2px solid #e8c77b;border-radius:8px;background:#142323;color:#fff4d9;padding:9px 12px;font-weight:900}#franchise-panel{display:none;position:fixed;top:112px;left:12px;z-index:32;width:min(310px,calc(100vw - 24px));max-height:65vh;overflow:auto;background:#142323;color:#fff4d9;border:2px solid #e8c77b;border-radius:10px;padding:12px;font:13px Arial,sans-serif}#franchise-panel.open{display:block}#franchise-panel label{display:block;margin:9px 0 4px;color:#e8c77b}#franchise-panel select,#franchise-panel button{width:100%;padding:9px;border-radius:6px;margin:4px 0;background:#e8c77b;color:#142323;font-weight:800;border:0}`;document.head.appendChild(franchiseStyle);
 const franchiseToggle=document.createElement('button');franchiseToggle.id='franchise-toggle';franchiseToggle.textContent='CHOOSE TEAM';document.body.appendChild(franchiseToggle);
 const franchisePanel=document.createElement('section');franchisePanel.id='franchise-panel';document.body.appendChild(franchisePanel);
-function rebuildTeams(){lineup=getLineup(homeTeam);home=makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));benchPlayers=homeTeam.roster.slice(5).map((name,index)=>({...home[0],x:0,y:0,homeX:0,homeY:0,number:30+index,name,position:'RESERVE',stats:{...createPlayerStats(5+index),salary:725000+index*125000},hasBall:false}));controlled=home[0];ball={x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2};possession='home';ui.homeName.textContent=(homeTeam.city+' '+homeTeam.name).toUpperCase();ui.awayName.textContent=(awayTeam.city+' '+awayTeam.name).toUpperCase();const m=document.querySelector('.matchup');if(m)m.innerHTML='<span>'+homeTeam.city.toUpperCase()+' '+homeTeam.name.toUpperCase()+'</span><b>VS</b><span>'+awayTeam.city.toUpperCase()+' '+awayTeam.name.toUpperCase()+'</span>';}
+function rebuildTeams(){lineup=getLineup(homeTeam);home=makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));benchPlayers=homeTeam.roster.slice(5).map((name,index)=>({...home[0],x:0,y:0,homeX:0,homeY:0,number:30+index,name,position:'RESERVE',stats:{...createPlayerStats(5+index),salary:725000+index*125000},hasBall:false}));controlled=home[0];ball={x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2,vx:0,vy:0,vz:0,bounces:0,lastShotSide:null,shooter:null,looseControlAssigned:false};possession='home';ui.homeName.textContent=(homeTeam.city+' '+homeTeam.name).toUpperCase();ui.awayName.textContent=(awayTeam.city+' '+awayTeam.name).toUpperCase();const m=document.querySelector('.matchup');if(m)m.innerHTML='<span>'+homeTeam.city.toUpperCase()+' '+homeTeam.name.toUpperCase()+'</span><b>VS</b><span>'+awayTeam.city.toUpperCase()+' '+awayTeam.name.toUpperCase()+'</span>';}
 function rebuildOpponent(){away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));ui.awayName.textContent=(awayTeam.city+' '+awayTeam.name).toUpperCase();const m=document.querySelector('.matchup');if(m)m.innerHTML='<span>'+homeTeam.city.toUpperCase()+' '+homeTeam.name.toUpperCase()+'</span><b>VS</b><span>'+awayTeam.city.toUpperCase()+' '+awayTeam.name.toUpperCase()+'</span>'; }
 function renderFranchisePanel(){franchisePanel.replaceChildren();const h=document.createElement('strong');h.textContent='SELECT YOUR FRANCHISE';franchisePanel.appendChild(h);const l=document.createElement('label');l.textContent='YOUR TEAM';franchisePanel.appendChild(l);const hs=document.createElement('select');TEAMS.forEach(t=>{const o=document.createElement('option');o.value=t.short;o.textContent=t.city+' '+t.name;hs.appendChild(o);});hs.value=homeTeam.short;franchisePanel.appendChild(hs);const l2=document.createElement('label');l2.textContent='EXHIBITION OPPONENT';franchisePanel.appendChild(l2);const as=document.createElement('select');TEAMS.filter(t=>t!==homeTeam).forEach(t=>{const o=document.createElement('option');o.value=t.short;o.textContent=t.city+' '+t.name;as.appendChild(o);});as.value=awayTeam.short;franchisePanel.appendChild(as);const apply=document.createElement('button');apply.textContent='APPLY TEAM CHOICES';apply.addEventListener('click',()=>{if(running)return;homeTeam=TEAMS.find(t=>t.short===hs.value);awayTeam=TEAMS.find(t=>t.short===as.value&&t.short!==hs.value)||TEAMS.find(t=>t!==homeTeam);rebuildTeams();franchisePanel.classList.remove('open');saveCareer();});franchisePanel.appendChild(apply);const close=document.createElement('button');close.textContent='CLOSE';close.addEventListener('click',()=>franchisePanel.classList.remove('open'));franchisePanel.appendChild(close);}
 franchiseToggle.addEventListener('click',()=>{if(running){setMessage('FINISH THE GAME BEFORE CHANGING FRANCHISE');return;}renderFranchisePanel();franchisePanel.classList.toggle('open');});
