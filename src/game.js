@@ -332,7 +332,7 @@ function update(dt){
   home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   elapsed+=dt;remaining=Math.max(0,120-elapsed);
   ui.clock.textContent=`${Math.floor(remaining/60)}:${String(Math.floor(remaining%60)).padStart(2,'0')}`;
-  if(remaining<=0){running=false;controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
+  if(remaining<=0){running=false;setInGameMenu(false);controls.setActionsVisible(false);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='';playSfx('buzzer');awardGameDevelopment();if(activeSeasonFixture)completeSeasonFixture();setMessage(homeScore>=awayScore?'FINAL — '+homeTeam.name.toUpperCase()+' WIN!':'FINAL — '+awayTeam.name.toUpperCase()+' WIN!');ui.overlay.classList.remove('hidden');document.querySelector('#start-btn').textContent='PLAY AGAIN';return;}
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)ui.hint.textContent='MOVE WITH JOYSTICK • TAP PASS OR SHOOT';}
   stealCooldown=Math.max(0,stealCooldown-dt);
   if(possession==='home'){
@@ -417,30 +417,40 @@ const spriteCache=new Map();
 const skinPalette=['#b96f4d','#d99a70','#f0c49a','#8c503c','#c98561','#e4ad82'];
 function playerSkin(p){let h=0;for(const c of p.name)h=(h*31+c.charCodeAt(0))>>>0;return skinPalette[h%skinPalette.length];}
 function pixelSprite(p,pose,frame){
- const skin=playerSkin(p),hair='#30251f',jersey=p.color||'#e8c77b',trim=p.dark||'#243b38';
- const key=['retro-bowl-inspired-v2',jersey,trim,skin,pose,frame].join('|');if(spriteCache.has(key))return spriteCache.get(key);
- // Compact 16×20 character: oversized head, short blocky body, almost no facial detail.
- const c=document.createElement('canvas');c.width=16;c.height=20;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+ const skin=playerSkin(p),shadow='#34251f',hair='#211d24',jersey=p.color||'#e8c77b',trim=p.dark||'#243b38',accent='#f4e6c9';
+ const key=['athletic-pixel-player-v3',jersey,trim,skin,pose,frame].join('|');if(spriteCache.has(key))return spriteCache.get(key);
+ // 24x32 athletic pixel character: headband, sleeveless uniform, defined limbs, socks and high-top shoes.
+ const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  const px=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
- const swing=pose==='run'?[0,1,0,-1][frame%4]:pose==='jump'?-1:pose==='idle'?[0,0][frame%2]:0;
- // Short legs and square shoes.
- px(4+swing,14,3,4,'#d8b88c');px(9-swing,14,3,4,'#d8b88c');
- px(3+swing,18,4,2,'#292b32');px(9-swing,18,4,2,'#292b32');
- // Arms: simple blocks, raised only for jump and shot poses.
- if(pose==='jump'||pose==='shoot'){
-  px(1,6,3,5,skin);px(12,4,3,6,skin);
+ const swing=pose==='run'?[0,1,0,-1][frame%4]:pose==='jump'?-1:0;
+ const raised=pose==='jump'||pose==='shoot';
+ // Legs and shorts silhouette.
+ px(7,18,10,8,shadow);px(8,18,8,7,trim);px(8,19,3,5,jersey);px(13,19,3,5,jersey);
+ px(8+swing,24,3,4,skin);px(13-swing,24,3,4,skin);
+ px(8+swing,26,3,5,'#f0eee6');px(13-swing,26,3,5,'#f0eee6');
+ px(8+swing,27,3,1,'#b8c8d0');px(13-swing,27,3,1,'#b8c8d0');
+ // High-top shoes with bright sole and team-color accents.
+ px(6+swing,30,6,2,shadow);px(7+swing,29,5,2,'#e9e9e5');px(7+swing,30,4,1,jersey);px(13-swing,30,6,2,shadow);px(13-swing,29,5,2,'#e9e9e5');px(14-swing,30,4,1,jersey);
+ // Arms: broad shoulders and visible forearms, with raised shooting/jumping pose.
+ if(raised){
+  px(4,11,3,5,skin);px(3,8,3,4,skin);px(2,6,3,3,skin);
+  px(17,11,3,5,skin);px(18,8,3,4,skin);px(19,6,3,3,skin);
  }else{
-  px(1,9+(pose==='run'?swing:0),3,5,skin);px(12,9-(pose==='run'?swing:0),3,5,skin);
+  px(4,11+(pose==='run'?swing:0),3,8,skin);px(17,11-(pose==='run'?swing:0),3,8,skin);
+  px(4,17+(pose==='run'?swing:0),3,3,'#a65e43');px(17,17-(pose==='run'?swing:0),3,3,'#a65e43');
  }
- // One-piece jersey with a tiny contrasting number mark.
- px(4,8,8,7,trim);px(3,9,10,5,jersey);px(5,7,6,2,jersey);
- px(7,11,2,2,'#fff4d9');
- // Large square head, cap-like hair and two-pixel face.
- px(5,2,6,6,skin);px(4,4,1,3,skin);px(11,4,1,3,skin);
- px(4,1,8,3,hair);px(4,3,2,2,hair);px(10,3,2,1,hair);
- px(6,5,1,1,'#30251f');px(9,5,1,1,'#30251f');
- // Ball cue on shooting/jumping frames; the real ball remains separately rendered.
- if(pose==='shoot'||pose==='jump')px(13,1,2,2,'#e9a23b');
+ // Wrist bands.
+ px(4,18,3,1,jersey);px(17,18,3,1,jersey);
+ // Jersey outline, broad shoulders and sleeveless armholes.
+ px(7,9,10,11,shadow);px(6,10,12,2,shadow);px(7,10,10,9,trim);px(8,10,8,8,jersey);
+ px(7,10,2,3,trim);px(15,10,2,3,trim);px(9,9,6,2,jersey);
+ px(8,17,8,1,accent);px(11,12,2,3,accent);
+ // Neck and square head with hairline and bright headband.
+ px(10,7,4,3,skin);px(8,2,8,7,shadow);px(9,2,6,7,skin);px(8,4,1,3,skin);px(15,4,1,3,skin);
+ px(8,1,8,3,hair);px(9,2,6,2,hair);px(8,3,8,2,jersey);px(9,3,6,1,accent);
+ px(10,6,1,1,'#241c1a');px(13,6,1,1,'#241c1a');px(11,8,2,1,'#704333');
+ // Ball cue beside raised hand; live ball is rendered separately by the game.
+ if(raised){px(20,3,3,3,'#a94e24');px(21,3,1,3,'#f0a04a');px(20,4,3,1,'#6b321d');}
  const out={canvas:c};spriteCache.set(key,out);return out;
 }
 let soundEnabled=false,audioContext=null;
@@ -471,13 +481,19 @@ function render(){
 function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
+function setInGameMenu(active){
+  document.body.classList.toggle('in-game',active);
+  if(active){document.querySelectorAll('#franchise-panel.open,#coach-panel.open,#manage-panel.open,#season-panel.open').forEach(panel=>panel.classList.remove('open'));}
+  else{const panel=document.getElementById('bench-panel');if(panel)panel.classList.remove('open');}
+}
+
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
   homeScore=0;awayScore=0;elapsed=0;remaining=120;home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent='2:00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
-  givePossession('home',controlled);running=true;paused=false;controls.setActionsVisible(true);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='none';
+  givePossession('home',controlled);running=true;paused=false;setInGameMenu(true);controls.setActionsVisible(true);const statsPanel=document.getElementById('player-stats');if(statsPanel)statsPanel.style.display='none';
   ui.overlay.classList.add('hidden');ui.pause.classList.add('hidden');setMessage('TIP OFF!');
 });
 document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;controls.setActionsVisible(false);ui.pause.classList.remove('hidden');});
@@ -500,6 +516,15 @@ subStyle.textContent = `
   @media(max-width:520px){#bench-toggle{top:66px;right:8px;padding:8px 11px}#bench-panel{top:108px;right:8px}}
 `;
 document.head.appendChild(subStyle);
+const gameMenuStyle=document.createElement('style');
+gameMenuStyle.textContent=`
+  #bench-toggle{display:none}
+  .in-game #bench-toggle{display:block}
+  .in-game #sound-toggle,.in-game #franchise-toggle,.in-game #franchise-panel,
+  .in-game #coach-toggle,.in-game #coach-panel,.in-game #manage-toggle,.in-game #manage-panel,
+  .in-game #season-toggle,.in-game #season-panel,.in-game #player-stats{display:none!important}
+`;
+document.head.appendChild(gameMenuStyle);
 const benchToggle = document.createElement('button');
 benchToggle.id = 'bench-toggle';
 benchToggle.type = 'button';
