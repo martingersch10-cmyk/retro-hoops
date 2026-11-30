@@ -58,6 +58,15 @@ export function createControls(canvas, handlers) {
   shoot.setAttribute('aria-label', 'Shoot the ball');
   shoot.addEventListener('click', () => handlers.onShoot(.72));
   actions.append(pass, shoot);
+  function setActionMode(defense) {
+    pass.innerHTML = defense ? '<span class="action-icon">✋</span><span>STEAL</span>' : '<span class="action-icon">↗</span><span>PASS</span>';
+    pass.setAttribute('aria-label', defense ? 'Attempt to steal the ball' : 'Pass the ball');
+    shoot.innerHTML = defense ? '<span class="action-icon">▰</span><span>BLOCK</span>' : '<span class="action-icon">●</span><span>SHOOT</span>';
+    shoot.setAttribute('aria-label', defense ? 'Attempt to block the opponent shot' : 'Shoot the ball');
+    pass.classList.toggle('steal-action', defense);
+    shoot.classList.toggle('block-action', defense);
+  }
+
   wrap.appendChild(actions);
 
   const style = document.createElement('style');
@@ -66,11 +75,13 @@ export function createControls(canvas, handlers) {
     .game-action{width:76px;height:76px;border-radius:50%;border:3px solid #fff1ce;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff8e8;font:900 12px 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px;text-shadow:0 2px 2px #0008;box-shadow:0 5px 0 #0005, inset 0 2px 5px #ffffff55;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     .pass-action{background:linear-gradient(145deg,#367c8a,#174451)}
     .shoot-action{width:88px;height:88px;background:linear-gradient(145deg,#ffb34c,#d75c24);font-size:14px}
+    .steal-action{background:linear-gradient(145deg,#438b62,#20543b)}
+    .block-action{background:linear-gradient(145deg,#7b72b8,#433b78)}
     .game-action:active{transform:translateY(3px);box-shadow:0 2px 0 #0005,inset 0 2px 5px #ffffff55}
     .action-icon{font:900 23px Arial,sans-serif;line-height:24px}
     @media(max-width:600px){.game-actions{right:10px;bottom:12px;gap:8px}.game-action{width:64px;height:64px;font-size:10px}.shoot-action{width:76px;height:76px;font-size:12px}}
     @media(orientation:portrait){.game-actions{right:8px;bottom:10px}.game-action{width:60px;height:60px}.shoot-action{width:72px;height:72px}}
   `;
   document.head.appendChild(style);
-  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; } };
+  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode };
 }

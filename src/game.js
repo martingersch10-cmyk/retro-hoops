@@ -194,6 +194,7 @@ function nearest(list,point,exclude=null){
 }
 function givePossession(side,player=null){
   possession=side;
+  controls.setActionMode(side==='away');
   const team=teamFor(side);
   const receiver=player||team[0];
   ball.owner=receiver;ball.flight=0;ball.z=0;ball.shot=false;
@@ -221,7 +222,7 @@ function shoot(power=.7, shooter=ball.owner){
   const made=Math.random()<accuracy;
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   const points=d>285?3:2;
-  shooter.action='shoot';shooter.actionUntil=performance.now()+520;launchBall(target.x,target.y,null,true,points,made);playSfx('shot');
+  shooter.action='shoot';shooter.actionUntil=performance.now()+520;launchBall(target.x,target.y,null,true,points,made);ball.shooter=shooter;playSfx('shot');
   setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
 function launchBall(x,y,target,isShot,points=2,made=false){
@@ -241,13 +242,20 @@ function attemptSteal(){
   }else setMessage('GET CLOSER TO THE BALL!');
 }
 function attemptBlock(){
-  if(possession!=='away'||!ball.owner||stealCooldown>0)return;
-  const defender=controlled,carrier=ball.owner;
-  if(distance(defender,carrier)<58){
-    stealCooldown=1;
-    if(Math.random()<.24){playSfx('block');setMessage('BLOCKED! LOOSE BALL!');launchBall(carrier.x+(Math.random()-.5)*100,carrier.y+(Math.random()-.5)*80,null,false);}
-    else setMessage('CONTESTED SHOT!');
-  }else setMessage('MOVE CLOSER TO CONTEST!');
+  if(possession!=='away'||stealCooldown>0)return;
+  const defender=controlled;
+  if(!ball.shot||ball.flight<=0){setMessage('WAIT FOR THEIR SHOT — STAY CLOSE!');return;}
+  const shooter=ball.shooter;
+  if(!shooter){setMessage('GET READY TO CONTEST!');return;}
+  if(distance(defender,shooter)<68){
+    stealCooldown=.85;
+    if(Math.random()<.38){
+      ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;
+      ball.x=clamp(ball.x+(Math.random()-.5)*90,55,905);
+      ball.y=clamp(ball.y+(Math.random()-.5)*80,55,485);
+      ball.looseTarget=null;playSfx('block');setMessage('BLOCKED! GET THE LOOSE BALL!');
+    }else setMessage('SHOT CONTESTED!');
+  }else setMessage('MOVE CLOSER TO THE SHOOTER!');
 }
 function updateBall(dt){
   if(ball.owner){
