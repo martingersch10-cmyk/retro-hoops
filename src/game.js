@@ -181,7 +181,7 @@ function makeTeam(spots, color, dark, side, roster) {
 let home = makeTeam(homeSpots,homeTeam.primary,homeTeam.secondary,'home',lineup.starters);
 let away = makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
 let controlled = home[0];
-let ball = {x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,start:null,end:null,shot:false,made:false,points:2,lastTouchSide:'home'};
+let ball = {x:controlled.x,y:controlled.y-18,z:0,owner:controlled,flight:0,totalFlight:.72,start:null,end:null,shot:false,made:false,points:2,lastTouchSide:'home'};
 let possession = 'home';
 let move = {x:0,y:0};
 
@@ -309,7 +309,10 @@ function launchBall(x,y,target,isShot,points=2,made=false){
   if(ball.owner)ball.lastTouchSide=ball.owner.side;
   ball.looseControlAssigned=false;
   ball.owner=null;home.concat(away).forEach(p=>p.hasBall=false);
-  ball.flight=.72;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
+  const travelDistance=Math.hypot(x-ball.x,y-ball.y);
+  // Passes travel quickly and almost flat; only shots use a high arc.
+  ball.totalFlight=isShot?.72:clamp(travelDistance/820,.20,.42);
+  ball.flight=ball.totalFlight;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
   ball.vx=0;ball.vy=0;ball.vz=0;ball.bounces=0;
   ball.target=target;ball.shot=isShot;ball.points=points;ball.made=made;ball.z=0;
 }
@@ -354,10 +357,10 @@ function updateBall(dt){
   }
   if(ball.flight>0){
     ball.flight-=dt;
-    const t=clamp(1-ball.flight/.72,0,1);
+    const t=clamp(1-ball.flight/(ball.totalFlight||.72),0,1);
     ball.x=ball.start.x+(ball.end.x-ball.start.x)*t;
     ball.y=ball.start.y+(ball.end.y-ball.start.y)*t;
-    ball.z=Math.sin(t*Math.PI)*95;
+    ball.z=Math.sin(t*Math.PI)*(ball.shot?95:17);
     if(ball.flight<=0){
       ball.z=0;
       if(ball.shot){
@@ -441,9 +444,10 @@ function updateAI(dt){
     });
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
-      // Stay on the basket side of the assignment: home protects the left hoop.
-      const targetX=clamp(mark.x-(mark===carrier?42:34),45,915);
-      const targetY=clamp(mark.y+(i%2===0?-9:9),55,485);
+      // Home protects the left basket: defenders stay goal-side of their marks.
+      const hoop=hoopFor('away'),goalSide=Math.sign(hoop.x-mark.x);
+      const targetX=clamp(mark.x+goalSide*76,45,915);
+      const targetY=clamp(mark.y*.78+hoop.y*.22+(i%2===0?-12:12),55,485);
       if(defender!==controlled)movePlayer(defender,targetX,targetY,dt,.88);
     });
     if(aiTimer<=0){
@@ -465,8 +469,9 @@ function updateAI(dt){
     });
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
-      // Away defenders protect the right hoop, so shade to the right of each mark.
-      movePlayer(defender,clamp(mark.x+36,45,915),clamp(mark.y+(i%2===0?-9:9),55,485),dt,.9);
+      // Away protects the right basket: stay between each attacker and that basket.
+      const hoop=hoopFor('home'),goalSide=Math.sign(hoop.x-mark.x);
+      movePlayer(defender,clamp(mark.x+goalSide*76,45,915),clamp(mark.y*.78+hoop.y*.22+(i%2===0?-12:12),55,485),dt,1.02);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
