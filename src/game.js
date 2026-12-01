@@ -638,7 +638,7 @@ function drawHoops(){
   if(hoopSpriteReady){
     // Sprite rim center is aligned to the exact hoop target used by shooting and scoring.
     // The original image faces left: keep it at the right end and mirror it at the left end.
-    const scale=.12,w=hoopSprite.width*scale,h=hoopSprite.height*scale;
+    const scale=.24,w=hoopSprite.width*scale,h=hoopSprite.height*scale;
     const rimOffsetX=171*scale,rimOffsetY=412*scale;
     for(const side of ['left','right']){
       const rimX=side==='left'?110:850,rimY=270;
@@ -1102,13 +1102,12 @@ initSeasonStats();buildSeasonSchedule();
 seasonToggle.addEventListener('click',()=>{renderSeasonPanel();seasonPanel.classList.add('open');});
 
 function resetSeasonForNewCareer(){Object.assign(seasonState,{round:0,phase:'regular',fixtures:[],standings:{},playerStats:{},playoffSeeds:null,series:{},draft:[],draftPick:0,champion:null,view:'overview',lastResult:'',seasonNumber:1});delete seasonState.eastFinal;delete seasonState.westFinal;Object.assign(coaching,{headCoach:{name:'Head Coach',level:1,xp:0,salary:1250000,practiceIntensity:2},trainer:{name:'Athletic Trainer',level:1,xp:0,salary:425000},day:1,gamesCompleted:0});initSeasonStats();buildSeasonSchedule();}
-function beginNewCareer(teamCode){TEAMS.forEach(t=>t.roster=(DEFAULT_ROSTERS.get(t.short)||[]).slice());homeTeam=TEAMS.find(t=>t.short===teamCode)||TEAMS[0];awayTeam=TEAMS.find(t=>t!==homeTeam);freeAgents.forEach(p=>p.signed=false);Object.assign(managerData,{cash:8000000,sponsorIncome:1100000,ticketIncome:350000,trainingSpend:0,transactions:[],contracts:{},coachingCredentials:0,salaryCap:30000000,scoutedPlayers:{},scoutingReports:[]});TEAMS.forEach(t=>t.roster.forEach((name,i)=>{managerData.contracts[name]={salary:550000+i*95000,years:2,bonus:0};}));rebuildTeams();resetSeasonForNewCareer();activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');saveCareer();ui.overlay.classList.add('hidden');document.getElementById('start-btn').hidden=true;seasonPanel.classList.add('open');renderSeasonPanel();}
+function beginNewCareer(teamCode){TEAMS.forEach(t=>t.roster=(DEFAULT_ROSTERS.get(t.short)||[]).slice());homeTeam=TEAMS.find(t=>t.short===teamCode)||TEAMS[0];awayTeam=TEAMS.find(t=>t!==homeTeam);freeAgents.forEach(p=>p.signed=false);Object.assign(managerData,{cash:8000000,sponsorIncome:1100000,ticketIncome:350000,trainingSpend:0,transactions:[],contracts:{},coachingCredentials:0,salaryCap:30000000,scoutedPlayers:{},scoutingReports:[]});TEAMS.forEach(t=>t.roster.forEach((name,i)=>{managerData.contracts[name]={salary:550000+i*95000,years:2,bonus:0};}));rebuildTeams();resetSeasonForNewCareer();activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');saveCareer();document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.add('hidden');document.getElementById('start-btn').hidden=false;document.getElementById('start-btn').textContent='TIP OFF';ui.overlay.classList.remove('hidden');seasonPanel.classList.remove('open');}
 function exportCareerFile(){if(!careerStarted){return;}saveCareer();const raw=localStorage.getItem(CAREER_SAVE_KEY);if(!raw)return;const blob=new Blob([raw],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='retro-hoops-'+homeTeam.short.toLowerCase()+'-career.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
 const teamSelect=document.getElementById('career-team-select');TEAMS.forEach(t=>{const option=document.createElement('option');option.value=t.short;option.textContent=t.city+' '+t.name;teamSelect.appendChild(option);});
 document.getElementById('new-career-btn').addEventListener('click',()=>{document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.remove('hidden');});
-document.getElementById('back-career-btn').addEventListener('click',()=>{document.getElementById('team-picker').classList.add('hidden');document.getElementById('career-home').classList.remove('hidden');});
-document.getElementById('create-career-btn').addEventListener('click',()=>beginNewCareer(teamSelect.value));
+document.getElementById('create-career-btn').addEventListener('click',()=>{beginNewCareer(teamSelect.value);document.getElementById('start-btn').click();});
 document.getElementById('load-career-btn').addEventListener('click',()=>{if(loadCareer()){ui.overlay.classList.add('hidden');seasonState.view='overview';renderSeasonPanel();seasonPanel.classList.add('open');}else alert('No valid career save found on this device.');});
 document.getElementById('load-career-btn').disabled=!localStorage.getItem(CAREER_SAVE_KEY);
 
