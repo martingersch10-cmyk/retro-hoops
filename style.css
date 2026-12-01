@@ -44,3 +44,19 @@
 @media(max-width:600px){.manager-start-panel{padding:18px 14px}.career-start-actions,.team-picker{margin:14px auto 8px}}
 
 body.manager-start #franchise-toggle,body.manager-start #coach-toggle,body.manager-start #manage-toggle,body.manager-start #season-toggle,body.manager-start #sound-toggle,body.manager-start #bench-toggle,body.manager-start #player-stats{display:none!important}
+
+/* Simplified career menu and persistent season actions */
+.manager-start-panel{width:min(440px,92vw);padding:24px 22px;background:#10234a;border:2px solid #e9c98c;border-radius:10px}
+.manager-start-panel .eyebrow{color:#f2b65c;letter-spacing:2px}
+.manager-start-panel h1{margin:10px 0;font-size:clamp(38px,8vw,58px)}
+.manager-start-panel p{font-size:13px;margin:8px 0 18px}
+.career-start-actions{width:min(290px,100%);gap:9px;margin:16px auto 8px}
+.career-start-actions button,.team-picker button{min-height:52px}
+#season-action-bar{display:none;position:fixed;z-index:36;left:24px;right:24px;bottom:max(18px,env(safe-area-inset-bottom));align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+#season-action-bar.visible{display:flex}
+#season-action-bar button{pointer-events:auto;min-height:54px;border:2px solid #f5dfad;border-radius:8px;padding:12px 18px;font:900 16px 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px;box-shadow:0 4px 0 #07142d}
+#main-menu-btn{background:#20365f;color:#fff4d9}
+#play-next-game-btn{margin-left:auto;min-width:210px;background:#f2a33c;color:#172331;font-size:19px!important;border-color:#fff0c7!important}
+#play-next-game-btn:disabled{opacity:.45}
+@media(max-width:600px){#season-action-bar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom))}#season-action-bar button{min-height:48px;padding:10px 12px;font-size:13px}#play-next-game-btn{min-width:170px;font-size:16px!important}}
+#season-panel{padding-bottom:92px}
