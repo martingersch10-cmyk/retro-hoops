@@ -24,14 +24,17 @@ export function createControls(canvas, handlers) {
   }
   canvas.addEventListener('pointerdown', e => {
     const rect = canvas.getBoundingClientRect();
+    const stickRect = joystick.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    if (x >= rect.width * .46) return;
+    // The joystick stays anchored in the lower-left corner; touches begin on its fixed base.
+    const fixedOrigin = {
+      x: stickRect.left + stickRect.width / 2 - rect.left,
+      y: stickRect.top + stickRect.height / 2 - rect.top
+    };
+    if (x >= rect.width * .46 || Math.hypot(x - fixedOrigin.x, y - fixedOrigin.y) > 76) return;
     activeStick = e.pointerId;
-    origin = { x, y };
-    joystick.style.left = `${Math.max(8, Math.min(rect.width * .34, x - 48))}px`;
-    joystick.style.top = `${Math.max(8, Math.min(rect.height - 108, y - 48))}px`;
-    joystick.style.bottom = 'auto';
-    joystick.style.opacity = '1';
+    origin = fixedOrigin;
+    joystick.style.opacity = '.85';
     updateStick(x, y);
     canvas.setPointerCapture(e.pointerId);
   });
