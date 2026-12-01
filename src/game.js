@@ -460,6 +460,10 @@ function movePlayer(p,tx,ty,dt,factor=1){
   p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);
   if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
 }
+function goalSideTarget(mark,hoop,gap=78,lane=0){
+  const dx=hoop.x-mark.x,dy=hoop.y-mark.y,len=Math.hypot(dx,dy)||1;
+  return {x:clamp(mark.x+dx/len*gap,45,915),y:clamp(mark.y+dy/len*gap+lane,55,485)};
+}
 function updateAI(dt){
   if(inbound){updateInbound(dt);return;}
   const carrier=ball.owner;
@@ -467,16 +471,26 @@ function updateAI(dt){
     const passer=ball.passer,receiver=ball.target,attackers=teamFor(passer.side),defenders=teamFor(opponent(passer.side));
     const direction=passer.side==='home'?1:-1;
     attackers.forEach((p,i)=>{
-      if(p===passer||p===receiver)return;
       const lane=i%2===0?-1:1;
-      const targetX=clamp(p.x+direction*(105+(i%3)*18),105,845);
-      const targetY=clamp(p.y+lane*(i%2===0?34:24),65,475);
-      movePlayer(p,targetX,targetY,dt,1.5);
+      if(p===receiver){
+        // The receiver attacks the pass point instead of waiting for the ball to arrive.
+        const targetX=clamp((ball.end?.x??p.x)+direction*38,82,878);
+        const targetY=clamp((ball.end?.y??p.y)+lane*12,65,475);
+        movePlayer(p,targetX,targetY,dt,1.75);
+      }else if(p===passer){
+        // The passer relocates immediately after releasing the ball.
+        movePlayer(p,clamp(p.x+direction*72,82,878),clamp(p.y+lane*38,65,475),dt,1.28);
+      }else{
+        // All remaining attackers continue cutting up-court into separate lanes.
+        const targetX=clamp(p.x+direction*(105+(i%3)*18),105,845);
+        const targetY=clamp(p.y+lane*(i%2===0?34:24),65,475);
+        movePlayer(p,targetX,targetY,dt,1.5);
+      }
     });
     defenders.forEach((p,i)=>{
-      const mark=attackers[i]||receiver||passer,hoop=hoopFor(p.side);
-      const goalSide=Math.sign(hoop.x-mark.x);
-      movePlayer(p,clamp(mark.x+goalSide*72,45,915),clamp(mark.y*.78+hoop.y*.22+(i%2===0?-10:10),55,485),dt,.98);
+      const mark=attackers[i]||receiver||passer,hoop=hoopFor(opponent(p.side));
+      const target=goalSideTarget(mark,hoop,76,i%2===0?-9:9);
+      if(p!==controlled||Math.hypot(move.x,move.y)<.05)movePlayer(p,target.x,target.y,dt,1.02);
     });
     return;
   }
@@ -492,11 +506,9 @@ function updateAI(dt){
     });
     home.forEach((defender,i)=>{
       const mark=away[i]||carrier;
-      // Home protects the left basket: defenders stay goal-side of their marks.
-      const hoop=hoopFor('away'),goalSide=Math.sign(hoop.x-mark.x);
-      const targetX=clamp(mark.x+goalSide*76,45,915);
-      const targetY=clamp(mark.y*.78+hoop.y*.22+(i%2===0?-12:12),55,485);
-      if(defender!==controlled)movePlayer(defender,targetX,targetY,dt,.88);
+      // Home defenders protect the left basket using the shortest basket-side angle.
+      const target=goalSideTarget(mark,hoopFor('away'),82,i%2===0?-10:10);
+      if(defender!==controlled||Math.hypot(move.x,move.y)<.05)movePlayer(defender,target.x,target.y,dt,1.02);
     });
     if(aiTimer<=0){
       aiTimer=1.15+Math.random()*.85;
@@ -517,9 +529,9 @@ function updateAI(dt){
     });
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
-      // Away protects the right basket: stay between each attacker and that basket.
-      const hoop=hoopFor('home'),goalSide=Math.sign(hoop.x-mark.x);
-      movePlayer(defender,clamp(mark.x+goalSide*76,45,915),clamp(mark.y*.78+hoop.y*.22+(i%2===0?-12:12),55,485),dt,1.02);
+      // Away defenders protect the right basket using the shortest basket-side angle.
+      const target=goalSideTarget(mark,hoopFor('home'),82,i%2===0?-10:10);
+      if(defender!==controlled||Math.hypot(move.x,move.y)<.05)movePlayer(defender,target.x,target.y,dt,1.02);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
