@@ -575,7 +575,11 @@ function drawCourt(){
   ctx.fillStyle='#704329';ctx.fillRect(18,18,W-36,H-36);
   const left=28,top=28,cw=W-56,ch=H-56;
   ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
-  if(customCourtReady){const imageRatio=customCourtImage.width/customCourtImage.height;const fitWidth=cw;const fitHeight=fitWidth/imageRatio;const imageTop=top+(ch-fitHeight)/2;ctx.imageSmoothingEnabled=false;ctx.drawImage(customCourtImage,left,imageTop,fitWidth,fitHeight);ctx.restore();return;}
+  if(customCourtReady){const imageRatio=customCourtImage.width/customCourtImage.height;const scale=Math.min(cw/customCourtImage.width,ch/customCourtImage.height);const fitWidth=customCourtImage.width*scale;const fitHeight=customCourtImage.height*scale;const imageLeft=left+(cw-fitWidth)/2;const imageTop=top+(ch-fitHeight)/2;ctx.imageSmoothingEnabled=false;ctx.drawImage(customCourtImage,imageLeft,imageTop,fitWidth,fitHeight);
+    // Restore the full dark-blue right out-of-bounds apron if an older court export trimmed it.
+    const apron=Math.max(18,Math.round(fitWidth*0.026));ctx.fillStyle='#0b2866';ctx.fillRect(imageLeft+fitWidth-apron,imageTop,apron,fitHeight);
+    ctx.fillStyle='#f7e9cf';ctx.fillRect(imageLeft+fitWidth-apron-3,imageTop+Math.round(fitHeight*.045),3,fitHeight-Math.round(fitHeight*.09));
+    ctx.restore();return;}
   ctx.fillStyle='#d9a568';ctx.fillRect(left,top,cw,ch);
   // Alternating maple boards with subtle seams and end-grain variation.
   for(let y=top;y<top+ch;y+=24){
@@ -607,25 +611,26 @@ function drawCourt(){
 function drawHoops(){
   for(const side of ['left','right']){
     const x=side==='left'?110:850,dir=side==='left'?1:-1,y=270;
-    ctx.save();
-    // Support structure stays behind the backboard, toward the baseline.
-    ctx.strokeStyle='#292e33';ctx.lineWidth=13;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x-dir*78,y+4);ctx.lineTo(x-dir*78,y+82);ctx.lineTo(x-dir*18,y+82);ctx.stroke();
-    ctx.strokeStyle='#68747b';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-dir*78,y+8);ctx.lineTo(x-dir*78,y+76);ctx.lineTo(x-dir*18,y+76);ctx.stroke();
-    ctx.strokeStyle='#303a40';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x-dir*75,y+10);ctx.lineTo(x-dir*25,y-27);ctx.stroke();
-    // Backboard is behind the rim (outside the playing court); its target faces center court.
-    const bx=x-dir*24;
-    ctx.fillStyle='#0005';ctx.fillRect(bx-3,y-40,7,80);
-    ctx.fillStyle='#d9edf0';ctx.fillRect(bx-2,y-39,4,78);
-    ctx.strokeStyle='#f9fbf7';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-39,4,78);
-    ctx.strokeStyle='#e65b36';ctx.lineWidth=3;ctx.strokeRect(bx-2,y-13,4,26);
-    ctx.strokeStyle='#3c464c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-dir*78,y-7);ctx.lineTo(bx,y-7);ctx.stroke();
-    // Rim projects from the court-facing side of the backboard; net hangs below it.
-    ctx.strokeStyle='#8e351d';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(x,y,22,8,0,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle='#f07832';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(x,y-2,21,7,0,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle='#f5eee0';ctx.lineWidth=1.5;
-    for(let i=-2;i<=2;i++){const sx=x+i*7;ctx.beginPath();ctx.moveTo(sx,y+2);ctx.lineTo(x+i*4,y+30);ctx.stroke();}
-    ctx.beginPath();ctx.moveTo(x-13,y+13);ctx.lineTo(x+13,y+13);ctx.moveTo(x-9,y+22);ctx.lineTo(x+9,y+22);ctx.stroke();
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    // Chunky navy support, matching the court's deep-blue out-of-bounds border.
+    ctx.fillStyle='#071d4b';ctx.fillRect(x-dir*76,y+8,12,62);ctx.fillRect(x-dir*76,y+62,58,12);
+    ctx.fillStyle='#163875';ctx.fillRect(x-dir*73,y+11,6,53);ctx.fillRect(x-dir*70,y+59,49,6);
+    ctx.fillStyle='#071d4b';ctx.fillRect(x-dir*57,y-25,9,38);ctx.fillRect(x-dir*57,y-25,34,8);
+    // White, square-edged backboard with a small orange target box.
+    const bx=x-dir*25;
+    ctx.fillStyle='#071d4b';ctx.fillRect(bx-5,y-38,10,76);
+    ctx.fillStyle='#f7f0df';ctx.fillRect(bx-3,y-35,6,70);
+    ctx.fillStyle='#d7e2e5';ctx.fillRect(bx-1,y-31,2,62);
+    ctx.fillStyle='#e65b36';ctx.fillRect(bx-3,y-12,6,24);
+    ctx.fillStyle='#f7f0df';ctx.fillRect(bx-1,y-9,2,18);
+    // Pixel-block orange rim, with a dark underside for depth.
+    ctx.fillStyle='#8f351c';ctx.fillRect(x-18,y-4,36,12);ctx.fillRect(x-13,y-9,26,5);ctx.fillRect(x-13,y+8,26,4);
+    ctx.fillStyle='#f07832';ctx.fillRect(x-15,y-5,30,5);ctx.fillRect(x-10,y-9,20,4);ctx.fillRect(x-10,y+4,20,4);
+    ctx.fillRect(x-19,y-1,4,7);ctx.fillRect(x+15,y-1,4,7);
+    // White pixel net, narrowing toward its lower opening.
+    ctx.fillStyle='#f7f0df';
+    for(let i=0;i<5;i++){const xx=x-12+i*6;ctx.fillRect(xx,y+8,2,4);ctx.fillRect(x-9+i*4,y+12,2,5);}
+    ctx.fillRect(x-10,y+17,20,2);ctx.fillRect(x-7,y+21,14,2);ctx.fillRect(x-4,y+25,8,2);
     ctx.restore();
   }
 }
