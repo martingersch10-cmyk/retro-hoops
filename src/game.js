@@ -628,7 +628,7 @@ function drawCourt(){
 function drawHoops(){
   if(hoopSpriteReady){
     // Sprite rim center is aligned to the exact hoop target used by shooting and scoring.
-    // The original image faces left, so the right-end basket is mirrored to face into court.
+    // The original image faces left: keep it at the right end and mirror it at the left end.
     const scale=.12,w=hoopSprite.width*scale,h=hoopSprite.height*scale;
     const rimOffsetX=171*scale,rimOffsetY=412*scale;
     for(const side of ['left','right']){
@@ -636,7 +636,7 @@ function drawHoops(){
       const left=side==='right'?rimX-rimOffsetX:rimX-(hoopSprite.width-171)*scale;
       const top=rimY-rimOffsetY;
       ctx.save();ctx.imageSmoothingEnabled=false;
-      if(side==='right'){
+      if(side==='left'){
         ctx.translate(left+w,top);ctx.scale(-1,1);ctx.drawImage(hoopSprite,0,0,w,h);
       }else ctx.drawImage(hoopSprite,left,top,w,h);
       ctx.restore();
