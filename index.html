@@ -8,7 +8,7 @@
   <title>Retro Hoops</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="manager-start">
   <main id="game-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">RH</span><span>RETRO <b>HOOPS</b></span></div>
@@ -25,13 +25,23 @@
       <div class="court-hint" id="hint">MOVE WITH JOYSTICK • TAP PASS OR SHOOT</div>
       <div class="joystick" id="joystick"><div class="stick" id="stick"></div></div>
       <div class="overlay" id="overlay">
-        <div class="panel">
-          <div class="eyebrow">ARCADE BASKETBALL</div>
+        <div class="panel manager-start-panel">
+          <div class="eyebrow">FRANCHISE MANAGEMENT</div>
           <h1>RETRO <em>HOOPS</em></h1>
-          <p>Take the court. Make the play.</p>
-          <div class="matchup"><span>BOSTON BEES</span><b>VS</b><span>LA STARS</span></div>
-          <button id="start-btn" class="primary-btn">TIP OFF</button>
-          <small>Move with joystick · Tap PASS or SHOOT</small>
+          <p>Build a franchise. Run the league. Own the season.</p>
+          <div id="career-home" class="career-start-actions">
+            <button id="new-career-btn" class="primary-btn">NEW CAREER</button>
+            <button id="load-career-btn" class="secondary-btn">CONTINUE CAREER</button>
+            <button id="import-career-btn" class="secondary-btn">IMPORT SAVE FILE</button>
+          </div>
+          <div id="team-picker" class="team-picker hidden">
+            <label for="career-team-select">CHOOSE YOUR FRANCHISE</label>
+            <select id="career-team-select"></select>
+            <button id="create-career-btn" class="primary-btn">BECOME GENERAL MANAGER</button>
+            <button id="back-career-btn" class="secondary-btn">BACK</button>
+          </div>
+          <button id="start-btn" class="primary-btn" hidden>TIP OFF</button>
+          <small>20 teams · 20-game regular season · full franchise control</small>
         </div>
       </div>
       <div class="pause-overlay hidden" id="pause-overlay">

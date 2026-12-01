@@ -54,3 +54,13 @@ All team identities and player names are fictional. The project uses original br
 - Animated idle, running, dribbling, and shooting poses; pixel basketball with a rotating flight animation.
 - Original synthesized arcade sound effects for passing, shooting, scoring, steals, blocks, and the final buzzer. Sound is off until enabled with the on-screen toggle.
 - Graphics and sound are generated in the browser; no external image or audio assets are required.
+
+
+## Franchise Manager Mode
+
+- The game opens at a franchise start screen: create a new career, continue a browser save, or import a save file.
+- A new career begins by selecting one of the 20 fictional franchises.
+- Each career generates a 20-game regular season for every team, with a full franchise schedule, league standings and simulated league results.
+- The Front Office hub includes an overview dashboard, roster, schedule, standings, player stats, free agency, playoffs and draft.
+- Career progress autosaves in the browser on this device. Use **Export Save File** to download a portable `.json` career file, and **Import Save File** to continue it on another device/browser.
+- Scheduled games can be launched from the schedule or dashboard; the basketball match itself remains a separate activity within the manager career.

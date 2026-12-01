@@ -31,3 +31,16 @@
 
 .shot-clock-wrap{display:grid;gap:1px;text-align:center;min-width:30px;padding-left:9px;border-left:1px solid #344453}.shot-clock-wrap span{font-size:8px;color:#9aabb7}.shot-clock-wrap strong{font:800 17px 'DM Mono',monospace;color:#f7e9c9}.shot-clock-wrap strong.urgent{color:#ff624f;animation:shotPulse .65s steps(2,end) infinite}@keyframes shotPulse{to{opacity:.45}}
 @media(max-width:600px){.scoreboard{gap:5px;padding:5px 5px}.clock{padding:0 6px}.shot-clock-wrap{padding-left:5px;min-width:25px}.shot-clock-wrap strong{font-size:14px}}
+
+
+/* Franchise manager start screen */
+.manager-start-panel{width:min(520px,92vw);max-height:90%;overflow:auto}
+.career-start-actions,.team-picker{display:grid;gap:10px;margin:20px auto 12px;width:min(330px,100%)}
+.career-start-actions button,.team-picker button{width:100%;min-height:46px}
+.secondary-btn{background:#29443b;color:#fff4d9;border:2px solid #e8c77b;border-radius:7px;padding:12px 20px;font:900 15px 'Barlow Condensed',sans-serif;letter-spacing:1.2px}
+.secondary-btn:disabled{opacity:.4}
+.team-picker label{display:block;color:#e8c77b;text-align:left;font:900 12px Arial,sans-serif;letter-spacing:1px}
+.team-picker select{width:100%;min-height:46px;padding:10px;border:2px solid #e8c77b;border-radius:7px;background:#203b35;color:#fff4d9;font:700 15px Arial,sans-serif}
+@media(max-width:600px){.manager-start-panel{padding:18px 14px}.career-start-actions,.team-picker{margin:14px auto 8px}}
+
+body.manager-start #franchise-toggle,body.manager-start #coach-toggle,body.manager-start #manage-toggle,body.manager-start #season-toggle,body.manager-start #sound-toggle,body.manager-start #bench-toggle,body.manager-start #player-stats{display:none!important}
