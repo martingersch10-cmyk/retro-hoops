@@ -20,7 +20,7 @@ const customCourtImage = new Image();
 let customCourtReady = false;
 customCourtImage.onload = () => { customCourtReady = true; };
 customCourtImage.onerror = () => { customCourtReady = false; };
-customCourtImage.src = new URL('../assets/courts/custom-court.png', import.meta.url).href;
+customCourtImage.src = new URL('../assets/courts/custom-court.webp', import.meta.url).href;
 let homeTeam = TEAMS.find(t=>t.short==='BOS') || TEAMS[0];
 let awayTeam = TEAMS.find(t=>t.short==='LA') || TEAMS.find(t=>t!==homeTeam);
 let activeSeasonFixture=null;
@@ -575,7 +575,7 @@ function drawCourt(){
   ctx.fillStyle='#704329';ctx.fillRect(18,18,W-36,H-36);
   const left=28,top=28,cw=W-56,ch=H-56;
   ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
-  if(customCourtReady){ctx.drawImage(customCourtImage,left,top,cw,ch);ctx.restore();ctx.strokeStyle='#4b3023';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);ctx.strokeStyle='#f2d5a7';ctx.lineWidth=3;ctx.strokeRect(58,58,W-116,H-116);return;}
+  if(customCourtReady){const imageRatio=customCourtImage.width/customCourtImage.height;const fitWidth=cw;const fitHeight=fitWidth/imageRatio;const imageTop=top+(ch-fitHeight)/2;ctx.imageSmoothingEnabled=false;ctx.drawImage(customCourtImage,left,imageTop,fitWidth,fitHeight);ctx.restore();return;}
   ctx.fillStyle='#d9a568';ctx.fillRect(left,top,cw,ch);
   // Alternating maple boards with subtle seams and end-grain variation.
   for(let y=top;y<top+ch;y+=24){
