@@ -18,6 +18,7 @@ export function createControls(canvas, handlers) {
   function resetStick() {
     activeStick = null;
     vector = { x: 0, y: 0 };
+    stick.style.transition = 'transform 130ms ease-out';
     stick.style.transform = 'translate(0,0)';
     joystick.style.opacity = '.85';
     handlers.onMove(0, 0);
@@ -34,6 +35,7 @@ export function createControls(canvas, handlers) {
     if (x >= rect.width * .46 || Math.hypot(x - fixedOrigin.x, y - fixedOrigin.y) > 76) return;
     activeStick = e.pointerId;
     origin = fixedOrigin;
+    stick.style.transition = 'none';
     joystick.style.opacity = '.85';
     updateStick(x, y);
     canvas.setPointerCapture(e.pointerId);
