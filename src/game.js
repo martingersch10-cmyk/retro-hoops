@@ -21,6 +21,11 @@ let customCourtReady = false;
 customCourtImage.onload = () => { customCourtReady = true; };
 customCourtImage.onerror = () => { customCourtReady = false; };
 customCourtImage.src = new URL('../assets/courts/custom-court.webp', import.meta.url).href;
+const hoopSprite = new Image();
+let hoopSpriteReady = false;
+hoopSprite.onload = () => { hoopSpriteReady = true; };
+hoopSprite.onerror = () => { hoopSpriteReady = false; };
+hoopSprite.src = new URL('../assets/hoops/retro-hoop.png', import.meta.url).href;
 let homeTeam = TEAMS.find(t=>t.short==='BOS') || TEAMS[0];
 let awayTeam = TEAMS.find(t=>t.short==='LA') || TEAMS.find(t=>t!==homeTeam);
 let activeSeasonFixture=null;
@@ -621,29 +626,37 @@ function drawCourt(){
   ctx.strokeStyle='#f2d5a7';ctx.lineWidth=3;ctx.strokeRect(58,58,W-116,H-116);
 }
 function drawHoops(){
+  if(hoopSpriteReady){
+    // Sprite rim center is aligned to the exact hoop target used by shooting and scoring.
+    // The original image faces left, so the right-end basket is mirrored to face into court.
+    const scale=.12,w=hoopSprite.width*scale,h=hoopSprite.height*scale;
+    const rimOffsetX=171*scale,rimOffsetY=412*scale;
+    for(const side of ['left','right']){
+      const rimX=side==='left'?110:850,rimY=270;
+      const left=side==='right'?rimX-rimOffsetX:rimX-(hoopSprite.width-171)*scale;
+      const top=rimY-rimOffsetY;
+      ctx.save();ctx.imageSmoothingEnabled=false;
+      if(side==='right'){
+        ctx.translate(left+w,top);ctx.scale(-1,1);ctx.drawImage(hoopSprite,0,0,w,h);
+      }else ctx.drawImage(hoopSprite,left,top,w,h);
+      ctx.restore();
+    }
+    return;
+  }
+  // Lightweight fallback while the sprite asset is loading or if it fails to load.
   for(const side of ['left','right']){
     const x=side==='left'?110:850,dir=side==='left'?1:-1,y=270;
     ctx.save();ctx.imageSmoothingEnabled=false;
-    // Chunky navy support, matching the court's deep-blue out-of-bounds border.
     ctx.fillStyle='#071d4b';ctx.fillRect(x-dir*76,y+8,12,62);ctx.fillRect(x-dir*76,y+62,58,12);
     ctx.fillStyle='#163875';ctx.fillRect(x-dir*73,y+11,6,53);ctx.fillRect(x-dir*70,y+59,49,6);
-    ctx.fillStyle='#071d4b';ctx.fillRect(x-dir*57,y-25,9,38);ctx.fillRect(x-dir*57,y-25,34,8);
-    // White, square-edged backboard with a small orange target box.
-    const bx=x-dir*25;
-    ctx.fillStyle='#071d4b';ctx.fillRect(bx-5,y-38,10,76);
-    ctx.fillStyle='#f7f0df';ctx.fillRect(bx-3,y-35,6,70);
-    ctx.fillStyle='#d7e2e5';ctx.fillRect(bx-1,y-31,2,62);
-    ctx.fillStyle='#e65b36';ctx.fillRect(bx-3,y-12,6,24);
-    ctx.fillStyle='#f7f0df';ctx.fillRect(bx-1,y-9,2,18);
-    // Pixel-block orange rim, with a dark underside for depth.
+    const bx=x-dir*25;ctx.fillStyle='#071d4b';ctx.fillRect(bx-5,y-38,10,76);
+    ctx.fillStyle='#f7f0df';ctx.fillRect(bx-3,y-35,6,70);ctx.fillStyle='#d7e2e5';ctx.fillRect(bx-1,y-31,2,62);
+    ctx.fillStyle='#e65b36';ctx.fillRect(bx-3,y-12,6,24);ctx.fillStyle='#f7f0df';ctx.fillRect(bx-1,y-9,2,18);
     ctx.fillStyle='#8f351c';ctx.fillRect(x-18,y-4,36,12);ctx.fillRect(x-13,y-9,26,5);ctx.fillRect(x-13,y+8,26,4);
     ctx.fillStyle='#f07832';ctx.fillRect(x-15,y-5,30,5);ctx.fillRect(x-10,y-9,20,4);ctx.fillRect(x-10,y+4,20,4);
-    ctx.fillRect(x-19,y-1,4,7);ctx.fillRect(x+15,y-1,4,7);
-    // White pixel net, narrowing toward its lower opening.
-    ctx.fillStyle='#f7f0df';
+    ctx.fillRect(x-19,y-1,4,7);ctx.fillRect(x+15,y-1,4,7);ctx.fillStyle='#f7f0df';
     for(let i=0;i<5;i++){const xx=x-12+i*6;ctx.fillRect(xx,y+8,2,4);ctx.fillRect(x-9+i*4,y+12,2,5);}
-    ctx.fillRect(x-10,y+17,20,2);ctx.fillRect(x-7,y+21,14,2);ctx.fillRect(x-4,y+25,8,2);
-    ctx.restore();
+    ctx.fillRect(x-10,y+17,20,2);ctx.fillRect(x-7,y+21,14,2);ctx.fillRect(x-4,y+25,8,2);ctx.restore();
   }
 }
 
