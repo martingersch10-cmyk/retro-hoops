@@ -193,7 +193,7 @@ let move = {x:0,y:0};
 
 const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
-  onPass:()=>{if(!running||paused)return; if(possession==='home')passBall();else attemptSteal();},
+  onPass:()=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall();return;} if(possession==='home')passBall();else attemptSteal();},
   onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
@@ -242,12 +242,13 @@ function beginInbound(side,x,y,baseline=false){
   const edge=baseline?{x:side==='home'?32:928,y:270}:edges.reduce((best,e)=>e.d<best.d?e:best,edges[0]);
   const inbounder=nearest(teamFor(side),{x:ball.x,y:ball.y});
   if(inbounder){inbounder.x=edge.x;inbounder.y=edge.y;}
-  const defaultReceiver=baseline?nearest(teamFor(side).filter(p=>p!==inbounder),{x:ball.x,y:ball.y}):null;
-  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:null,inbounder,outX:edge.x,outY:edge.y,baseline,direction:side==='home'?1:-1,defaultReceiver};
-  controls.setActionMode(side==='away');controls.setActionsVisible(false);controls.reset();
+  const available=teamFor(side).filter(p=>p!==inbounder);
+  const defaultReceiver=baseline?(available.find(p=>p.position==='PG')||available.find(p=>p.position==='SG')||available.find(p=>p.position==='SF')||available[0]):null;
+  inbound={side,x:ball.x,y:ball.y,elapsed:0,target:side==='away'?defaultReceiver:null,confirmed:false,inbounder,outX:edge.x,outY:edge.y,baseline,direction:side==='home'?1:-1,defaultReceiver};
+  controls.setActionMode(side==='away');controls.setInboundMode(side==='home');controls.setActionsVisible(side==='home');controls.reset();
   if(side==='home'){
     controlled=inbounder;
-    setMessage('INBOUND · TAP A TEAMMATE TO RECEIVE');
+    setMessage('INBOUND · SELECT A TEAMMATE, THEN PRESS PASS');
   }else{
     setMessage('OPPONENT INBOUND');
   }
@@ -256,8 +257,8 @@ function selectInboundReceiver(x,y){
   if(!inbound||inbound.side!=='home')return false;
   const receiver=nearest(home.filter(p=>p!==inbound.inbounder),{x,y});
   if(!receiver||distance(receiver,{x,y})>58)return true;
-  inbound.target=receiver;inbound.elapsed=0;
-  setMessage('INBOUND TO '+receiver.name.toUpperCase());
+  inbound.target=receiver;inbound.confirmed=false;inbound.elapsed=0;
+  setMessage('READY TO PASS TO '+receiver.name.toUpperCase()+' · PRESS PASS');
   return true;
 }
 canvas.addEventListener('pointerdown',e=>{
@@ -276,21 +277,23 @@ function updateInbound(dt){
   const team=teamFor(inbound.side),receiver=inbound.target;
   if(inbound.inbounder){inbound.inbounder.x=inbound.outX;inbound.inbounder.y=inbound.outY;}
   if(inbound.baseline){
-    const waitingReceiver=receiver||inbound.defaultReceiver;
     team.forEach((p,i)=>{
       if(p===inbound.inbounder)return;
-      if(p===waitingReceiver){
-        const receiveX=clamp(inbound.x+inbound.direction*82,82,878);
-        const receiveY=clamp(270+(i%2===0?-22:22),82,458);
-        movePlayer(p,receiveX,receiveY,dt,1.12);
-        return;
+      if(p.position==='PF'||p.position==='C'){
+        // Only the power forward and center sprint up-court before the inbound.
+        const lane=p.position==='PF'?-1:1;
+        const advance=p.position==='PF'?205:260;
+        const targetX=clamp(inbound.x+inbound.direction*advance,82,878);
+        const targetY=clamp(270+lane*92,76,464);
+        movePlayer(p,targetX,targetY,dt,1.78);
+      }else{
+        // Guards and the small forward use short V-cuts near the baseline to shake free.
+        const lane=(p.position==='SG'||i%2===0)?-1:1;
+        const separation=62+(p.position==='SF'?24:0)+Math.sin(inbound.elapsed*3.2+(i*1.4))*24;
+        const targetX=clamp(inbound.x+inbound.direction*(48+(i%2)*34),82,878);
+        const targetY=clamp(270+lane*separation,76,464);
+        movePlayer(p,targetX,targetY,dt,1.28);
       }
-      const runners=team.filter(q=>q!==inbound.inbounder&&q!==waitingReceiver);
-      const rank=runners.indexOf(p);
-      const lane=[-1,1,0][rank]||0;
-      const targetX=clamp(inbound.x+inbound.direction*(205+rank*54),82,878);
-      const targetY=clamp(270+lane*(92+rank*12),76,464);
-      movePlayer(p,targetX,targetY,dt,1.75);
     });
   }else{
     team.forEach((p,i)=>{
@@ -306,20 +309,26 @@ function updateInbound(dt){
       movePlayer(receiver,cutX,cutY,dt,1.18);
     }
   }
-  if(inbound.side==='away'&&!receiver&&inbound.elapsed>.55){
+  if(inbound.side==='away'&&!inbound.confirmed&&inbound.elapsed>.55){
     const candidates=away.filter(p=>p!==inbound.inbounder);
     inbound.target=inbound.baseline?(inbound.defaultReceiver||candidates[0]):(candidates.find(p=>p.x>130&&p.x<830)||candidates[0]);
-    inbound.elapsed=0;
+    inbound.confirmed=true;inbound.elapsed=0;
   }
-  if(receiver&&inbound.elapsed>.72){
+  if(receiver&&inbound.confirmed&&inbound.elapsed>.34){
     const from={x:inbound.x,y:inbound.y};
-    inbound=null;controls.setActionsVisible(true);
+    inbound=null;controls.setInboundMode(false);controls.setActionsVisible(true);
     ball.x=from.x;ball.y=from.y;ball.z=0;
     launchBall(receiver.x,receiver.y,receiver,false,2);
     setMessage('INBOUND PASS!');
   }
 }
 function passBall(){
+  if(inbound&&inbound.side==='home'){
+    const receiver=inbound.target||inbound.defaultReceiver;
+    if(!receiver){setMessage('NO RECEIVER AVAILABLE');return;}
+    inbound.target=receiver;inbound.confirmed=true;inbound.elapsed=0;
+    setMessage('INBOUND PASS TO '+receiver.name.toUpperCase());playSfx('pass');return;
+  }
   if(!ball.owner||ball.owner.side!=='home'||ball.flight>0)return;
   const passer=ball.owner;
   const options=home.filter(p=>p!==passer);

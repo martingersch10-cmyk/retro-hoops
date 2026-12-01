@@ -68,6 +68,10 @@ export function createControls(canvas, handlers) {
   switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
   switchButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (handlers.onSwitch) handlers.onSwitch(); });
   actions.append(pass, shoot, switchButton);
+  function setInboundMode(active) {
+    shoot.style.display = active ? 'none' : 'flex';
+    switchButton.style.display = active ? 'none' : (pass.classList.contains('steal-action') ? 'flex' : 'none');
+  }
   function setActionMode(defense) {
     switchButton.style.display = defense ? 'flex' : 'none';
     pass.innerHTML = defense ? '<span class="action-icon">✋</span><span>STEAL</span>' : '<span class="action-icon">↗</span><span>PASS</span>';
@@ -95,5 +99,5 @@ export function createControls(canvas, handlers) {
     @media(orientation:portrait){.game-actions{right:6px;bottom:8px;gap:4px}.game-action{width:52px;height:52px}.shoot-action{width:64px;height:64px}.switch-action{width:50px;height:50px}}
   `;
   document.head.appendChild(style);
-  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode };
+  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
 }
