@@ -352,3 +352,23 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
   .scoreboard { width:min(76vw,520px); padding:2px 6px; }
   .court-hint { top:33px; }
 }
+
+
+/* Franchise pre-tipoff: players and court remain visible behind one clear action */
+.overlay.pregame-ready { background:linear-gradient(180deg,#101b2a55 0%,#101b2a12 42%,#101b2a66 100%); align-items:flex-end; justify-content:center; padding:12px 16px max(16px,env(safe-area-inset-bottom)); }
+.overlay.pregame-ready .manager-start-panel { position:relative; width:min(520px,92vw); max-width:520px; padding:16px 18px; display:flex; flex-direction:column; align-items:center; gap:8px; border:2px solid #f4d9a4; border-radius:14px; background:#101b2aeF; box-shadow:0 8px 26px #0008; }
+.overlay.pregame-ready .manager-start-panel > .eyebrow,
+.overlay.pregame-ready .manager-start-panel > h1,
+.overlay.pregame-ready .manager-start-panel > p,
+.overlay.pregame-ready .manager-start-panel > #career-home,
+.overlay.pregame-ready .manager-start-panel > #team-picker,
+.overlay.pregame-ready .manager-start-panel > small { display:none!important; }
+.overlay.pregame-ready #start-btn { display:block!important; width:min(390px,100%); min-height:68px; margin:0; font-size:clamp(23px,4vw,34px); letter-spacing:2px; border:3px solid #f4d9a4; box-shadow:0 5px 0 #704329; }
+.pregame-back-btn { position:absolute; z-index:3; top:10px; left:10px; display:grid; place-items:center; width:44px; height:44px; border:2px solid #f4d9a4; border-radius:10px; background:#101b2aeF; color:#f7e9c9; font-size:30px; line-height:1; cursor:pointer; }
+.pregame-back-btn[hidden] { display:none!important; }
+@media (orientation:landscape) and (max-height:600px) {
+ .overlay.pregame-ready { align-items:flex-end; padding:6px 12px max(8px,env(safe-area-inset-bottom)); }
+ .overlay.pregame-ready .manager-start-panel { width:min(390px,58vw); padding:8px 12px; gap:4px; }
+ .overlay.pregame-ready #start-btn { min-height:48px; font-size:clamp(18px,3.5vw,26px); }
+ .pregame-back-btn { top:max(6px,env(safe-area-inset-top)); left:max(8px,env(safe-area-inset-left)); width:38px; height:38px; }
+}
