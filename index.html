@@ -18,7 +18,7 @@
         <div class="shot-clock-wrap"><span>SHOT</span><strong id="shot-clock">24</strong></div>
         <div class="team-score away"><strong id="away-score">0</strong><span class="team-name" id="away-name">LOS ANGELES STARS</span></div>
       </div>
-      <button id="pause-btn" class="pause-btn" aria-label="Pause game">Ⅱ</button>
+      <button id="timeout-btn" class="pause-btn timeout-btn" aria-label="Take timeout">TIMEOUT</button>
     </header>
     <section class="court-wrap">
       <canvas id="court" aria-label="Basketball game. Move with the left joystick. Use the PASS and SHOOT buttons."></canvas>
@@ -44,7 +44,7 @@
         </div>
       </div>
       <div class="pause-overlay hidden" id="pause-overlay">
-        <div class="panel"><h2>PAUSED</h2><button id="resume-btn" class="primary-btn">RESUME</button></div>
+        <div class="panel timeout-panel"><h2 id="timeout-title">TIMEOUT</h2><p id="timeout-message">Take a moment to reset your team.</p><button id="resume-btn" class="primary-btn">RESUME GAME</button></div>
       </div>
     </section>
     <footer class="footer"><span>EXHIBITION GAME</span><span>BUILT FOR THE COURT</span><span id="status">READY</span></footer>

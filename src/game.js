@@ -8,12 +8,13 @@ const ui = {
   home: document.getElementById('home-score'), away: document.getElementById('away-score'),
   clock: document.getElementById('clock'), shotClock: document.getElementById('shot-clock'), period: document.getElementById('period'),
   homeName: document.getElementById('home-name'), awayName: document.getElementById('away-name'),
-  overlay: document.getElementById('overlay'), pause: document.getElementById('pause-overlay'),
+  overlay: document.getElementById('overlay'), pause: document.getElementById('pause-overlay'), timeout: document.getElementById('timeout-btn'),
   hint: document.getElementById('hint'), status: document.getElementById('status')
 };
 const W = 960, H = 540;
 let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining = 120, currentQuarter = 1;
 let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
+let timeoutsRemaining = 2;
 const GAME_SETTINGS_KEY='retro-hoops-settings-v1';
 const gameSettings={quarterLength:2,musicVolume:35,sfxVolume:70,joystickSide:'left',actionSide:'right'};
 function applyControlLayout(){const joystick=document.getElementById('joystick'),actions=document.querySelector('.game-actions');if(joystick){joystick.dataset.side=gameSettings.joystickSide;joystick.style.left=gameSettings.joystickSide==='right'?'auto':'18px';joystick.style.right=gameSettings.joystickSide==='right'?'18px':'auto';joystick.style.bottom=gameSettings.joystickSide===gameSettings.actionSide?'112px':'17px';}if(actions){actions.style.left=gameSettings.actionSide==='left'?'16px':'auto';actions.style.right=gameSettings.actionSide==='right'?'16px':'auto';}}
@@ -753,13 +754,13 @@ requestAnimationFrame(loop);
 
 function setInGameMenu(active){
   document.body.classList.toggle('in-game',active);
-  if(active){document.querySelectorAll('#franchise-panel.open,#coach-panel.open,#manage-panel.open,#season-panel.open').forEach(panel=>panel.classList.remove('open'));}
+  if(active){document.querySelectorAll('#franchise-panel.open,#coach-panel.open,#manage-panel.open,#season-panel.open,#bench-panel.open').forEach(panel=>panel.classList.remove('open'));}
   else{const panel=document.getElementById('bench-panel');if(panel)panel.classList.remove('open');}
 }
 
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
-  homeScore=0;awayScore=0;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
+  homeScore=0;awayScore=0;timeoutsRemaining=2;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
@@ -767,7 +768,7 @@ document.getElementById('start-btn').addEventListener('click',()=>{
   ui.overlay.classList.add('hidden');ui.overlay.classList.remove('pregame-ready');document.getElementById('pregame-back-btn').hidden=true;ui.pause.classList.add('hidden');setMessage('TIP OFF!');
 });
 document.getElementById('pregame-back-btn').addEventListener('click',()=>{ui.overlay.classList.add('hidden');ui.overlay.classList.remove('pregame-ready');document.getElementById('pregame-back-btn').hidden=true;document.getElementById('career-home').hidden=false;document.querySelector('.manager-start-panel small').hidden=false;seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');seasonActionBar.classList.add('visible');});
-document.getElementById('pause-btn').addEventListener('click',()=>{if(!running)return;paused=true;controls.setActionsVisible(false);ui.pause.classList.remove('hidden');});
+document.getElementById('timeout-btn').addEventListener('click',()=>{if(!running||paused||timeoutsRemaining<=0)return;timeoutsRemaining--;paused=true;controls.setActionsVisible(false);document.getElementById('timeout-title').textContent='TIMEOUT';document.getElementById('timeout-message').textContent=timeoutsRemaining+' TIMEOUT'+(timeoutsRemaining===1?'':'S')+' REMAINING';ui.pause.classList.remove('hidden');ui.timeout.textContent=timeoutsRemaining>0?'TIMEOUT · '+timeoutsRemaining:'NO TIMEOUTS';ui.timeout.disabled=timeoutsRemaining<=0;});
 document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;controls.setActionsVisible(true);ui.pause.classList.add('hidden');if(gameSettings.musicVolume>0)startMusic();});
 ui.status.textContent='READY';
 
@@ -790,10 +791,13 @@ document.head.appendChild(subStyle);
 const gameMenuStyle=document.createElement('style');
 gameMenuStyle.textContent=`
   #bench-toggle{display:none}
-  .in-game #bench-toggle{display:block}
+  .in-game #bench-toggle{display:none!important}
+   .in-game #timeout-btn{display:block!important}
+   .timeout-btn{min-width:64px;padding:5px 8px;font-size:9px;font-weight:900;letter-spacing:.5px;border-color:#f4d9a4;background:#173d4b;color:#fff4d9}
+   .timeout-btn:disabled{opacity:.45}
   .in-game #sound-toggle,.in-game #franchise-toggle,.in-game #franchise-panel,
   .in-game #coach-toggle,.in-game #coach-panel,.in-game #manage-toggle,.in-game #manage-panel,
-  .in-game #season-toggle,.in-game #season-panel,.in-game #player-stats{display:none!important}
+  .in-game #season-toggle,.in-game #season-panel,.in-game #player-stats,.in-game #sound-toggle,.in-game #season-action-bar,.in-game #dashboard-settings-btn,.in-game #dashboard-front-office-btn,.in-game #dashboard-roster-btn,.in-game #dashboard-hall-btn,.in-game #dashboard-profile-btn{display:none!important}
 `;
 document.head.appendChild(gameMenuStyle);
 const benchToggle = document.createElement('button');
