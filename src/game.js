@@ -1117,16 +1117,7 @@ function renderDashboard(){
  const timeline=document.createElement('section');timeline.className='rb-timeline';
  const line=document.createElement('div');line.className='rb-timeline-line';timeline.appendChild(line);
  const timelineDays=document.createElement('div');timelineDays.className='rb-timeline-days';
- for(let offset=-1;offset<=4;offset++){
-  const day=document.createElement('div');day.className='rb-day '+(offset===0?'current':offset<0?'past':'future');
-  const label=document.createElement('span');label.textContent=offset===-1?'YESTERDAY':offset===0?'TODAY':'DAY '+(coaching.day+offset);
-  const fixture=game&&nextGameDay(game)===coaching.day+offset;
-  const event=document.createElement('small');
-  if(fixture){const opponent=seasonTeamByCode[game.home===homeTeam.short?game.away:game.home];event.textContent=(game.home===homeTeam.short?'vs ':'@ ')+opponent.city.toUpperCase();}
-  else event.textContent=offset===-1?(seasonState.lastResult||'RESULT'):(offset===0?'TRAINING':'REST / TRAINING');
-  day.append(label,event);timelineDays.appendChild(day);
- }
- timelineDays.title='Open full season schedule';timelineDays.style.cursor='pointer';timelineDays.addEventListener('click',()=>openDashboardView('schedule'));timeline.appendChild(timelineDays);
+ for(let index=0;index<6;index++){const seasonDay=Math.max(1,coaching.day-1)+index,offset=seasonDay-coaching.day;const day=document.createElement('div');day.className='rb-day '+(offset===0?'current':offset<0?'past':'future');const label=document.createElement('span');label.textContent='DAY '+seasonDay;const fixture=game&&nextGameDay(game)===seasonDay;const event=document.createElement('small');if(fixture){const opponent=seasonTeamByCode[game.home===homeTeam.short?game.away:game.home];event.textContent=(game.home===homeTeam.short?'vs ':'@ ')+opponent.city.toUpperCase();}else event.textContent=offset<0?(seasonState.lastResult||'RESULT'):(offset===0?'TRAINING':'REST / TRAINING');day.append(label,event);timelineDays.appendChild(day);}timelineDays.title='Open full season schedule';timelineDays.style.cursor='pointer';timelineDays.addEventListener('click',()=>openDashboardView('schedule'));timeline.appendChild(timelineDays);
  const main=document.createElement('div');main.className='rb-main-grid';
  const standings=document.createElement('section');standings.className='rb-panel rb-standings';
  const standingsTitle=document.createElement('h2');standingsTitle.innerHTML='<span>CONF '+(conf==='Eastern'?'A':'B')+' '+conf.toUpperCase()+'</span><span class="rb-table-label">W&nbsp;&nbsp; L&nbsp;&nbsp; T</span>';
