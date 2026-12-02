@@ -213,3 +213,66 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
 #play-next-game-btn{background:linear-gradient(180deg,#ffd17e,#f49a3d)!important;color:#14243a!important;border:2px solid #fff0c8!important;border-radius:11px!important;box-shadow:0 5px 0 #9c5b26!important;font:1000 17px 'Barlow Condensed',Arial,sans-serif!important;letter-spacing:1px!important}
 #play-next-game-btn:disabled{filter:grayscale(.55)!important;opacity:.55!important}
 @media(max-width:640px){body:not(.dashboard-active) #season-panel{inset:8px 7px!important;max-height:calc(100dvh - 16px)!important;padding:12px!important;border-radius:14px!important}body:not(.dashboard-active) #season-panel table{display:block!important;overflow-x:auto!important;white-space:nowrap!important}body:not(.dashboard-active) #season-panel .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#season-action-bar{left:10px!important;right:10px!important;bottom:max(10px,env(safe-area-inset-bottom))!important}#play-next-game-btn{min-width:132px!important;min-height:50px!important;font-size:15px!important}}
+
+
+/* iPhone dashboard layout: scrollable content and a compact two-row navigation dock */
+@media (max-width: 520px) {
+  html, body { height: 100%; min-height: 100%; overflow: hidden; }
+  body.dashboard-active #season-panel {
+    position: fixed !important; inset: 0 !important; height: 100dvh !important;
+    max-height: 100dvh !important; overflow-x: hidden !important; overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+    display: none; flex-direction: column; align-items: stretch;
+    gap: 10px !important; padding: max(10px, env(safe-area-inset-top)) 10px 132px !important;
+  }
+  body.dashboard-active #season-panel.open { display: flex !important; }
+  .rb-header { flex: 0 0 48px !important; height: 48px !important; min-height: 48px !important;
+    grid-template-columns: 58px minmax(0,1fr) 58px !important; gap: 5px !important; }
+  .rb-chip { min-width: 0 !important; width: 100%; padding: 6px 3px !important; font-size: 8px !important; border-width: 3px !important; }
+  .rb-brand { min-width: 0; gap: 3px !important; font-size: clamp(8px, 2.7vw, 11px) !important; letter-spacing: 0 !important; }
+  .rb-brand .rb-stars { font-size: 8px !important; }
+  .rb-timeline { flex: 0 0 142px !important; min-height: 142px !important; max-height: 142px !important; padding: 9px 2px !important; }
+  .rb-timeline-line { top: 53% !important; height: 6px !important; }
+  .rb-day { padding: 0 1px !important; }
+  .rb-day span { font-size: clamp(6px, 1.65vw, 8px) !important; white-space: nowrap; }
+  .rb-day:after { width: 23px !important; height: 18px !important; top: calc(53% - 9px) !important; }
+  .rb-day small { top: 72% !important; font: 6px/1.5 'Press Start 2P', monospace !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .rb-main-grid { flex: 0 0 auto !important; min-height: 0 !important; display: grid !important;
+    grid-template-columns: minmax(0,1fr) !important; gap: 14px !important; padding: 4px 2px 0 !important; }
+  .rb-standings { min-height: 0 !important; overflow: visible !important; padding: 12px 8px !important; }
+  .rb-standings h2 { margin: -22px 0 8px !important; font-size: 8px !important; }
+  .rb-table { width: 100% !important; table-layout: fixed !important; font-size: 7px !important; }
+  .rb-table td { padding: 7px 3px !important; font-size: inherit !important; }
+  .rb-table td:first-child { width: 25px !important; }
+  .rb-table td:nth-child(2) { max-width: none !important; overflow: hidden; text-overflow: ellipsis; }
+  .rb-table td:nth-last-child(-n+3) { width: 34px !important; }
+  .rb-right-column { display: flex !important; flex-direction: column !important; gap: 18px !important; }
+  .rb-fans { height: 76px !important; min-height: 76px !important; padding: 8px 12px !important; }
+  .rb-fans h2 { font-size: 9px !important; margin-top: -18px !important; }
+  .rb-fan-bar { height: 28px !important; }
+  .rb-attributes { grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 6px !important; }
+  .rb-attribute { min-height: 82px !important; padding: 8px 3px !important; }
+  .rb-attribute h2 { font-size: 6px !important; top: -17px !important; }
+  .rb-attribute strong { font-size: 10px !important; }
+  .rb-stars-row { font-size: 14px !important; }
+  .rb-tagline { flex: 0 0 auto !important; height: auto !important; min-height: 22px; white-space: normal !important; line-height: 1.6 !important; font-size: 6px !important; }
+  .rb-news-strip { flex: 0 0 auto; min-height: 38px !important; margin: 0 2px 8px !important; font-size: 7px !important; }
+  #season-action-bar, #season-action-bar.visible {
+    position: fixed !important; z-index: 50 !important; left: 8px !important; right: 8px !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important; display: grid !important;
+    grid-template-columns: repeat(3,minmax(0,1fr)) !important; grid-template-rows: repeat(2,48px) !important;
+    gap: 6px !important; align-items: stretch !important; padding: 0 !important;
+  }
+  #season-action-bar button { width: 100% !important; min-width: 0 !important; max-width: none !important;
+    height: 48px !important; min-height: 48px !important; padding: 4px 3px !important;
+    font-size: 7px !important; line-height: 1.5 !important; border-width: 3px !important;
+    outline-width: 1px !important; box-shadow: -3px 3px 0 #555 !important; }
+  #season-action-bar #dashboard-settings-btn { flex: initial !important; font-size: 17px !important; }
+  #season-action-bar #play-next-game-btn { flex: initial !important; min-width: 0 !important; margin: 0 !important; font-size: 7px !important; }
+}
+@media (max-width: 380px) {
+  .rb-brand .rb-stars { display: none; }
+  .rb-brand { font-size: 8px !important; }
+  .rb-day small { font-size: 5px !important; }
+  #season-action-bar button { font-size: 6px !important; }
+}

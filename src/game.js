@@ -1018,12 +1018,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(careerStarted)saveCareer();},5000);
 function loadCareer(){try{const raw=localStorage.getItem(CAREER_SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.version!==1||!Array.isArray(d.teamRosters)||!d.seasonState)return false;d.teamRosters.forEach(x=>{const t=TEAMS.find(v=>v.short===x.short);if(t&&Array.isArray(x.roster))t.roster=x.roster.slice(0,40);});homeTeam=TEAMS.find(t=>t.short===d.franchise)||homeTeam;awayTeam=TEAMS.find(t=>t.short===d.opponent&&t!==homeTeam)||TEAMS.find(t=>t.short==='LA'&&t!==homeTeam)||TEAMS.find(t=>t!==homeTeam);rebuildTeams();(d.homePlayers||[]).forEach(x=>{const p=home.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});(d.benchPlayers||[]).forEach(x=>{const p=benchPlayers.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});if(Array.isArray(d.freeAgents))freeAgents.splice(0,freeAgents.length,...d.freeAgents);if(d.coaching)Object.assign(coaching,d.coaching);if(d.managerData)Object.assign(managerData,d.managerData);if(d.managerCareer)Object.assign(managerCareer,d.managerCareer);managerCareer.careerStartSeason=Number(managerCareer.careerStartSeason)||1;managerCareer.currentWinStreak=Number(managerCareer.currentWinStreak)||0;managerCareer.longestWinStreak=Number(managerCareer.longestWinStreak)||0;managerCareer.teamsManaged=managerCareer.teamsManaged||[];managerCareer.awards=managerCareer.awards||[];managerCareer.history=managerCareer.history||[];managerCareer.countedGames=managerCareer.countedGames||[];managerCareer.countedPlayoffSeries=managerCareer.countedPlayoffSeries||[];managerCareer.archivedSeasons=managerCareer.archivedSeasons||[];managerCareer.playerSeasonHistory=managerCareer.playerSeasonHistory||[];managerCareer.playerGameHistory=managerCareer.playerGameHistory||[];managerCareer.playerAwards=managerCareer.playerAwards||[];managerCareer.seasonsManaged=managerCareer.history.length;managerData.coachingCredentials=Number(managerData.coachingCredentials)||0;managerData.salaryCap=Number(managerData.salaryCap)||30000000;managerData.scoutedPlayers=managerData.scoutedPlayers||{};managerData.scoutingReports=managerData.scoutingReports||[];managerData.tradeHistory=managerData.tradeHistory||[];Object.assign(seasonState,d.seasonState);if(Array.isArray(seasonState.hallOfFame)&&seasonState.hallOfFame.some(e=>!e.playerId&&!e.playerName)){seasonState.championHistory=seasonState.championHistory||[];seasonState.championHistory.push(...seasonState.hallOfFame.filter(e=>!e.playerId&&!e.playerName));seasonState.hallOfFame=seasonState.hallOfFame.filter(e=>e.playerId||e.playerName);}seasonState.playerGameHistory=Array.isArray(seasonState.playerGameHistory)?seasonState.playerGameHistory:[];seasonState.hallOfFame=Array.isArray(seasonState.hallOfFame)?seasonState.hallOfFame:[];seasonState.retiredPlayers=Array.isArray(seasonState.retiredPlayers)?seasonState.retiredPlayers:[];seasonState.championHistory=Array.isArray(seasonState.championHistory)?seasonState.championHistory:[];if(!Number.isFinite(seasonState.scoutingRemaining))seasonState.scoutingRemaining=3;seasonState.trainingAssignments=seasonState.trainingAssignments||{};Object.values(seasonState.playerStats||{}).forEach(p=>{['starts','min','oreb','dreb','blk','tov','pf','fgm','fga','tpm','tpa','ftm','fta'].forEach(k=>{if(!Number.isFinite(p[k]))p[k]=0;});});
 seasonState.injuryEvents=Array.isArray(seasonState.injuryEvents)?seasonState.injuryEvents:[];
-seasonState.scheduleSelectedDay=Math.max(1,Math.min(40,Number(seasonState.scheduleSelectedDay)||coaching.day||1));
+seasonState.scheduleSelectedDay=Math.max(1,Math.min(30,Number(seasonState.scheduleSelectedDay)||coaching.day||1));
 if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length>19){
  seasonState.fixtures=seasonState.fixtures.slice(0,19);
 }
 if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length===19){
- const gameDays=[2,3,6,7,9,12,13,16,17,19,22,23,26,28,29,32,34,37,39];
+ const gameDays=[1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23,25,27,30];
  seasonState.fixtures.forEach((round,i)=>{round.round=i+1;round.day=gameDays[i];});
  seasonState.round=Math.min(Number(seasonState.round)||0,19);
  // Rebuild standings from retained fixtures so removed rematches do not count toward the new season record.
@@ -1043,7 +1043,7 @@ function buildSeasonSchedule(){
  // The circle rotation already gives each team either 9 or 10 home games (the closest possible balance).
  const rounds=makeRoundRobin(TEAMS);
  // Natural pro-basketball rhythm: back-to-backs, single rest days and occasional two-day breaks.
- const gameDays=[2,3,6,7,9,12,13,16,17,19,22,23,26,28,29,32,34,37,39];
+ const gameDays=[1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23,25,27,30];
  seasonState.fixtures=rounds.map((games,index)=>({round:index+1,day:gameDays[index],games}));
 }
 function initSeasonStats(){
@@ -1117,7 +1117,7 @@ function renderDashboard(){
  const timeline=document.createElement('section');timeline.className='rb-timeline';
  const line=document.createElement('div');line.className='rb-timeline-line';timeline.appendChild(line);
  const timelineDays=document.createElement('div');timelineDays.className='rb-timeline-days';
- for(let index=0;index<6;index++){const seasonDay=Math.max(1,coaching.day-1)+index,offset=seasonDay-coaching.day;const day=document.createElement('div');day.className='rb-day '+(offset===0?'current':offset<0?'past':'future');const label=document.createElement('span');label.textContent='DAY '+seasonDay;const fixture=game&&nextGameDay(game)===seasonDay;const event=document.createElement('small');if(fixture){const opponent=seasonTeamByCode[game.home===homeTeam.short?game.away:game.home];event.textContent=(game.home===homeTeam.short?'vs ':'@ ')+opponent.city.toUpperCase();}else event.textContent=offset<0?(seasonState.lastResult||'RESULT'):(offset===0?'TRAINING':'REST / TRAINING');day.append(label,event);timelineDays.appendChild(day);}timelineDays.title='Open full season schedule';timelineDays.style.cursor='pointer';timelineDays.addEventListener('click',()=>openDashboardView('schedule'));timeline.appendChild(timelineDays);
+ for(let index=0;index<6;index++){const seasonDay=Math.max(1,coaching.day-1)+index,offset=seasonDay-coaching.day;const day=document.createElement('div');day.className='rb-day '+(offset===0?'current':offset<0?'past':'future');const label=document.createElement('span');label.textContent='DAY '+seasonDay;const scheduledRound=seasonState.fixtures.find(r=>r.day===seasonDay);const scheduledGame=scheduledRound?.games.find(g=>g.home===homeTeam.short||g.away===homeTeam.short);const event=document.createElement('small');if(scheduledGame){const homeGame=scheduledGame.home===homeTeam.short,opponent=seasonTeamByCode[homeGame?scheduledGame.away:scheduledGame.home];event.textContent=(homeGame?'vs ':'@ ')+opponent.city.toUpperCase();}else event.textContent=offset===0?'TRAINING':'REST / TRAINING';day.append(label,event);timelineDays.appendChild(day);}timelineDays.title='Open full season schedule';timelineDays.style.cursor='pointer';timelineDays.addEventListener('click',()=>openDashboardView('schedule'));timeline.appendChild(timelineDays);
  const main=document.createElement('div');main.className='rb-main-grid';
  const standings=document.createElement('section');standings.className='rb-panel rb-standings';
  const standingsTitle=document.createElement('h2');standingsTitle.innerHTML='<span>CONF '+(conf==='Eastern'?'A':'B')+' '+conf.toUpperCase()+'</span><span class="rb-table-label">W&nbsp;&nbsp; L&nbsp;&nbsp; T</span>';
@@ -1164,15 +1164,15 @@ function scheduleReturnDay(startDay,remaining){
 function renderScheduleCalendar(){
  const wrap=document.createElement('section');wrap.className='schedule-calendar-wrap';
  const top=document.createElement('div');top.className='schedule-calendar-top';
- const title=document.createElement('div');title.innerHTML='<small>REGULAR SEASON</small><h3>SEASON CALENDAR</h3><p>ALL 19 MATCHUPS · 40 SEASON DAYS</p>';
- const current=document.createElement('span');current.className='schedule-current-day';current.textContent='CURRENT · DAY '+String(Math.min(40,coaching.day)).padStart(2,'0');top.append(title,current);wrap.appendChild(top);
+ const title=document.createElement('div');title.innerHTML='<small>REGULAR SEASON</small><h3>SEASON CALENDAR</h3><p>ALL 19 MATCHUPS · 30 SEASON DAYS</p>';
+ const current=document.createElement('span');current.className='schedule-current-day';current.textContent='CURRENT · DAY '+String(Math.min(30,coaching.day)).padStart(2,'0');top.append(title,current);wrap.appendChild(top);
  const legend=document.createElement('div');legend.className='schedule-legend';legend.innerHTML='<span><b class="schedule-win">W</b> WIN</span><span><b class="schedule-loss">L</b> LOSS</span><span><b class="schedule-upcoming">VS</b> UPCOMING</span><span><b class="schedule-injury">!</b> INJURY</span><span><b class="schedule-return">↗</b> RETURN</span>';wrap.appendChild(legend);
  const grid=document.createElement('div');grid.className='schedule-calendar-grid';
  ['SUN','MON','TUE','WED','THU','FRI','SAT'].forEach(label=>{const d=document.createElement('div');d.className='schedule-weekday';d.textContent=label;grid.appendChild(d);});
  const gamesByDay=new Map();(seasonState.fixtures||[]).forEach(round=>{const game=round.games.find(g=>g.home===homeTeam.short||g.away===homeTeam.short);if(game)gamesByDay.set(round.day,{game,round});});
  const events=(seasonState.injuryEvents||[]).filter(e=>e.season===undefined||e.season===seasonState.seasonNumber);
  const eventsByDay=new Map();events.forEach(e=>{if(!eventsByDay.has(e.day))eventsByDay.set(e.day,[]);eventsByDay.get(e.day).push(e);});
- const selected=Math.max(1,Math.min(40,Number(seasonState.scheduleSelectedDay)||coaching.day||1));
+ const selected=Math.max(1,Math.min(30,Number(seasonState.scheduleSelectedDay)||coaching.day||1));
  for(let day=1;day<=42;day++){
   if(day>40){const empty=document.createElement('div');empty.className='schedule-day-empty';grid.appendChild(empty);continue;}
   const cell=document.createElement('button');cell.type='button';cell.className='schedule-day'+(day===selected?' selected':'')+(day===coaching.day?' today':'');cell.setAttribute('aria-label','Season day '+day);
