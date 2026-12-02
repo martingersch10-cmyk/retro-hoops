@@ -56,6 +56,12 @@ function createPlayerStats(index) {
     height: [74,77,79,81,83][index] || 78,
     finishing: [72,78,82,84,86][index] || 75,
     shooting: [86,84,78,70,64][index] || 75,
+    age: 21 + ((index * 3 + 2) % 12),
+    passing: [88,82,76,70,65][index] || 72,
+    rebounding: [62,68,74,86,92][index] || 70,
+    defense: [68,72,78,84,90][index] || 72,
+    speed: [91,88,83,76,68][index] || 78,
+    vertical: [88,84,80,76,70][index] || 75,
     morale: 75, salary: 550000 + index * 95000, injury: null, injuryDaysRemaining: 0, xp: 0, xpLevel: 1, potential: 3 + (index % 3), minutesPlayed: 0
   };
 }
@@ -1090,6 +1096,24 @@ function renderDashboard(){
 }
 
 function advanceDashboardDay(){if(running)return;const game=nextFranchiseGame();if(game&&coaching.day>=nextGameDay(game)){playNextFranchiseFixture();return;}if(game&&coaching.day<nextGameDay(game)){takeRestDay();seasonState.lastResult='DAY '+coaching.day+' · TEAM RECOVERED';renderSeasonPanel();return;}if(seasonState.phase!=='regular'){simulatePlayoffStage();coaching.day++;seasonState.lastResult='DAY ADVANCED';renderSeasonPanel();saveCareer();}}
+function rosterPortrait(player,index){
+ const a=player.stats||{},hash=Array.from(player.name).reduce((n,ch)=>((n*31)+ch.charCodeAt(0))>>>0,7);
+ const skin=['#8d573b','#c8875b','#e0ad82','#6c402f','#b87551'][(hash>>>3)%5],hair=['#211b1a','#3b251b','#171717','#6b432b','#8a5a32'][(hash>>>7)%5],jersey=homeTeam.primary||'#2864f6';
+ const hairStyle=hash%3,faceX=48+(hash%5-2),eyeY=47+(hash%4);
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" shape-rendering="crispEdges"><rect width="96" height="96" fill="#17304c"/><path d="M10 96 Q13 68 34 65 L62 65 Q84 69 88 96Z" fill="${jersey}"/><path d="M33 67 L48 82 L63 67 L59 61 L37 61Z" fill="${skin}"/><path d="M${faceX-20} 25 Q${faceX-18} 8 ${faceX} 10 Q${faceX+21} 9 ${faceX+20} 29 L${faceX+17} 54 Q${faceX+12} 67 ${faceX} 68 Q${faceX-14} 66 ${faceX-18} 53Z" fill="${skin}"/><path d="M${faceX-20} 30 Q${faceX-25} 5 ${faceX} 7 Q${faceX+25} 5 ${faceX+21} 32 L${faceX+14} 23 Q${hairStyle===0?faceX:faceX-4} 15 ${faceX-7} 20 L${faceX-17} 34Z" fill="${hair}"/>${hairStyle===1?`<path d="M${faceX-20} 22 L${faceX-25} 39 L${faceX-18} 43 L${faceX-14} 27 M${faceX+17} 24 L${faceX+24} 40 L${faceX+17} 43Z" fill="${hair}"/>`:''}<rect x="${faceX-10}" y="${eyeY}" width="5" height="4" fill="#171717"/><rect x="${faceX+6}" y="${eyeY}" width="5" height="4" fill="#171717"/><path d="M${faceX-5} 57 Q${faceX} 61 ${faceX+6} 57" stroke="#542d28" stroke-width="2" fill="none"/><path d="M10 96 L18 78 L31 70 L42 83 L48 96 M86 96 L78 78 L65 70 L54 83 L48 96" fill="${jersey}"/><path d="M36 73 L48 86 L60 73" fill="none" stroke="#fff" stroke-width="3"/><rect x="0" y="91" width="96" height="5" fill="#0b1e32"/></svg>`;
+ return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
+}
+function playerProfileOverall(a){return Math.round((a.shooting+a.finishing+a.passing+a.rebounding+a.defense+a.strength)/6);}
+function renderRosterProfile(player,index){
+ seasonPanel.replaceChildren();
+ const a=player.stats,contract=defaultContract(player.name,a.salary),profile=document.createElement('section');profile.className='roster-profile';
+ const back=seasonButton('← BACK TO ROSTER',()=>renderSeasonPanel());profile.appendChild(back);
+ const hero=document.createElement('div');hero.className='roster-profile-hero';const portrait=document.createElement('img');portrait.src=rosterPortrait(player,index);portrait.alt=player.name+' portrait';const identity=document.createElement('div');identity.className='roster-profile-identity';identity.innerHTML='<span>PLAYER PROFILE</span><h2></h2><strong></strong>';identity.querySelector('h2').textContent=player.name;identity.querySelector('strong').textContent=(player.position||'RESERVE')+' · '+playerProfileOverall(a)+' OVR';hero.append(portrait,identity);profile.appendChild(hero);
+ const summary=document.createElement('div');summary.className='roster-profile-summary';[['AGE',a.age+' YEARS'],['SALARY','$'+contract.salary.toLocaleString()+'/YR'],['CONTRACT',contract.years+' YEARS LEFT'],['POTENTIAL',a.potential+'/5']].forEach(([label,value])=>{const item=document.createElement('div');item.innerHTML='<small>'+label+'</small><b></b>';item.querySelector('b').textContent=value;summary.appendChild(item);});profile.appendChild(summary);
+ const groups=[['BASKETBALL SKILLS',[['SHOOTING',a.shooting],['FINISHING',a.finishing],['PASSING',a.passing],['REBOUNDING',a.rebounding],['DEFENSE',a.defense]]],['PHYSICAL ATTRIBUTES',[['HEIGHT',Math.floor(a.height/12)+"' "+(a.height%12)+'"'],['STRENGTH',a.strength],['SPEED',a.speed],['VERTICAL',a.vertical],['STAMINA',Math.round(a.stamina)+'%'],['CONDITION',Math.round(a.condition)+'%']]]];
+ groups.forEach(([title,items])=>{const group=document.createElement('div');group.className='roster-stat-group';const h=document.createElement('h3');h.textContent=title;group.appendChild(h);const grid=document.createElement('div');grid.className='roster-stat-grid';items.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='roster-stat';const name=document.createElement('span');name.textContent=label;const val=document.createElement('b');val.textContent=value;cell.append(name,val);if(typeof value==='number'){const meter=document.createElement('i');meter.style.width=Math.max(0,Math.min(100,value))+'%';cell.appendChild(meter);}grid.appendChild(cell);});group.appendChild(grid);profile.appendChild(group);});
+ const extra=document.createElement('p');extra.className='roster-profile-extra';extra.textContent='MORALE '+Math.round(a.morale)+'% · XP LEVEL '+a.xpLevel+' · '+(a.injuryDaysRemaining>0?'INJURED: '+a.injury+' ('+a.injuryDaysRemaining+' DAYS)':'AVAILABLE');profile.appendChild(extra);seasonPanel.appendChild(profile);
+}
 function renderSeasonPanel(){
  seasonPanel.replaceChildren();
  seasonActionBar.classList.add('visible');
@@ -1113,8 +1137,10 @@ function renderSeasonPanel(){
   const note=document.createElement('p');note.className='season-muted';note.textContent='Manage your roster, follow the league, develop players and choose when to play or simulate your fixtures.';seasonPanel.appendChild(note);
  }else if(seasonState.view==='roster'){
   const h=document.createElement('h3');h.textContent='TEAM ROSTER · '+homeTeam.roster.length+' PLAYERS';seasonPanel.appendChild(h);
+  const note=document.createElement('p');note.className='season-muted';note.textContent='SELECT A PLAYER TO VIEW HIS COMPLETE PROFILE';seasonPanel.appendChild(note);
   const grid=document.createElement('div');grid.className='roster-grid';
-  homeTeam.roster.forEach((name,i)=>{const live=home.concat(benchPlayers).find(p=>p.name===name);const a=live?.stats||createPlayerStats(i);const position=['PG','SG','SF','PF','C','6TH','RES','RES'][i]||'RES';const card=document.createElement('div');card.className='roster-player';const strong=document.createElement('strong');strong.textContent='#'+(i<5?i+1:30+i-5)+' · '+name;const small=document.createElement('small');const overall=Math.round((a.shooting+a.finishing+a.strength)/3);small.textContent=position+' · OVR '+overall+' · SHO '+a.shooting+' · FIN '+a.finishing+' · STR '+a.strength+' · CONDITION '+Math.round(a.condition)+'% · STAMINA '+Math.round(a.stamina)+'%'+(a.injuryDaysRemaining>0?' · INJURED: '+a.injury+' ('+a.injuryDaysRemaining+'D)':'');card.append(strong,small);const profileButton=seasonButton('VIEW PLAYER PROFILE',()=>{let detail=card.querySelector('.player-profile-detail');if(detail){detail.remove();profileButton.textContent='VIEW PLAYER PROFILE';return;}detail=document.createElement('small');detail.className='player-profile-detail';const contract=defaultContract(name,a.salary);detail.textContent='PROFILE · '+name+' · '+(a.potential||'—')+' POTENTIAL · $'+contract.salary.toLocaleString()+'/YEAR · '+contract.years+' YEARS LEFT · MORALE '+Math.round(a.morale||75)+' · XP LEVEL '+(a.xpLevel||1)+(a.injuryDaysRemaining>0?' · INJURED '+a.injuryDaysRemaining+' DAYS':'');card.appendChild(detail);profileButton.textContent='HIDE PROFILE';});card.appendChild(profileButton);grid.appendChild(card);});seasonPanel.appendChild(grid);
+  homeTeam.roster.forEach((name,i)=>{const player=home.concat(benchPlayers).find(p=>p.name===name);if(!player)return;const card=document.createElement('button');card.type='button';card.className='roster-player-card';card.addEventListener('click',()=>renderRosterProfile(player,i));const portrait=document.createElement('img');portrait.className='roster-portrait';portrait.src=rosterPortrait(player,i);portrait.alt=name+' face and shoulders portrait';const info=document.createElement('div');info.className='roster-card-info';const strong=document.createElement('strong');strong.textContent=name;const small=document.createElement('small');small.textContent=(player.position||'RES')+' · '+playerProfileOverall(player.stats)+' OVR';info.append(strong,small);card.append(portrait,info);grid.appendChild(card);});
+  seasonPanel.appendChild(grid);
   seasonPanel.appendChild(seasonButton('MANAGE SUBSTITUTIONS',()=>{seasonPanel.classList.remove('open');renderBenchPanel();benchPanel.classList.add('open');}));
  }else if(seasonState.view==='schedule'){
   const h=document.createElement('h3');h.textContent='YOUR 20-GAME REGULAR SEASON';seasonPanel.appendChild(h);
