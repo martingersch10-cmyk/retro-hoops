@@ -1,4 +1,4 @@
-// Mobile controls: left joystick plus dedicated PASS and SHOOT buttons.
+// Mobile controls: configurable joystick and grouped action buttons.
 export function createControls(canvas, handlers) {
   let activeStick = null;
   let origin = { x: 0, y: 0 };
@@ -27,12 +27,13 @@ export function createControls(canvas, handlers) {
     const rect = canvas.getBoundingClientRect();
     const stickRect = joystick.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    // The joystick stays anchored in the lower-left corner; touches begin on its fixed base.
+    // Touches begin near the configured fixed joystick base on either side.
     const fixedOrigin = {
       x: stickRect.left + stickRect.width / 2 - rect.left,
       y: stickRect.top + stickRect.height / 2 - rect.top
     };
-    if (x >= rect.width * .46 || Math.hypot(x - fixedOrigin.x, y - fixedOrigin.y) > 76) return;
+    const onRight = joystick.dataset.side === 'right';
+    if ((!onRight && x >= rect.width * .54) || (onRight && x <= rect.width * .46) || Math.hypot(x - fixedOrigin.x, y - fixedOrigin.y) > 76) return;
     activeStick = e.pointerId;
     origin = fixedOrigin;
     stick.style.transition = 'none';
@@ -67,7 +68,7 @@ export function createControls(canvas, handlers) {
   switchButton.innerHTML = '<span class="action-icon">⇄</span><span>SWITCH</span>';
   switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
   switchButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (handlers.onSwitch) handlers.onSwitch(); });
-  actions.append(pass, shoot, switchButton);
+  actions.append(shoot, pass, switchButton);
   function setInboundMode(active) {
     shoot.style.display = active ? 'none' : 'flex';
     switchButton.style.display = active ? 'none' : (pass.classList.contains('steal-action') ? 'flex' : 'none');
@@ -83,6 +84,15 @@ export function createControls(canvas, handlers) {
   }
 
   wrap.appendChild(actions);
+  function setLayout(joystickSide='left', actionSide='right') {
+    joystick.dataset.side = joystickSide === 'right' ? 'right' : 'left';
+    joystick.style.left = joystick.dataset.side === 'right' ? 'auto' : '18px';
+    joystick.style.right = joystick.dataset.side === 'right' ? '18px' : 'auto';
+    joystick.style.bottom = joystick.dataset.side === actionSide ? '112px' : '17px';
+    actions.style.left = actionSide === 'left' ? '16px' : 'auto';
+    actions.style.right = actionSide === 'right' ? '16px' : 'auto';
+  }
+  try { const saved=JSON.parse(localStorage.getItem('retro-hoops-settings-v1')||'{}'); setLayout(saved.joystickSide,saved.actionSide); } catch(e) { setLayout(); }
 
   const style = document.createElement('style');
   style.textContent = `
@@ -99,5 +109,5 @@ export function createControls(canvas, handlers) {
     @media(orientation:portrait){.game-actions{right:6px;bottom:8px;gap:4px}.game-action{width:52px;height:52px}.shoot-action{width:64px;height:64px}.switch-action{width:50px;height:50px}}
   `;
   document.head.appendChild(style);
-  return { getVector: () => vector, reset: resetStick, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
+  return { getVector: () => vector, reset: resetStick, setLayout, setActionsVisible: visible => { actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
 }
