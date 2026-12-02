@@ -370,7 +370,7 @@ function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);
   const accuracy=clamp(.84-d/1250+power*.10+((shooter.stats.morale??75)-75)*.0008,.30,.90);
-  const made=Math.random()<accuracy;
+  const venueHome=activeSeasonFixture?.home||homeTeam.short;const shooterTeam=shooter.side==='away'?awayTeam.short:homeTeam.short;const made=Math.random()<Math.min(1,accuracy+(shooterTeam===venueHome ? .005:0));
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
   const points=d>224?3:2;
