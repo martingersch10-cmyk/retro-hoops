@@ -619,43 +619,20 @@ function update(dt){
   home.concat(away).forEach(p=>{if(!p.movingThisFrame)p.stats.stamina=Math.min(100,p.stats.stamina+dt*.55);});
 }
 function drawCourt(){
-  const left=28,top=28,cw=W-56,ch=H-56,right=left+cw,bottom=top+ch,midY=H/2;
-  // Arena surround and hardwood floor.
   ctx.fillStyle='#101d2c';ctx.fillRect(0,0,W,H);
+  if(customCourtReady){
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(customCourtImage,0,0,W,H);
+    return;
+  }
+  const left=28,top=28,cw=W-56,ch=H-56,right=left+cw,bottom=top+ch,midY=H/2;
   ctx.fillStyle='#4a3024';ctx.fillRect(12,12,W-24,H-24);
   ctx.fillStyle='#c58a4e';ctx.fillRect(left,top,cw,ch);
   ctx.save();ctx.beginPath();ctx.rect(left,top,cw,ch);ctx.clip();
-  // Maple boards with alternating tones, subtle grain and seams.
-  for(let y=top;y<bottom;y+=22){
-    const row=Math.floor((y-top)/22);ctx.fillStyle=row%2?'#dca35f':'#e7b875';ctx.fillRect(left,y,cw,22);
-    ctx.strokeStyle='rgba(117,70,34,.28)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y+.5);ctx.lineTo(right,y+.5);ctx.stroke();
-    for(let x=left+(row%2)*56;x<right;x+=168){ctx.strokeStyle='rgba(128,78,40,.18)';ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+19);ctx.stroke();}
-  }
-  // A slightly lighter center strip gives the floor depth without obscuring markings.
-  ctx.fillStyle='rgba(255,224,166,.10)';ctx.fillRect(390,top,180,ch);
-  // Main court lines and center circle.
-  ctx.strokeStyle='#fff2d8';ctx.lineWidth=3;ctx.lineJoin='round';ctx.lineCap='round';
-  ctx.strokeRect(58,58,W-116,H-116);
-  ctx.beginPath();ctx.moveTo(W/2,58);ctx.lineTo(W/2,482);ctx.stroke();
-  ctx.beginPath();ctx.arc(W/2,midY,76,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#fff2d8';ctx.beginPath();ctx.arc(W/2,midY,4,0,Math.PI*2);ctx.fill();
-  // Painted keys, free-throw circles and restricted areas, mirrored at both ends.
-  ctx.fillStyle='rgba(190,45,43,.84)';ctx.fillRect(58,174,160,192);ctx.fillRect(742,174,160,192);
-  ctx.strokeStyle='#fff2d8';ctx.lineWidth=3;ctx.strokeRect(58,174,160,192);ctx.strokeRect(742,174,160,192);
-  ctx.beginPath();ctx.arc(218,midY,76,-Math.PI/2,Math.PI/2);ctx.stroke();
-  ctx.beginPath();ctx.arc(742,midY,76,Math.PI/2,Math.PI*1.5);ctx.stroke();
-  ctx.save();ctx.setLineDash([7,7]);ctx.beginPath();ctx.arc(218,midY,76,Math.PI/2,Math.PI*1.5);ctx.stroke();ctx.beginPath();ctx.arc(742,midY,76,-Math.PI/2,Math.PI/2);ctx.stroke();ctx.restore();
-  // Restricted-area semicircles.
-  ctx.beginPath();ctx.arc(110,midY,34,-Math.PI/2,Math.PI/2);ctx.stroke();
-  ctx.beginPath();ctx.arc(850,midY,34,Math.PI/2,Math.PI*1.5);ctx.stroke();
-  // Three-point lines: straight corner segments meet the arc cleanly.
-  const angle=1.18,radius=224,arcY=midY-radius*Math.sin(angle),arcX=110+radius*Math.cos(angle),rightArcX=850-radius*Math.cos(angle);
-  ctx.beginPath();ctx.moveTo(arcX,58);ctx.lineTo(arcX,arcY);ctx.arc(110,midY,radius,-angle,angle);ctx.lineTo(arcX,482);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(rightArcX,482);ctx.lineTo(rightArcX,midY+radius*Math.sin(angle));ctx.arc(850,midY,radius,Math.PI-angle,Math.PI+angle);ctx.lineTo(rightArcX,58);ctx.stroke();
-  ctx.restore();
-  // Clean double border around the playing surface.
-  ctx.strokeStyle='#30251f';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);
-  ctx.strokeStyle='#e8c18b';ctx.lineWidth=3;ctx.strokeRect(28,28,W-56,H-56);
+  for(let y=top;y<bottom;y+=22){const row=Math.floor((y-top)/22);ctx.fillStyle=row%2?'#dca35f':'#e7b875';ctx.fillRect(left,y,cw,22);ctx.strokeStyle='rgba(117,70,34,.28)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y+.5);ctx.lineTo(right,y+.5);ctx.stroke();for(let x=left+(row%2)*56;x<right;x+=168){ctx.strokeStyle='rgba(128,78,40,.18)';ctx.beginPath();ctx.moveTo(x,y+3);ctx.lineTo(x,y+19);ctx.stroke();}}
+  ctx.strokeStyle='#fff2d8';ctx.lineWidth=3;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeRect(58,58,W-116,H-116);ctx.beginPath();ctx.moveTo(W/2,58);ctx.lineTo(W/2,482);ctx.stroke();ctx.beginPath();ctx.arc(W/2,midY,76,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff2d8';ctx.beginPath();ctx.arc(W/2,midY,4,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(190,45,43,.84)';ctx.fillRect(58,174,160,192);ctx.fillRect(742,174,160,192);ctx.strokeRect(58,174,160,192);ctx.strokeRect(742,174,160,192);ctx.restore();
+  ctx.strokeStyle='#30251f';ctx.lineWidth=8;ctx.strokeRect(20,20,W-40,H-40);ctx.strokeStyle='#e8c18b';ctx.lineWidth=3;ctx.strokeRect(28,28,W-56,H-56);
 }
 function drawHoops(){
   // Backboards sit on the baselines; each orange rim is centered on hoopFor().
@@ -744,7 +721,7 @@ function drawPixelBall(){
  ctx.save();ctx.translate(Math.round(ball.x),Math.round(ball.y-ball.z-bob));ctx.rotate(Math.floor(performance.now()/85)%4*Math.PI/2);ctx.fillStyle='#a94e24';ctx.fillRect(-6,-6,12,12);ctx.fillStyle='#f6bd73';ctx.fillRect(-5,-6,10,2);ctx.fillRect(-5,4,10,2);ctx.fillRect(-1,-6,2,12);ctx.fillRect(-6,-1,12,2);ctx.fillStyle='#6b321d';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,2,2,2);ctx.restore();
 }
 function render(){
-  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();drawHoops();
+  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();if(!customCourtReady)drawHoops();
   [...home,...away].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
   drawPixelBall();
   ctx.restore();
