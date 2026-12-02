@@ -1120,12 +1120,11 @@ function renderDashboard(){
  for(let offset=-1;offset<=4;offset++){
   const day=document.createElement('div');day.className='rb-day '+(offset===0?'current':offset<0?'past':'future');
   const label=document.createElement('span');label.textContent=offset===-1?'YESTERDAY':offset===0?'TODAY':'DAY '+(coaching.day+offset);
-  const date=document.createElement('strong');date.textContent='D'+(coaching.day+offset);
   const fixture=game&&nextGameDay(game)===coaching.day+offset;
   const event=document.createElement('small');
   if(fixture){const opponent=seasonTeamByCode[game.home===homeTeam.short?game.away:game.home];event.textContent=(game.home===homeTeam.short?'vs ':'@ ')+opponent.city.toUpperCase();}
   else event.textContent=offset===-1?(seasonState.lastResult||'RESULT'):(offset===0?'TRAINING':'REST / TRAINING');
-  day.append(label,date,event);timelineDays.appendChild(day);
+  day.append(label,event);timelineDays.appendChild(day);
  }
  timelineDays.title='Open full season schedule';timelineDays.style.cursor='pointer';timelineDays.addEventListener('click',()=>openDashboardView('schedule'));timeline.appendChild(timelineDays);
  const main=document.createElement('div');main.className='rb-main-grid';
