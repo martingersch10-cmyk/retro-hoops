@@ -89,7 +89,7 @@ function addPlayerXP(player, amount){
     const growth=['shooting','finishing','strength'];
     const attribute=growth[(player.number+levels)%growth.length];
     a[attribute]=Math.min(99,a[attribute]+levels);
-    a.morale=Math.min(100,a.morale+2*levels);
+    // Morale is updated by game results and playing time.
   }
   return levels;
 }
@@ -105,7 +105,7 @@ function awardGameDevelopment(){
     const earned=minutes*8*(1+coaching.headCoach.level*.12)*intensityBonus;
     const levels=addPlayerXP(player,earned);
     if(levels)player.stats.lastDevelopment='LEVEL UP';
-    player.stats.morale=clamp(player.stats.morale+(homeScore>=awayScore?2:-2),0,100);
+    const share=minutes/Math.max(1,gameSettings.quarterLength*4);const playingTime=player.stats.injuryDaysRemaining>0?0:share>=.5?2:share>=.2?0:-2;player.stats.morale=clamp(player.stats.morale+(homeScore>=awayScore?2:-2)+playingTime,0,100);
   });
   coaching.trainer.xp+=12;
   while(coaching.trainer.xp>=coaching.trainer.level*180){
@@ -168,7 +168,7 @@ function injurePlayer(player){
   seasonState.injuryEvents=seasonState.injuryEvents||[];
   seasonState.injuryEvents.push({type:'injury',player:player.name,injury:type.name,day:coaching.day,season:seasonState.seasonNumber});
   player.stats.condition=Math.max(20,player.stats.condition-12);
-  player.stats.morale=Math.max(0,player.stats.morale-4);
+  // Injury does not directly alter morale.
   setMessage(player.name.toUpperCase()+' INJURED · '+days+' DAYS');
   if(home.includes(player)){
     const slot=home.indexOf(player);
@@ -367,7 +367,7 @@ function passBall(){
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);
-  const accuracy=clamp(.84-d/1250+power*.10,.30,.90);
+  const accuracy=clamp(.84-d/1250+power*.10+((shooter.stats.morale??75)-75)*.0008,.30,.90);
   const made=Math.random()<accuracy;
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
