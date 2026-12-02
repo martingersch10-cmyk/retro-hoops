@@ -503,7 +503,38 @@ function goalSideTarget(mark,hoop,gap=78,lane=0){
   const dx=hoop.x-mark.x,dy=hoop.y-mark.y,len=Math.hypot(dx,dy)||1;
   return {x:clamp(mark.x+dx/len*gap,45,915),y:clamp(mark.y+dy/len*gap+lane,55,485)};
 }
+
+let activeCustomPlay=null, queuedCustomPlay=null;
+function customPlayLibrary(){return managerData.customPlays||(managerData.customPlays=[]);}
+function customPlayLimit(){return Math.max(1,Math.floor(coaching.headCoach.level||1));}
+function openPlayDesigner(){
+ const panel=document.createElement('section');panel.style.cssText='position:fixed;inset:5%;z-index:9999;background:#142323;color:#fff4d9;padding:12px;overflow:auto;border:2px solid #e8c77b;border-radius:10px';
+ const title=document.createElement('h3');title.textContent='PLAY DESIGNER';panel.append(title);
+ const name=document.createElement('input');name.placeholder='Play name';panel.append(name);
+ let paths=Array.from({length:5},()=>[]),slot=0,drawing=false;
+ const picker=document.createElement('select');['PG','SG','SF','PF','C'].forEach((p,i)=>picker.add(new Option(p,i)));picker.onchange=()=>slot=Number(picker.value);panel.append(picker);
+ const board=document.createElement('canvas');board.width=480;board.height=270;board.style.cssText='display:block;width:min(100%,640px);touch-action:none;margin:8px auto';panel.append(board);const g=board.getContext('2d');
+ function draw(){g.fillStyle='#bd8954';g.fillRect(0,0,480,270);g.strokeStyle='white';g.strokeRect(2,2,476,266);g.strokeRect(370,85,108,100);g.beginPath();g.arc(450,135,10,0,Math.PI*2);g.stroke();paths.forEach((path,i)=>{g.strokeStyle=['#fff','#ffe05b','#69e6ff','#ff9bce','#aaff90'][i];g.lineWidth=3;g.beginPath();path.forEach((p,j)=>j?g.lineTo(p.x/2,p.y/2):g.moveTo(p.x/2,p.y/2));g.stroke();if(path.length){g.fillStyle=g.strokeStyle;g.fillText(['PG','SG','SF','PF','C'][i],path[0].x/2,path[0].y/2);}});}
+ function point(e){const r=board.getBoundingClientRect();return {x:clamp((e.clientX-r.left)*960/r.width,72,888),y:clamp((e.clientY-r.top)*540/r.height,72,468)};}
+ board.onpointerdown=e=>{drawing=true;board.setPointerCapture(e.pointerId);paths[slot]=[point(e)];draw();};board.onpointermove=e=>{if(drawing){const p=point(e),a=paths[slot];if(a.length<150&&distance(a[a.length-1],p)>12)a.push(p);draw();}};board.onpointerup=board.onpointercancel=()=>drawing=false;
+ const info=document.createElement('p');panel.append(info);
+ function button(label,fn){const b=document.createElement('button');b.textContent=label;b.style.margin='4px';b.onclick=fn;panel.append(b);return b;}
+ const list=document.createElement('select');panel.append(list);
+ function refresh(){const lib=customPlayLibrary();info.textContent='Coach level '+coaching.headCoach.level+' · '+lib.length+'/'+customPlayLimit()+' saved plays';list.replaceChildren(new Option('Choose saved play',''));lib.forEach((p,i)=>list.add(new Option(p.name,i)));draw();}
+ list.onchange=()=>{if(list.value==='')return;const p=customPlayLibrary()[Number(list.value)];name.value=p.name;paths=JSON.parse(JSON.stringify(p.paths));draw();};
+ button('CLEAR PLAYER PATH',()=>{paths[slot]=[];draw();});
+ function current(){return {name:name.value.trim()||'Custom play',paths:JSON.parse(JSON.stringify(paths))};}
+ button('SAVE PLAY',()=>{if(!paths.some(p=>p.length))return;const lib=customPlayLibrary();if(lib.length>=customPlayLimit()){info.textContent='Playbook full · delete a play or upgrade your coach';return;}lib.push(current());saveCareer();refresh();});
+ button('DELETE SAVED PLAY',()=>{if(list.value==='')return;customPlayLibrary().splice(Number(list.value),1);saveCareer();refresh();});
+ button('RUN NEXT POSSESSION',()=>{if(!paths.some(p=>p.length))return;queuedCustomPlay=current();panel.remove();});
+ button('CLOSE',()=>panel.remove());document.body.append(panel);refresh();
+}
+function customMovement(p,i,dt){if(!activeCustomPlay||p===controlled||p===ball.owner)return false;const path=activeCustomPlay.paths[i]||[];const j=activeCustomPlay.progress[i]||0;if(j>=path.length)return false;const target=path[j];movePlayer(p,target.x,target.y,dt,1.55);if(distance(p,target)<18)activeCustomPlay.progress[i]=j+1;return true;}
+
 function updateAI(dt){
+  if(possession!=='home')activeCustomPlay=null;
+  if(!inbound&&possession==='home'&&ball.owner&&queuedCustomPlay){activeCustomPlay={...queuedCustomPlay,progress:[0,0,0,0,0]};queuedCustomPlay=null;}
+  if(activeCustomPlay&&activeCustomPlay.paths.every((p,i)=>i===home.indexOf(controlled)||activeCustomPlay.progress[i]>=p.length))activeCustomPlay=null;
   if(inbound){updateInbound(dt);return;}
   const carrier=ball.owner;
   if(ball.flight>0&&!ball.shot&&ball.passer){
@@ -561,6 +592,7 @@ function updateAI(dt){
   }else if(possession==='home'&&carrier){
     home.forEach((p,i)=>{
       if(p===carrier)return;
+      if(customMovement(p,i,dt))return;
       const lane=i%2===0?-1:1;
       const targetX=clamp(carrier.x+145+(Math.floor(i/2)*38),140,875);
       const targetY=clamp(270+lane*(78+Math.floor(i/2)*46),70,470);
@@ -593,6 +625,7 @@ function updateAI(dt){
 
 function update(dt){
   ui.timeout.disabled=!running||paused||!inbound||timeoutsRemaining<=0;
+  runPlayButton.style.display=running&&!paused?'block':'none';
   benchToggle.disabled=running&&!inbound;
   if(running&&!inbound)benchPanel.classList.remove('open');
   if(!running||paused)return;
@@ -743,7 +776,7 @@ function setInGameMenu(active){
 
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
-  homeScore=0;awayScore=0;timeoutsRemaining=2;ui.timeout.textContent='TIMEOUT · 2';ui.timeout.disabled=false;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
+  activeCustomPlay=null;queuedCustomPlay=null;homeScore=0;awayScore=0;timeoutsRemaining=2;ui.timeout.textContent='TIMEOUT · 2';ui.timeout.disabled=false;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
@@ -752,6 +785,8 @@ document.getElementById('start-btn').addEventListener('click',()=>{
 });
 document.getElementById('pregame-back-btn').addEventListener('click',()=>{ui.overlay.classList.add('hidden');ui.overlay.classList.remove('pregame-ready');document.getElementById('pregame-back-btn').hidden=true;document.getElementById('career-home').hidden=false;document.querySelector('.manager-start-panel small').hidden=false;seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');seasonActionBar.classList.add('visible');});
 document.getElementById('timeout-btn').addEventListener('click',()=>{if(!running||paused||!inbound||timeoutsRemaining<=0)return;timeoutsRemaining--;home.concat(benchPlayers).forEach(p=>p.stats.stamina=Math.min(100,p.stats.stamina+10));paused=true;controls.setActionsVisible(false);document.getElementById('timeout-title').textContent='TIMEOUT';document.getElementById('timeout-message').textContent=timeoutsRemaining+' TIMEOUT'+(timeoutsRemaining===1?'':'S')+' REMAINING';ui.pause.classList.remove('hidden');ui.timeout.textContent=timeoutsRemaining>0?'TIMEOUT · '+timeoutsRemaining:'NO TIMEOUTS';ui.timeout.disabled=timeoutsRemaining<=0;});
+const designerButton=document.createElement('button');designerButton.textContent='DRAW UP PLAY';designerButton.onclick=openPlayDesigner;document.getElementById('resume-btn').before(designerButton);
+const runPlayButton=document.createElement('button');runPlayButton.textContent='PLAYS';runPlayButton.style.cssText='position:fixed;right:12px;top:100px;z-index:30;display:none';document.body.append(runPlayButton);runPlayButton.onclick=()=>{if(!running||paused)return;const lib=customPlayLibrary();if(!lib.length){setMessage('NO SAVED PLAYS');return;}const choice=prompt(lib.map((p,i)=>(i+1)+'. '+p.name).join('\n'));const p=lib[Number(choice)-1];if(p)queuedCustomPlay=JSON.parse(JSON.stringify(p));};
 document.getElementById('resume-btn').addEventListener('click',()=>{paused=false;controls.setActionsVisible(true);ui.pause.classList.add('hidden');if(gameSettings.musicVolume>0)startMusic();});
 ui.status.textContent='READY';
 
