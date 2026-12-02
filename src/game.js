@@ -1158,8 +1158,8 @@ function renderRosterProfile(player,index){
 }
 function scheduleReturnDay(startDay,remaining){
  const gameDays=new Set((seasonState.fixtures||[]).map(r=>r.day));let left=Math.max(0,Number(remaining)||0),day=Math.max(1,Number(startDay)||1);
- while(left>0&&day<=40){if(!gameDays.has(day))left--;if(left>0)day++;}
- return left===0?Math.min(day,40):null;
+ while(left>0&&day<=30){if(!gameDays.has(day))left--;if(left>0)day++;}
+  return left===0?Math.min(day,30):null;
 }
 function renderScheduleCalendar(){
  const wrap=document.createElement('section');wrap.className='schedule-calendar-wrap';
