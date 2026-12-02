@@ -989,7 +989,10 @@ setInterval(()=>{if(careerStarted)saveCareer();},5000);
 function loadCareer(){try{const raw=localStorage.getItem(CAREER_SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.version!==1||!Array.isArray(d.teamRosters)||!d.seasonState)return false;d.teamRosters.forEach(x=>{const t=TEAMS.find(v=>v.short===x.short);if(t&&Array.isArray(x.roster))t.roster=x.roster.slice(0,40);});homeTeam=TEAMS.find(t=>t.short===d.franchise)||homeTeam;awayTeam=TEAMS.find(t=>t.short===d.opponent&&t!==homeTeam)||TEAMS.find(t=>t.short==='LA'&&t!==homeTeam)||TEAMS.find(t=>t!==homeTeam);rebuildTeams();(d.homePlayers||[]).forEach(x=>{const p=home.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});(d.benchPlayers||[]).forEach(x=>{const p=benchPlayers.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});if(Array.isArray(d.freeAgents))freeAgents.splice(0,freeAgents.length,...d.freeAgents);if(d.coaching)Object.assign(coaching,d.coaching);if(d.managerData)Object.assign(managerData,d.managerData);managerData.coachingCredentials=Number(managerData.coachingCredentials)||0;managerData.salaryCap=Number(managerData.salaryCap)||30000000;managerData.scoutedPlayers=managerData.scoutedPlayers||{};managerData.scoutingReports=managerData.scoutingReports||[];Object.assign(seasonState,d.seasonState);
 if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length>19){
  seasonState.fixtures=seasonState.fixtures.slice(0,19);
- seasonState.fixtures.forEach((round,i)=>{round.round=i+1;round.day=2+Math.round(i*29/18);});
+}
+if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length===19){
+ const gameDays=[2,3,6,7,9,12,13,16,17,19,22,23,26,28,29,32,34,37,39];
+ seasonState.fixtures.forEach((round,i)=>{round.round=i+1;round.day=gameDays[i];});
  seasonState.round=Math.min(Number(seasonState.round)||0,19);
  // Rebuild standings from retained fixtures so removed rematches do not count toward the new season record.
  seasonState.standings=Object.fromEntries(TEAMS.map(t=>[t.short,{w:0,l:0,pf:0,pa:0,conference:t.conference}]));
@@ -1007,7 +1010,9 @@ function buildSeasonSchedule(){
  // 20 teams create a 19-round single round robin: every franchise meets all 19 opponents once.
  // The circle rotation already gives each team either 9 or 10 home games (the closest possible balance).
  const rounds=makeRoundRobin(TEAMS);
- seasonState.fixtures=rounds.map((games,index)=>({round:index+1,day:2+Math.round(index*29/18),games}));
+ // Natural pro-basketball rhythm: back-to-backs, single rest days and occasional two-day breaks.
+ const gameDays=[2,3,6,7,9,12,13,16,17,19,22,23,26,28,29,32,34,37,39];
+ seasonState.fixtures=rounds.map((games,index)=>({round:index+1,day:gameDays[index],games}));
 }
 function initSeasonStats(){
  seasonState.standings=Object.fromEntries(TEAMS.map(t=>[t.short,{w:0,l:0,pf:0,pa:0,conference:t.conference}]));
@@ -1060,7 +1065,7 @@ function recruitProspect(teamCode,name,index,years=2){const team=seasonTeamByCod
 
 function openDashboardView(view){seasonState.view=view;renderSeasonPanel();seasonPanel.classList.add('open');}
 function nextFranchiseGame(){return seasonState.fixtures.flatMap(r=>r.games.map(g=>({...g,round:r.round}))).find(g=>!g.played&&(g.home===homeTeam.short||g.away===homeTeam.short));}
-function nextGameDay(game){return game?2+Math.round((game.round-1)*29/18):Infinity;}
+function nextGameDay(game){if(!game)return Infinity;const fixture=seasonState.fixtures.find(r=>r.round===game.round);return fixture?(fixture.day||game.day||Infinity):Infinity;}
 function franchiseMetrics(){const players=home.concat(benchPlayers),rating=Math.round(players.reduce((sum,p)=>sum+playerOverall(p),0)/Math.max(1,players.length)),morale=Math.round(players.reduce((sum,p)=>sum+(p.stats.morale||75),0)/Math.max(1,players.length)),record=seasonState.standings[homeTeam.short]||{w:0,l:0},games=record.w+record.l,winRate=games?record.w/games:.5,fans=clamp(Math.round(48+winRate*34+morale*.18+(rating-70)*.35),0,100);return {rating,morale,fans};}
 function renderDashboard(){
  document.body.classList.add('dashboard-active');
@@ -1151,7 +1156,7 @@ function renderSeasonPanel(){
   seasonPanel.appendChild(grid);
   seasonPanel.appendChild(seasonButton('MANAGE SUBSTITUTIONS',()=>{seasonPanel.classList.remove('open');renderBenchPanel();benchPanel.classList.add('open');}));
  }else if(seasonState.view==='schedule'){
-  const h=document.createElement('h3');h.textContent='YOUR 19-GAME REGULAR SEASON · 32 DAYS';seasonPanel.appendChild(h);
+  const h=document.createElement('h3');h.textContent='YOUR 19-GAME REGULAR SEASON · 40 DAYS';seasonPanel.appendChild(h);
   seasonState.fixtures.forEach(round=>{const g=round.games.find(x=>x.home===homeTeam.short||x.away===homeTeam.short);if(!g)return;const opponent=seasonTeamByCode[g.home===homeTeam.short?g.away:g.home];const row=document.createElement('div');row.className='schedule-row'+(!g.played&&nextGame&&g.round===nextGame.round?' current':'');const number=document.createElement('b');number.textContent='DAY '+String(nextGameDay(round)).padStart(2,'0')+' · R'+String(round.round).padStart(2,'0');const matchup=document.createElement('span');matchup.textContent=(g.home===homeTeam.short?'HOME vs ':'AWAY at ')+opponent.city+' '+opponent.name;const result=document.createElement('strong');result.textContent=g.played?(g.home===homeTeam.short?g.homeScore+'-'+g.awayScore:g.awayScore+'-'+g.homeScore):'UPCOMING';row.append(number,matchup,result);seasonPanel.appendChild(row);});
   const actions=document.createElement('div');actions.className='manager-actions';actions.appendChild(seasonButton('SIMULATE NEXT ROUND',()=>{if(seasonState.phase!=='regular')return;simulateRound(seasonState.fixtures[seasonState.round]);seasonState.round++;if(seasonState.round===19)startPlayoffs();saveCareer();renderSeasonPanel();},seasonState.phase!=='regular'));seasonPanel.appendChild(actions);
  }else if(seasonState.view==='standings'){
