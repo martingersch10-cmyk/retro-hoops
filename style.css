@@ -136,3 +136,14 @@ body.dashboard-active #season-panel h2,body.dashboard-active #season-panel h3{fo
  #season-panel .schedule-calendar-top{align-items:flex-start;flex-direction:column}
  #season-panel .schedule-current-day{align-self:flex-start}
 }
+
+/* Front Office menu refinements */
+#season-panel tr.playoff-qualifier{background:rgba(76,142,104,.16)}
+#season-panel tr.my-team{outline:2px solid #e4bd69;outline-offset:-2px}
+#season-panel table tbody tr{cursor:pointer}
+#season-panel .draft-prospect-card{display:grid;gap:7px;margin:10px 0}
+#season-panel .draft-prospect-card p{margin:2px 0;font-size:12px;line-height:1.45}
+#season-panel .draft-potential{font-weight:900;color:#e7c56f}
+#season-panel .season-tabs{display:flex;flex-wrap:wrap;gap:7px}
+#season-panel .season-tabs button{flex:1 1 135px}
+@media(max-width:600px){#season-panel .draft-prospect-card{padding:12px}#season-panel table{font-size:10px}}
