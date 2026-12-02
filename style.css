@@ -90,3 +90,49 @@ body.dashboard-active #season-panel h2,body.dashboard-active #season-panel h3{fo
 .roster-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,1.5vw,18px);margin:14px 0 20px}.roster-player-card{display:flex;flex-direction:column;align-items:stretch;min-width:0;overflow:hidden;padding:0!important;background:#1b3c70!important;color:#fff!important;border:3px solid #fff!important;outline:1px solid #fff;box-shadow:-4px 4px 0 #25354d!important;border-radius:2px!important;text-align:left!important;cursor:pointer}.roster-portrait{display:block;width:100%;height:clamp(90px,15vw,170px);object-fit:cover;image-rendering:pixelated;background:#17304c}.roster-card-info{display:flex;flex-direction:column;gap:8px;padding:10px;min-width:0}.roster-card-info strong{font-family:'Press Start 2P',monospace;font-size:clamp(7px,.85vw,10px);line-height:1.8;overflow-wrap:anywhere}.roster-card-info small{font-family:'Press Start 2P',monospace;font-size:clamp(6px,.7vw,8px);color:#e1df00;line-height:1.6}.roster-profile{display:flex;flex-direction:column;gap:15px;max-width:980px;margin:12px auto 30px;color:#fff}.roster-profile-hero{display:flex;align-items:center;gap:18px;padding:14px;border:3px solid #fff;background:#1b3c70;box-shadow:-4px 4px 0 #25354d}.roster-profile-hero img{width:clamp(110px,18vw,170px);height:clamp(110px,18vw,170px);object-fit:cover;image-rendering:pixelated;border:3px solid #fff}.roster-profile-identity{display:flex;flex-direction:column;gap:12px;min-width:0}.roster-profile-identity span,.roster-profile-summary small{font-family:'Press Start 2P',monospace;font-size:9px;color:#e1df00}.roster-profile-identity h2{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2vw,20px);line-height:1.7;margin:0;color:#fff}.roster-profile-identity strong{font-family:'Press Start 2P',monospace;font-size:clamp(9px,1.3vw,13px);color:#e1df00}.roster-profile-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.roster-profile-summary>div{display:flex;flex-direction:column;gap:9px;padding:12px 8px;border:2px solid #fff;background:#1b3c70;min-width:0}.roster-profile-summary small{font-size:7px}.roster-profile-summary b{font-family:'Press Start 2P',monospace;font-size:clamp(8px,1vw,12px);line-height:1.7;overflow-wrap:anywhere}.roster-stat-group{padding:14px;border:3px solid #fff;background:#17365f}.roster-stat-group h3{font-family:'Press Start 2P',monospace!important;color:#e1df00!important;font-size:clamp(9px,1.1vw,13px)!important;margin:0 0 14px}.roster-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.roster-stat{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px 13px;background:#244b7d;min-width:0;font-family:'Press Start 2P',monospace;font-size:clamp(7px,.8vw,9px)}.roster-stat span{overflow-wrap:anywhere}.roster-stat b{color:#e1df00;white-space:nowrap}.roster-stat i{position:absolute;left:0;bottom:0;height:4px;background:#e1df00}.roster-profile-extra{font-family:'Press Start 2P',monospace;font-size:8px;line-height:1.8;color:#e1df00}.roster-profile>button{align-self:flex-start}
 @media(max-width:760px){.roster-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.roster-portrait{height:clamp(68px,14vw,110px)}.roster-card-info{padding:7px 5px;gap:5px}.roster-card-info strong{font-size:6px}.roster-card-info small{font-size:5px}.roster-profile-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.roster-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.roster-profile-hero{gap:12px;padding:9px}.roster-profile-hero img{width:100px;height:100px}}
 @media(max-width:420px){.roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.roster-portrait{height:130px}.roster-card-info strong{font-size:8px}.roster-card-info small{font-size:7px}}
+
+
+/* Front Office season calendar */
+#season-panel .schedule-calendar-wrap{margin:14px 0 22px;color:#fff4d9}
+#season-panel .schedule-calendar-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 14px}
+#season-panel .schedule-calendar-top small{display:block;color:#e8c77b;font:900 10px Arial,sans-serif;letter-spacing:2px}
+#season-panel .schedule-calendar-top h3{margin:3px 0;font:900 clamp(22px,4vw,30px) 'Barlow Condensed',Arial,sans-serif;letter-spacing:1px}
+#season-panel .schedule-calendar-top p{margin:0;color:#b7c7c5;font-size:10px;letter-spacing:1px}
+#season-panel .schedule-current-day{flex:none;background:#e8c77b;color:#142323;border-radius:5px;padding:7px 9px;font-size:10px;font-weight:900}
+#season-panel .schedule-legend{display:flex;flex-wrap:wrap;gap:10px 15px;margin:10px 0 12px;color:#c7d5d1;font-size:9px;font-weight:900;letter-spacing:.5px}
+#season-panel .schedule-legend span{display:flex;align-items:center;gap:5px}
+#season-panel .schedule-legend b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:10px}
+#season-panel .schedule-win{background:#245b45!important;color:#9ff0bd!important}
+#season-panel .schedule-loss{background:#63313a!important;color:#ffb1b1!important}
+#season-panel .schedule-upcoming{background:#254a66!important;color:#a9dcff!important}
+#season-panel .schedule-injury{background:#6a4b20!important;color:#ffd47a!important}
+#season-panel .schedule-return{background:#284c51!important;color:#a9e9e2!important}
+#season-panel .schedule-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#season-panel .schedule-weekday{text-align:center;padding:5px 0;color:#91a9aa;font-size:9px;font-weight:900;letter-spacing:.5px}
+#season-panel .schedule-day,#season-panel .schedule-day-empty{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:82px;padding:6px 5px;background:#142b3a;border:1px solid #294657;border-radius:5px;color:#fff4d9;text-align:left;overflow:hidden}
+#season-panel .schedule-day{cursor:pointer;font-family:Arial,sans-serif}
+#season-panel .schedule-day:hover{border-color:#e8c77b}
+#season-panel .schedule-day.selected{outline:2px solid #e8c77b;outline-offset:-2px;background:#203d4c}
+#season-panel .schedule-day.today{border-color:#d7b95f}
+#season-panel .schedule-day-number{font-size:11px;font-weight:900;color:#dce8e1}
+#season-panel .schedule-matchup{display:block;width:100%;font-size:9px;font-weight:800;line-height:1.2;overflow-wrap:anywhere;color:#e4eee8}
+#season-panel .schedule-result{display:inline-flex;align-items:center;justify-content:center;min-width:20px;padding:2px 4px;border-radius:3px;font-size:9px;font-weight:900}
+#season-panel .schedule-score{font-size:10px;font-weight:900;white-space:nowrap;color:#fff4d9}
+#season-panel .schedule-event-markers{display:flex;gap:3px;position:absolute;right:4px;top:4px}
+#season-panel .schedule-event-markers b{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:3px;font-size:10px}
+#season-panel .schedule-today-tag{margin-top:auto;color:#e8c77b;font-size:8px;font-weight:900;letter-spacing:.5px}
+#season-panel .schedule-day-detail{margin-top:14px;padding:12px;background:#102433;border:1px solid #385568;border-left:3px solid #e8c77b;border-radius:6px}
+#season-panel .schedule-day-detail h4{margin:0 0 10px;font:900 16px 'Barlow Condensed',Arial,sans-serif;letter-spacing:.8px}
+#season-panel .schedule-day-detail h5{margin:12px 0 6px;color:#e8c77b;font-size:10px;letter-spacing:1px}
+#season-panel .schedule-detail-game{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}
+#season-panel .schedule-detail-muted{margin:6px 0;color:#a9bdbc;font-size:11px}
+#season-panel .schedule-injury-line{margin:5px 0;color:#f2d7a0;font-size:11px}
+#season-panel .schedule-calendar-note{margin:10px 0;color:#91a9aa;font-size:10px}
+@media(max-width:600px){
+ #season-panel .schedule-calendar-grid{gap:3px}
+ #season-panel .schedule-day,#season-panel .schedule-day-empty{min-height:72px;padding:5px 3px;gap:3px}
+ #season-panel .schedule-matchup{font-size:8px}
+ #season-panel .schedule-score{font-size:9px}
+ #season-panel .schedule-calendar-top{align-items:flex-start;flex-direction:column}
+ #season-panel .schedule-current-day{align-self:flex-start}
+}
