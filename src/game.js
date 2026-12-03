@@ -324,8 +324,15 @@ function passBall(target=null){
   const passer=ball.owner;
   const options=home.filter(p=>p!==passer);
   const receiver=options.includes(target)?target:options.reduce((best,p)=>!best||distance(p,controlled)-(p.name===managerData.preferredScorer?25:0)<distance(best,controlled)-(best.name===managerData.preferredScorer?25:0)?p:best,null);
-  const lead=passer.side==='home'?1:-1;
-  if(!receiver)return;const skill=passer.stats.passing??70,dist=distance(passer,receiver),def=nearest(away,passer);const error=clamp(.025+(100-skill)*.0015+dist*.00025+(def&&distance(def,passer)<35 ? .06:0),.02,.30);const bad=Math.random()<error,leadX=receiver.x+lead*24;launchBall(bad?leadX+(Math.random()-.5)*180:clamp(leadX,58,902),bad?receiver.y+(Math.random()-.5)*180:clamp(receiver.y,58,482),bad?null:receiver,false,2);ball.userPass=true;
+  if(!receiver)return;
+  const skill=clamp(passer.stats.passing??70,0,100),dist=distance(passer,receiver),def=nearest(away,passer);
+  const travel=clamp(dist/820,.20,.42),fresh=performance.now()-(receiver.passVelocityAt||0)<100;
+  const vx=fresh?(receiver.passVx||0):0,vy=fresh?(receiver.passVy||0):0;
+  const leadX=receiver.x+vx*travel,leadY=receiver.y+vy*travel;
+  const error=clamp(.025+(100-skill)*.0015+dist*.00025+Math.hypot(vx,vy)*.00015+(def&&distance(def,passer)<35 ? .06:0),.02,.40);
+  const bad=Math.random()<error,spread=bad?100+(100-skill)*1.2:Math.max(2,(100-skill)*.15);
+  const x=leadX+(Math.random()-.5)*spread,y=leadY+(Math.random()-.5)*spread;
+  launchBall(bad?x:clamp(x,58,902),bad?y:clamp(y,58,482),bad?null:receiver,false,2);ball.userPass=true;
   playSfx('pass');setMessage('PASS!');
 }
 let lastDribbleMove=-Infinity;
@@ -486,7 +493,7 @@ function movePlayer(p,tx,ty,dt,factor=1){
   const fatigue=.72+(p.stats.stamina/100)*.28;
   const conditionFactor=.75+(p.stats.condition/400);
   const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt);
-  p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);
+  const oldX=p.x,oldY=p.y;p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);p.passVx=(p.x-oldX)/Math.max(dt,.001);p.passVy=(p.y-oldY)/Math.max(dt,.001);p.passVelocityAt=performance.now();
   if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
 }
 function goalSideTarget(mark,hoop,gap=78,lane=0){
