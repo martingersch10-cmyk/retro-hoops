@@ -392,7 +392,7 @@ function launchBall(x,y,target,isShot,points=2,made=false){
   ball.target=target;ball.shot=isShot;ball.points=points;ball.made=made;ball.z=0;
 }
 let teamFouls={home:0,away:0};
-function callPersonalFoul(defender,victim,type,shots=0){if(!defender||!victim||inbound)return;const side=defender.side;const box=gameStat(defender);box.fouls=(box.fouls||0)+1;teamFouls[side]++;if(type!=='CHARGING'&&!shots&&teamFouls[side]>=5)shots=2;let made=0;const venue=activeSeasonFixture?.home||homeTeam.short;const team=victim.side==='home'?homeTeam.short:awayTeam.short;for(let i=0;i<shots;i++){if(Math.random()<clamp(.45+(victim.stats.shooting||70)*.004+(team===venue ? .05:0),.35,.98))made++;}if(shots){gameStat(victim).pts+=made;if(victim.side==='home')homeScore+=made;else awayScore+=made;ui.home.textContent=homeScore;ui.away.textContent=awayScore;}beginInbound(shots?opponent(victim.side):victim.side,victim.x,victim.y,!!shots);setMessage(type+' · '+defender.name+' · '+box.fouls+' PF'+(shots?' · FREE THROWS '+made+'/'+shots:'')+(box.fouls>=6?' · FOUL LIMIT REACHED':''));}
+function callPersonalFoul(defender,victim,type,shots=0){if(!defender||!victim||inbound)return;const side=defender.side;const box=gameStat(defender);box.fouls=(box.fouls||0)+1;teamFouls[side]++;let made=0;const venue=activeSeasonFixture?.home||homeTeam.short;const team=victim.side==='home'?homeTeam.short:awayTeam.short;for(let i=0;i<shots;i++){if(Math.random()<clamp(.45+(victim.stats.shooting||70)*.004+(team===venue ? .05:0),.35,.98))made++;}if(shots){gameStat(victim).pts+=made;if(victim.side==='home')homeScore+=made;else awayScore+=made;ui.home.textContent=homeScore;ui.away.textContent=awayScore;}beginInbound(shots?opponent(victim.side):victim.side,victim.x,victim.y,!!shots);setMessage(type+' · '+defender.name+' · '+box.fouls+' PF'+(shots?' · FREE THROWS '+made+'/'+shots:'')+(box.fouls>=6?' · FOUL LIMIT REACHED':''));}
 function attemptSteal(){
   if(possession!=='away'||!ball.owner||stealCooldown>0)return;
   const defender=controlled;
@@ -401,7 +401,7 @@ function attemptSteal(){
     stealCooldown=1.1;
     if(Math.random()<.48){
       givePossession('home',defender);playSfx('steal');setMessage('STEAL! GREAT DEFENSE!');
-    }else if(Math.random()<.35)callPersonalFoul(defender,carrier,'REACH-IN');else setMessage('REACH-IN — STAY WITH THEM!');
+    }else if(Math.random()<.35)callPersonalFoul(defender,carrier,'REACH-IN');else if(Math.random()<.12)callPersonalFoul(defender,carrier,'BLOCKING FOUL');else setMessage('REACH-IN — STAY WITH THEM!');
   }else setMessage('GET CLOSER TO THE BALL!');
 }
 function attemptBlock(){
@@ -662,6 +662,7 @@ function update(dt){
   benchToggle.disabled=running&&!inbound&&!quarterBreak;
   if(running&&!inbound&&!quarterBreak)benchPanel.classList.remove('open');
   if(!running||paused)return;
+  if(inbound&&home.some(p=>(gameStat(p).fouls||0)>=6)&&benchPlayers.some(p=>(gameStat(p).fouls||0)<6&&!p.stats.injuryDaysRemaining)){benchPanel.classList.add('open');renderBenchPanel();setMessage('FOULED OUT · SUBSTITUTE BEFORE RESUMING');return;}
   home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
   home.forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   elapsed+=dt;remaining=Math.max(0,gameSettings.quarterLength*60-elapsed);
@@ -906,7 +907,7 @@ function makeSubstitution(slot,reserveIndex){
   if(running&&!inbound&&!quarterBreak)return;
   if(slot<0||slot>=home.length||reserveIndex<0||reserveIndex>=benchPlayers.length)return;
   const outgoing=home[slot],incoming=benchPlayers[reserveIndex];
-  if(incoming.stats.injuryDaysRemaining>0){setMessage(incoming.name.toUpperCase()+' IS INJURED · '+incoming.stats.injuryDaysRemaining+' DAYS');return;}
+  if(running&&(gameStat(incoming).fouls||0)>=6){setMessage('PLAYER HAS FOULED OUT');return;}if(incoming.stats.injuryDaysRemaining>0){setMessage(incoming.name.toUpperCase()+' IS INJURED · '+incoming.stats.injuryDaysRemaining+' DAYS');return;}
   incoming.x=outgoing.x;incoming.y=outgoing.y;incoming.homeX=outgoing.homeX;incoming.homeY=outgoing.homeY;
   incoming.speed=outgoing.speed;incoming.side='home';incoming.color=homeTeam.primary;incoming.dark=homeTeam.secondary;incoming.hasBall=outgoing.hasBall;incoming.position=lineupPositions[slot];
   if(controlled===outgoing)controlled=incoming;
