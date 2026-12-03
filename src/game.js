@@ -589,29 +589,23 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       }
     }
   }else if(possession==='home'&&carrier){
+    const pg=home.find(p=>p.position==='PG')||home[0],center=home.find(p=>p.position==='C')||home[4];
+    const phase=(24-shotClock)%6,screening=phase<2.5;
     home.forEach((p,i)=>{
       if(p===carrier)return;
       if(customMovement(p,i,dt))return;
-      const lane=i%2===0?-1:1;
-      let targetX=clamp(carrier.x+145+(Math.floor(i/2)*38),140,875);
-      let targetY=clamp(270+lane*(78+Math.floor(i/2)*46),70,470);
-      const tactic=managerData.offensiveScheme||'Balanced';
-      const preferred=home.find(q=>q.name===managerData.preferredScorer);
-      if(tactic==='Inside scoring'){targetX=clamp(hoopFor('home').x-75-i*24,140,875);targetY=270+lane*(35+i*12);}
-      else if(tactic==='Perimeter shooting'){targetX=clamp(hoopFor('home').x-235+i*25,140,875);targetY=clamp(270+lane*(135+i*12),70,470);}
-      else if(tactic==='Isolation'){targetX=clamp(carrier.x-55+i*28,140,875);targetY=lane<0?75:465;}
-      else if(tactic==='Post-up'){targetX=i>=3?820:650;targetY=270+lane*(i>=3?45:155);}
-      else if(tactic==='Fast breaks'){targetX=clamp(carrier.x+240+i*15,140,875);targetY=270+lane*(65+i*25);}
-      else if(tactic==='Pick-and-roll'){const screener=home.filter(q=>q!==carrier).sort((a,b)=>b.stats.strength-a.stats.strength)[0];if(p===screener){targetX=clamp(carrier.x+45,140,875);targetY=clamp(carrier.y+25,70,470);}else{targetX=clamp(carrier.x+180,140,875);targetY=lane<0?85:455;}}
-      if(p===preferred){targetX=clamp(carrier.x+110,140,850);targetY=clamp(carrier.y+lane*80,70,470);}
-      const pace=(managerData.offensivePace==='Slow'?1.1:managerData.offensivePace==='Fast'?1.85:1.55)*(.9+(managerData.teamChemistry??50)*.002);
-      movePlayer(p,targetX,targetY,dt,pace);
+      const lane=i%2===0?-1:1;let x,y;
+      if(p===center){x=screening?carrier.x+28:hoopFor('home').x-55;y=screening?carrier.y+(carrier.y<270?22:-22):270;}
+      else if(p===pg){x=clamp(carrier.x-85,110,680);y=270;}
+      else{x=clamp(carrier.x+110+(i%2)*65,160,790);y=lane<0?95:445;}
+      movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,1.55);
     });
     away.forEach((defender,i)=>{
       const mark=home[i]||carrier;
       // Away defenders protect the right basket using the shortest basket-side angle.
       const target=goalSideTarget(mark,hoopFor('home'),82,i%2===0?-10:10);
-      if(defender!==controlled||Math.hypot(move.x,move.y)<.05)movePlayer(defender,target.x,target.y,dt,1.02);
+      const screened=!activeCustomPlay&&screening&&mark===carrier&&center!==carrier&&distance(center,defender)<32;
+      movePlayer(defender,target.x,target.y,dt,screened ? .45:1.02);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
