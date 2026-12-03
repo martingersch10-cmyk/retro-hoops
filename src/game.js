@@ -703,7 +703,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
-    if(intentionalFoulPeriod!==currentQuarter){intentionalFoulPeriod=currentQuarter;intentionalFoulCount=0;}
+    if(intentionalFoulPeriod!==currentQuarter){intentionalFoulPeriod=currentQuarter;intentionalFoulAt=-Infinity;intentionalFoulCount=0;}
     const deficit=homeScore-awayScore,ft=carrier.stats.freeThrow??carrier.stats.shooting??70;
     const foulWindow=clamp(12+deficit*3+(75-ft)*.15,10,35);
     if(currentQuarter>=4&&deficit>0&&deficit<=8&&remaining>1&&remaining<=foulWindow&&remaining-shotClock<9&&intentionalFoulCount<5&&elapsed-intentionalFoulAt>2.5){
