@@ -728,15 +728,41 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       else{const cut=!calledScreen&&!activeCustomPlay&&Math.abs(carrier.y-270)>85&&distance(nearest(away,p),p)>45&&((24-shotClock+i*1.7)%7)<1.5;x=cut?hoopFor('home').x-65:clamp(carrier.x+110+(i%2)*65,160,790);y=cut?270+lane*45:lane<0?95:445;}
       movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,1.55);
     });
-    const awayMarks=defensiveAssignments(away,home,carrier,screening?screener:null);
+    const screenActive=!!calledScreen&&!activeCustomPlay&&screener!==carrier&&home.includes(screener);
+    const baseMarks=defensiveAssignments(away,home,carrier);
+    const primary=away[baseMarks.indexOf(carrier)],big=away[baseMarks.indexOf(screener)];
+    if(screenActive&&!calledScreen.coverage&&primary&&big){
+      const shooting=carrier.stats.threePoint??carrier.stats.shooting??70;
+      const recent=opponentShotHistory.slice(-8),outside=recent.filter(s=>s.range>224).length/Math.max(1,recent.length);
+      const mismatch=Math.abs((primary.stats.height??78)-(big.stats.height??78));
+      const speed=big.stats.speed??70,roll=screener.stats.finishing??70;
+      const choices={switch:75-mismatch*4+(speed-70)*.5,drop:65+(roll-70)*.6+(70-shooting)*.4,hedge:60+(shooting-70)*.7+(speed-70)*.5,under:65+(70-shooting)*1.3,over:65+(shooting-70)*1.1+outside*15};
+      calledScreen.coverage=Object.keys(choices).map(key=>({key,v:choices[key]+Math.random()*18/aiIntelligence()})).sort((a,b)=>b.v-a.v)[0].key;
+    }
+    const coverage=screenActive?calledScreen.coverage:null;
+    if(coverage==='switch'&&primary&&big&&screening&&distance(screener,primary)<48&&distance(big,carrier)<110)calledScreen.switched=true;
+    const awayMarks=baseMarks.slice();
+    if(coverage==='switch'&&calledScreen.switched&&primary&&big){const a=away.indexOf(primary),b=away.indexOf(big);[awayMarks[a],awayMarks[b]]=[awayMarks[b],awayMarks[a]];}
     away.forEach((defender,i)=>{
       const mark=awayMarks[i]||carrier;
       // Away defenders protect the right basket using the shortest basket-side angle.
       let target=transitionDefense(defender,coordinatedDefense(defender,mark,carrier,hoopFor('home'),away,awayMarks),carrier,away,hoopFor('home'));
       const sample=opponentShotHistory.slice(-12),strength=aiIntelligence();
       if(transitionTime<=0&&sample.length>=Math.ceil(7/strength)){const outside=sample.filter(s=>s.range>224).length/sample.length;if(outside>.6)target=goalSideTarget(mark,hoopFor('home'),mark===carrier?24:32);else if(outside<.25&&mark!==carrier)target={x:target.x*.75+hoopFor('home').x*.25,y:target.y*.75+270*.25};const dominant=sample.filter(s=>s.name===carrier.name).length>=Math.ceil(6/strength);if(dominant&&mark!==carrier&&defender===nearest(away.filter(p=>awayMarks[away.indexOf(p)]!==carrier),carrier)&&distance(defender,carrier)<120)target=goalSideTarget(carrier,hoopFor('home'),28);}
-      const screened=!activeCustomPlay&&screening&&mark===carrier&&screener!==carrier&&distance(screener,defender)<32;
-      movePlayer(defender,target.x,target.y,dt,screened ? .45:transitionTime>0?1.25:1.02);
+      if(coverage&&primary&&big&&coverage!=='switch'){
+        const hoop=hoopFor('home'),near=distance(screener,carrier)<85;
+        if(defender===primary&&screening&&near){
+          if(coverage==='under')target=goalSideTarget(carrier,hoop,65);
+          if(coverage==='over'||coverage==='hedge')target={x:clamp(carrier.x+12,72,888),y:clamp(carrier.y+(screener.y>carrier.y?-28:28),72,468)};
+        }
+        if(defender===big){
+          if(coverage==='drop')target=goalSideTarget(screener,hoop,60);
+          if(coverage==='hedge'&&screening&&near)target=goalSideTarget(carrier,hoop,30);
+          if(coverage==='over'&&screening&&near)target=goalSideTarget(carrier,hoop,65);
+        }
+      }
+      const screened=screenActive&&screening&&mark===carrier&&distance(screener,defender)<32&&coverage!=='switch'&&coverage!=='under';
+      movePlayer(defender,target.x,target.y,dt,screened?.65:transitionTime>0?1.25:1.02);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
