@@ -424,11 +424,11 @@ function opponentRisk(p){
 }
 function opponentChallenge(p,dt){
   const d=nearest(away.filter(q=>!hasFouledOut(q)&&!(q.fakeRecoveryUntil>performance.now())),p);
-  if(!d||distance(d,p)>34||elapsed<(d.nextAIChallenge??-Infinity))return false;
+  if(!d||distance(d,p)>34||(d.aiChallengePeriod===currentQuarter&&elapsed<(d.nextAIChallenge??-Infinity)))return false;
   const gap=distance(d,p),skill=d.stats.stealing??d.stats.defense??70,handle=p.stats.dribbling??70;
   const exposed=p.dribblePickedUp?1.35:(p.stats.stamina??100)<45?1.25:1;
   if(Math.random()>=dt*.45*opponentRisk(d)*exposed*(1-gap/45))return false;
-  d.nextAIChallenge=elapsed+2.5;
+  d.aiChallengePeriod=currentQuarter;d.nextAIChallenge=elapsed+2.5;
   const chance=clamp(.18+(skill-handle)*.008+(34-gap)*.008,.05,.65);
   if(Math.random()<chance){gameStat(d).stl=(gameStat(d).stl||0)+1;givePossession('away',d);setMessage('OPPONENT STEAL');return true;}
   if(Math.random()<.18*opponentRisk(d)){callPersonalFoul(d,p,'REACH-IN',teamFouls.away>=4?2:0);return true;}
