@@ -668,9 +668,10 @@ function opponentSubstitute(){
   if(!running||!opponentBench.length)return;
   const clock=currentQuarter*1000+elapsed;
   const urgent=away.some(hasFouledOut);
+  const foulPressure=p=>Math.max(0,(gameStat(p).fouls||0)-(currentQuarter>=4?4:Math.min(3,currentQuarter)))* (currentQuarter>=4?9:15);
   if(!urgent&&clock-opponentSubClock<25)return;
   const late=currentQuarter>=4&&remaining<45;
-  const quality=(p,mark)=>{const s=p.stats,b=gameStat(p);return (s.stamina??100)*.65+(s.defense??70)*.2+(s.shooting??70)*.15+(b.pts||0)*.15-(b.fouls||0)*5+(late?(awayScore<homeScore?(s.threePoint??s.shooting??70):(s.defense??70))*.45:0)+(mark?Math.min(0,(s.height??78)-(mark.stats.height??78))*1.2:0);};
+  const quality=(p,mark)=>{const s=p.stats,b=gameStat(p);return (s.stamina??100)*.65+(s.defense??70)*.2+(s.shooting??70)*.15+(b.pts||0)*.15-(b.fouls||0)*5-foulPressure(p)+(late?(awayScore<homeScore?(s.threePoint??s.shooting??70):(s.defense??70))*.45:0)+(mark?Math.min(0,(s.height??78)-(mark.stats.height??78))*1.2:0);};
   let best=null;
   away.forEach((p,i)=>opponentBench.forEach((q,j)=>{if(hasFouledOut(q))return;const gain=quality(q,home[i])-quality(p,home[i])-(q.position===p.position?0:8)+(hasFouledOut(p)?1000:0);if(!best||gain>best.gain)best={i,j,gain};}));
   if(!best||best.gain<12)return;
@@ -894,6 +895,12 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
           if(coverage==='hedge'&&screening&&near)target=goalSideTarget(carrier,hoop,30);
           if(coverage==='over'&&screening&&near)target=goalSideTarget(carrier,hoop,65);
         }
+      }
+      const ballDefender=away[awayMarks.indexOf(carrier)];
+      if(!screenActive&&transitionTime<=0&&ballDefender&&(gameStat(ballDefender).fouls||0)>=4){
+        const helper=away.filter(p=>p!==ballDefender&&!hasFouledOut(p)&&(gameStat(p).fouls||0)<4&&distance(p,carrier)<110).sort((a,b)=>distance(a,carrier)-distance(b,carrier))[0];
+        if(defender===ballDefender)target=goalSideTarget(carrier,hoopFor('home'),Math.max(38,distance(target,carrier)));
+        else if(defender===helper&&distance(carrier,hoopFor('home'))<175)target={x:target.x*.55+carrier.x*.45,y:target.y*.55+carrier.y*.45};
       }
       const screened=screenActive&&screening&&mark===carrier&&distance(screener,defender)<32&&coverage!=='switch'&&coverage!=='under';
       movePlayer(defender,target.x,target.y,dt,screened?.65:transitionTime>0?1.25:1.02);
