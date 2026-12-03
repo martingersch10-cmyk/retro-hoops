@@ -695,10 +695,11 @@ function update(dt){
     const userHasBall=possession==='home'&&ball.owner===controlled;
     const userIsDefending=possession==='away';
     if(userHasBall||userIsDefending||looseOnFloor){
-      controlled.x=clamp(controlled.x+move.x*155*dt,72,888);
-      controlled.y=clamp(controlled.y+move.y*155*dt,72,468);
+      const tilt=clamp(Math.hypot(move.x,move.y),0,1),sprint=clamp((tilt-.72)/.28,0,1);const speedRating=controlled.stats.speed??75;const fatigue=.65+.35*(controlled.stats.stamina??100)/100;const movementSpeed=(95+85*sprint)*(.65+speedRating/200)*fatigue;
+      controlled.x=clamp(controlled.x+move.x*movementSpeed*dt,72,888);
+      controlled.y=clamp(controlled.y+move.y*movementSpeed*dt,72,468);
       if(userIsDefending&&ball.owner?.side==='away'&&Math.hypot(move.x,move.y)>.05){const carrier=ball.owner,dx=carrier.x-controlled.x,dy=carrier.y-controlled.y,d=Math.hypot(dx,dy);if(d>24&&d<65&&(move.x*dx+move.y*dy)/d>.15){const assist=18*dt*clamp((65-d)/25,0,1);controlled.x=clamp(controlled.x+dx/d*assist,72,888);controlled.y=clamp(controlled.y+dy/d*assist,72,468);}}
-      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
+      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*(.15+.65*tilt+2.2*sprint));}
     }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
     }
