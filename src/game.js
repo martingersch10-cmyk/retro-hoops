@@ -577,7 +577,9 @@ function transitionDefense(p,target,carrier,defenders,hoop){
   return target;
 }
 let opponentBench=[],opponentPlay=null,opponentPlayClock=0,opponentPlayScore=0,opponentPlayResults={},opponentShotHistory=[],opponentSubClock=-Infinity;
+let intentionalFoulAt=-Infinity,intentionalFoulCount=0,intentionalFoulPeriod=0;
 function resetOpponentStrategy(){
+  intentionalFoulAt=-Infinity;intentionalFoulCount=0;intentionalFoulPeriod=0;
   away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
   opponentBench=awayTeam.roster.slice(5).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=30+i;return p;});
   opponentPlay=null;opponentPlayClock=0;opponentPlayScore=0;opponentPlayResults={};opponentShotHistory=[];opponentSubClock=-Infinity;
@@ -684,6 +686,16 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
+    if(intentionalFoulPeriod!==currentQuarter){intentionalFoulPeriod=currentQuarter;intentionalFoulCount=0;}
+    const deficit=homeScore-awayScore,ft=carrier.stats.freeThrow??carrier.stats.shooting??70;
+    const foulWindow=clamp(12+deficit*3+(75-ft)*.15,10,35);
+    if(currentQuarter>=4&&deficit>0&&deficit<=8&&remaining>1&&remaining<=foulWindow&&remaining-shotClock<9&&intentionalFoulCount<5&&elapsed-intentionalFoulAt>2.5){
+      const candidates=away.filter(p=>!hasFouledOut(p)&&distance(p,carrier)<45).sort((a,b)=>(distance(a,carrier)+(gameStat(a).fouls||0)*5)-(distance(b,carrier)+(gameStat(b).fouls||0)*5));
+      if(candidates.length&&!(carrier.action==='shoot'&&carrier.actionUntil>performance.now())){
+        intentionalFoulAt=elapsed;intentionalFoulCount++;
+        callPersonalFoul(candidates[0],carrier,'INTENTIONAL FOUL',teamFouls.away>=4?2:0);return;
+      }
+    }
     const pg=home.find(p=>p.position==='PG')||home[0],center=home.find(p=>p.position==='C')||home[4];
     if(calledScreen){calledScreen.time+=dt;if(!home.includes(calledScreen.screener)||calledScreen.time>7)calledScreen=null;}
     const screener=calledScreen?.screener||center;
