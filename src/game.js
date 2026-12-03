@@ -106,8 +106,10 @@ function addPlayerXP(player, amount){
   if(a.xpLevel>=a.potential)a.xp=0;
   if(levels){
     const growth=['shooting','finishing','strength'];
-    const attribute=growth[(player.number+levels)%growth.length];
-    improveHomeAttribute(player,attribute,levels);
+    for(let i=0;i<levels;i++){
+      const attribute=growth.reduce((best,key)=>(a[key]??70)<(a[best]??70)?key:best,growth[0]);
+      improveHomeAttribute(player,attribute,1);
+    }
     // Morale is updated by game results and playing time.
   }
   return levels;
@@ -1743,10 +1745,11 @@ function advanceAIPlayerDevelopment(){
    const minutes=rec?rec.minutes/Math.max(1,rec.games):row?.gp?(row.min||0)/row.gp:0;
    const performance=rec?rec.performance/Math.max(1,rec.games):.75;
    const health=rec?1-.65*rec.injuryGames/Math.max(1,rec.games):1;
-   if(!Number.isFinite(p.developmentSpeed)){let hash=0;for(const c of name)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;p.developmentSpeed=.65+(hash%71)/100;}
+   // Development rate is determined by circumstances, not player identity.
+   delete p.developmentSpeed;
    const ceiling=fixedPlayerPotential(name,p),headroom=Math.max(0,ceiling-['shooting','finishing','strength','defense','passing','rebounding'].reduce((s,k)=>s+(p[k]??old),0)/6);
    const ageFactor=age<=22?1.25:age<=25?1:age<=28?.65:age<=30?.25:0;
-   const growth=clamp(headroom*.23,0,5)*ageFactor*(.35+.65*clamp(minutes/30,0,1))*coachingQuality*p.developmentSpeed*(.7+.3*performance)*health;
+   const growth=clamp(headroom*.23,0,5)*ageFactor*(.35+.65*clamp(minutes/30,0,1))*coachingQuality*(.7+.3*performance)*health;
    const change=clamp(growth,0,Math.min(6,headroom)),keys=['shooting','finishing','strength','defense','passing','rebounding'];
    const focus=coach.perimeter>coach.post?'shooting':coach.post>coach.perimeter?'finishing':'defense';
    const priorities={shooting:focus==='shooting'?1.4:.9,finishing:focus==='finishing'?1.4:.9,defense:focus==='defense'?1.4:.9,passing:coach.pass>0?1.15:.9,rebounding:coach.post>0?1.15:.9,strength:1};
