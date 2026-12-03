@@ -686,7 +686,7 @@ function update(dt){
     const looseOnFloor=!ball.owner&&ball.flight<=0;
     const userHasBall=possession==='home'&&ball.owner===controlled;
     const userIsDefending=possession==='away';
-    if(userHasBall||userIsDefending||looseOnFloor){
+    if((userHasBall&&!controlled.dribblePickedUp)||userIsDefending||looseOnFloor){
       const tilt=clamp(Math.hypot(move.x,move.y),0,1),sprint=clamp((tilt-.72)/.28,0,1);const speedRating=controlled.stats.speed??75;const fatigue=.65+.35*(controlled.stats.stamina??100)/100;const movementSpeed=((controlled.stealRecoveryUntil||0)>performance.now() ? .65:1)*(95+85*sprint)*(.65+speedRating/200)*fatigue;
       controlled.x=clamp(controlled.x+move.x*movementSpeed*dt,72,888);
       controlled.y=clamp(controlled.y+move.y*movementSpeed*dt,72,468);
