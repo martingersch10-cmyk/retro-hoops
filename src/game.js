@@ -307,10 +307,19 @@ function updateInbound(dt){
  if(!inbound)return;const ib=inbound;ib.elapsed+=dt;ib.count=(ib.count||0)+dt;
  const team=teamFor(ib.side),defenders=teamFor(opponent(ib.side)),options=team.filter(p=>p!==ib.inbounder);
  if(ib.inbounder){ib.inbounder.x=ib.outX;ib.inbounder.y=ib.outY;}
- options.forEach((p,i)=>{const phase=ib.count*3+i*1.65,lane=i%2===0?-1:1,depth=65+Math.floor(i/2)*100;const mark=nearest(defenders,p);const escape=mark&&mark.y>p.y?-1:1;const x=clamp(ib.x+ib.direction*(depth+Math.sin(phase)*48),80,880),y=clamp(ib.y+lane*(55+Math.floor(i/2)*45)+Math.cos(phase)*48+escape*20,75,465);movePlayer(p,x,y,dt,1.55);});
+ const ai=ib.side==='away',urgent=ai&&Math.min(remaining,shotClock)<6,hoop=hoopFor(ib.side);
+ const cutter=ai?options.slice().sort((a,b)=>(b.stats.speed??70)+(b.stats.finishing??70)-(a.stats.speed??70)-(a.stats.finishing??70))[0]:null;
+ const screener=ai?options.filter(p=>p!==cutter).sort((a,b)=>(b.stats.strength??70)-(a.stats.strength??70))[0]:null;
+ options.forEach((p,i)=>{const phase=ib.count*3+i*1.65,lane=i%2===0?-1:1,depth=65+Math.floor(i/2)*100;const mark=nearest(defenders,p);const escape=mark&&mark.y>p.y?-1:1;const x=clamp(ib.x+ib.direction*(depth+Math.sin(phase)*48),80,880),y=clamp(ib.y+lane*(55+Math.floor(i/2)*45)+Math.cos(phase)*48+escape*20,75,465);if(ai&&p===cutter&&ib.count>.55){movePlayer(p,urgent?clamp(hoop.x+ib.direction*-75,80,880):clamp(ib.x+ib.direction*120,80,880),urgent?270:clamp(ib.y+escape*85,75,465),dt,1.65);}
+ else if(ai&&p===screener&&ib.count<1.5&&cutter){const d=nearest(defenders,cutter);movePlayer(p,clamp(d.x+ib.direction*18,80,880),clamp(d.y+20,75,465),dt,1.25);}
+ else movePlayer(p,x,y,dt,1.55);});
  defenders.forEach((p,i)=>{const mark=options[i%options.length];if(mark)movePlayer(p,clamp(mark.x-ib.direction*24,72,888),mark.y,dt,.95);});
  const open=()=>options.reduce((best,p)=>!best||distance(nearest(defenders,p),p)-distance(p,ib)*.12>distance(nearest(defenders,best),best)-distance(best,ib)*.12?p:best,null);
- if(!ib.confirmed&&ib.side==='away'&&ib.count>1.2){ib.target=open();ib.confirmed=true;ib.elapsed=0;}
+ if(!ib.confirmed&&ai&&ib.count>(urgent?.55:1.2)){
+   const score=p=>{const dx=p.x-ib.x,dy=p.y-ib.y,len=Math.hypot(dx,dy)||1;const blocked=defenders.filter(d=>{const u=((d.x-ib.x)*dx+(d.y-ib.y)*dy)/(len*len);return u>.1&&u<.9&&Math.abs((d.x-ib.x)*dy-(d.y-ib.y)*dx)/len<25;}).length;return distance(nearest(defenders,p),p)-len*.12-blocked*28+(urgent?Math.max(0,200-distance(p,hoop))*.35:0);};
+   const target=options.slice().sort((a,b)=>score(b)-score(a))[0];
+   if(target&&(score(target)>12||ib.count>4.4||urgent)){ib.target=target;ib.confirmed=true;ib.elapsed=0;}
+ }
  if(!ib.confirmed&&ib.count>=5){beginInbound(opponent(ib.side),ib.x,ib.y);setMessage('FIVE SECOND VIOLATION');return;}
  if(ib.confirmed&&ib.target&&ib.elapsed>.18){const receiver=ib.target;inbound=null;controls.setInboundMode(false);controls.setActionsVisible(true);ball.x=clamp(ib.x,58,902);ball.y=clamp(ib.y,58,482);ball.z=0;ball.owner=ib.inbounder;launchBall(receiver.x,receiver.y,receiver,false,2);ball.userPass=true;ball.inboundPassSide=ib.side;ball.passKind=ib.passKind||'chest';if(ball.passKind==='lob'){ball.flight=ball.totalFlight*=1.5;}setMessage('INBOUND PASS!');}
 }
