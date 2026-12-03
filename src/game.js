@@ -349,7 +349,7 @@ function tryAlleyOop(){
  const passer=ball.passer,vertical=receiver.stats.vertical??75,height=receiver.stats.height??78;
  const chance=clamp(.12+timing*.48+(vertical-70)*.008+(height-76)*.018+((receiver.stats.finishing??receiver.stats.shooting??70)-70)*.004-contestPressure(receiver)*.18,.03,.95);
  const made=Math.random()<chance;receiver.action='dunk';receiver.actionUntil=performance.now()+520;
- ball.owner=receiver;launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=receiver;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;if(passer)lastAssistPass={passer,receiver,time:performance.now()};setMessage('ALLEY-OOP!');playSfx('shot');return true;
+ ball.owner=receiver;launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=receiver;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;if(passer)lastAssistPass={passer,receiver,time:elapsed};setMessage('ALLEY-OOP!');playSfx('shot');return true;
 }
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
@@ -616,6 +616,7 @@ function updateAI(dt){
     const passer=ball.passer,receiver=ball.target,attackers=teamFor(passer.side),defenders=teamFor(opponent(passer.side));
     const direction=passer.side==='home'?1:-1;
     attackers.forEach((p,i)=>{
+      if(passer.side==='home'&&p!==receiver&&customMovement(p,i,dt))return;
       const lane=i%2===0?-1:1;
       if(p===receiver){
         // The receiver attacks the pass point instead of waiting for the ball to arrive.
