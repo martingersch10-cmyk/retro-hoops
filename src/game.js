@@ -367,17 +367,18 @@ function passBall(){
   launchBall(receiver.x+lead*24,receiver.y,receiver,false,2);
   playSfx('pass');setMessage('PASS!');
 }
-function shotWindow(p){if(!p)return .12;const d=distance(p,hoopFor(p.side)),def=nearest(teamFor(opponent(p.side)),p),pressure=def?Math.max(0,1-distance(def,p)/80):0;return clamp(.25+(p.stats.shooting||70)*.003+(p.stats.stamina??100)*.001-d*.00055-pressure*.22,.08,.48);}
+function finishingMove(p){const d=distance(p,hoopFor(p.side));if(d>85)return 'shoot';const def=nearest(teamFor(opponent(p.side)),p);return d<=48&&(p.stats.vertical||0)>=75&&(!def||distance(def,p)>28)?'dunk':'layup';}
+function shotWindow(p){if(!p)return .12;const d=distance(p,hoopFor(p.side)),def=nearest(teamFor(opponent(p.side)),p),pressure=def?Math.max(0,1-distance(def,p)/80):0;return clamp(.25+(p.stats.shooting||70)*.003+(p.stats.stamina??100)*.001-d*.00055-pressure*.22+(finishingMove(p)==='layup' ? .10:0),.08,.58);}
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);const defender=nearest(teamFor(opponent(shooter.side)),shooter);if(defender&&distance(defender,shooter)<35&&Math.random()<.045){callPersonalFoul(defender,shooter,'SHOOTING FOUL',d>224?3:2);return;}
-  const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
+  const move=finishingMove(shooter);const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40+(move==='dunk' ? .12:move==='layup' ? .08:0)-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
   const venueHome=activeSeasonFixture?.home||homeTeam.short;const shooterTeam=shooter.side==='away'?awayTeam.short:homeTeam.short;const made=Math.random()<Math.min(1,accuracy+(shooterTeam===venueHome ? .005:0));
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
   const points=d>224?3:2;
-  shooter.action='shoot';shooter.actionUntil=performance.now()+520;launchBall(target.x,target.y,null,true,points,made);ball.shooter=shooter;playSfx('shot');
-  setMessage(shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
+  shooter.action=move;shooter.actionUntil=performance.now()+520;launchBall(target.x,target.y,null,true,points,made);ball.shooter=shooter;ball.finishMove=move;if(move!=='shoot'){ball.totalFlight=move==='dunk' ? .28:.46;ball.flight=ball.totalFlight;}playSfx('shot');
+  setMessage(move==='dunk'?'DUNK ATTEMPT!':move==='layup'?'LAYUP!':shooter.side==='home'?'SHOT UP!':'THEY SHOOT!');
 }
 function launchBall(x,y,target,isShot,points=2,made=false){
   const passer=ball.owner;
@@ -439,7 +440,7 @@ function updateBall(dt){
     const t=clamp(1-ball.flight/(ball.totalFlight||.72),0,1);
     ball.x=ball.start.x+(ball.end.x-ball.start.x)*t;
     ball.y=ball.start.y+(ball.end.y-ball.start.y)*t;
-    ball.z=Math.sin(t*Math.PI)*(ball.shot?95:17);
+    ball.z=Math.sin(t*Math.PI)*(ball.shot?(ball.finishMove==='dunk'?25:ball.finishMove==='layup'?48:95):17);
     if(ball.flight<=0){
       ball.z=0;
       if(ball.shot){
@@ -782,11 +783,11 @@ function stopMusic(){if(musicTimer!==null){clearInterval(musicTimer);musicTimer=
 
 function drawPlayer(p){
  const moving=!!p.movingThisFrame,hasBall=ball.owner===p,action=p.actionUntil&&p.actionUntil>performance.now()?p.action:null;
- const pose=action==='shoot'?'shoot':action==='jump'?'jump':moving?'run':hasBall?'dribble':'idle';
+ const pose=action==='shoot'||action==='layup'?'shoot':action==='jump'||action==='dunk'?'jump':moving?'run':hasBall?'dribble':'idle';
  const frame=pose==='run'?Math.floor(performance.now()/105)%4:pose==='dribble'?Math.floor(performance.now()/145)%4:pose==='idle'?Math.floor(performance.now()/420)%2:Math.floor(performance.now()/95)%3;
  const sprite=pixelSprite(p,pose,frame).canvas;
  ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.fillStyle='#39291f55';ctx.fillRect(-12,13,24,4);ctx.imageSmoothingEnabled=false;
- const lift=pose==='jump'?Math.abs(Math.sin(performance.now()/85))*7:pose==='shoot'?Math.abs(Math.sin(performance.now()/100))*4:0;
+ const lift=action==='dunk'?18:action==='layup'?9:pose==='jump'?Math.abs(Math.sin(performance.now()/85))*7:pose==='shoot'?Math.abs(Math.sin(performance.now()/100))*4:0;
  ctx.drawImage(sprite,-18, -42-lift,36,48);
  if(p===controlled){ctx.strokeStyle='#fff4a6';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-5,22,27,0,0,Math.PI*2);ctx.stroke();}
  ctx.restore();
