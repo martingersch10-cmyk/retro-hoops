@@ -941,6 +941,16 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
     if(coverage==='switch'&&primary&&big&&screening&&distance(screener,primary)<48&&distance(big,carrier)<110)calledScreen.switched=true;
     const awayMarks=baseMarks.slice();
     if(coverage==='switch'&&calledScreen.switched&&primary&&big){const a=away.indexOf(primary),b=away.indexOf(big);[awayMarks[a],awayMarks[b]]=[awayMarks[b],awayMarks[a]];}
+    const rotationMarks=awayMarks.slice(),rotationHoop=hoopFor('home'),rotationPrimary=away[awayMarks.indexOf(carrier)];
+    if(!screenActive&&transitionTime<=0&&rotationPrimary&&distance(carrier,rotationHoop)<170&&distance(rotationPrimary,carrier)>55/Math.sqrt(aiIntelligence())){
+      const threat=p=>((p?.stats.threePoint??70)-70)*.65+Math.max(0,130-distance(p||carrier,rotationHoop))*.25;
+      const candidates=away.filter(p=>p!==rotationPrimary&&!hasFouledOut(p)&&opponentEnergy(p)>.3&&(gameStat(p).fouls||0)<4&&distance(p,carrier)<125);
+      const helper=candidates.sort((a,b)=>(distance(a,carrier)+threat(awayMarks[away.indexOf(a)])-(a.stats.defense??70)*.45)-(distance(b,carrier)+threat(awayMarks[away.indexOf(b)])-(b.stats.defense??70)*.45))[0];
+      if(helper){const h=away.indexOf(helper),pr=away.indexOf(rotationPrimary),open=awayMarks[h];rotationMarks[h]=carrier;
+        const rotator=candidates.filter(p=>p!==helper).sort((a,b)=>(distance(a,open||carrier)+threat(awayMarks[away.indexOf(a)]))-(distance(b,open||carrier)+threat(awayMarks[away.indexOf(b)])))[0];
+        if(rotator){const j=away.indexOf(rotator);rotationMarks[j]=open;rotationMarks[pr]=awayMarks[j];}else rotationMarks[pr]=open;
+      }
+    }
     const pressEligible=away.filter(p=>!hasFouledOut(p)&&opponentEnergy(p)>.45&&(gameStat(p).fouls||0)<4);
     const press=currentQuarter>=4&&remaining<90&&deficit>0&&deficit<=18&&carrier.x<440&&shotClock>8&&pressEligible.length>=3&&(!screenActive);
     const pressPrimary=away[awayMarks.indexOf(carrier)];
@@ -972,6 +982,9 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       if(Math.min(shotClock,remaining)<4&&transitionTime<=0&&!hasFouledOut(defender)){
         const foulRisk=(gameStat(defender).fouls||0)>=4;
         target=goalSideTarget(mark,hoopFor('home'),mark===carrier?(foulRisk?32:22):30);
+      }
+      if(!press&&rotationMarks.some((p,j)=>p!==awayMarks[j])){
+        const assignment=rotationMarks[i]||mark;target=goalSideTarget(assignment,rotationHoop,assignment===carrier?25:35);
       }
       if(press&&pressEligible.includes(defender)){
         if(defender===pressPrimary)target=goalSideTarget(carrier,hoopFor('home'),20);
