@@ -388,7 +388,7 @@ function launchBall(x,y,target,isShot,points=2,made=false){
   ball.totalFlight=isShot?.72:clamp(travelDistance/820,.20,.42);
   ball.flight=ball.totalFlight;ball.start={x:ball.x,y:ball.y};ball.end={x,y};
   ball.vx=0;ball.vy=0;ball.vz=0;ball.bounces=0;
-  ball.userPass=false;ball.passKind='chest';ball.inboundPassSide=null;ball.target=target;ball.shot=isShot;ball.aiBlockChecked=false;ball.points=points;ball.made=made;ball.z=0;
+  ball.aiOop=false;ball.userPass=false;ball.passKind='chest';ball.inboundPassSide=null;ball.target=target;ball.shot=isShot;ball.aiBlockChecked=false;ball.points=points;ball.made=made;ball.z=0;
 }
 let teamFouls={home:0,away:0};
 function openFreeThrowScreen(p,shots){paused=true;const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:monospace';panel.innerHTML='<h2>FREE THROW</h2><svg viewBox="0 0 320 220" style="width:min(80vw,420px)"><rect width="320" height="220" fill="#18283d"/><rect x="55" y="18" width="210" height="112" fill="#e5e7eb" stroke="#64748b" stroke-width="5"/><rect x="125" y="68" width="70" height="48" fill="none" stroke="#334155" stroke-width="4"/><path d="M116 119 L132 179 L188 179 L204 119 M138 122 L150 179 M182 122 L170 179 M120 140 L195 140 M126 159 L190 159" fill="none" stroke="white" stroke-width="3"/><ellipse cx="160" cy="119" rx="44" ry="10" fill="none" stroke="#f97316" stroke-width="6"/></svg>';const label=document.createElement('div'),meter=document.createElement('div'),zone=document.createElement('div'),needle=document.createElement('div'),btn=document.createElement('button');meter.style.cssText='position:relative;width:min(80vw,360px);height:24px;background:#475569';zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;width:4px;height:100%;background:white';meter.append(zone,needle);btn.textContent='RELEASE SHOT';btn.style.cssText='padding:18px 32px;font-size:20px';panel.append(label,meter,btn);document.body.append(panel);let n=0,made=0,pos=0,start=performance.now(),raf;btn.disabled=true;const venue=activeSeasonFixture?.home||homeTeam.short;const width=clamp(.10+(p.stats.shooting||70)*.002+(p.stats.stamina??100)*.0005+((p.stats.morale??75)-75)*.001+(venue===homeTeam.short ? .05:0)-(currentQuarter===4&&Math.abs(homeScore-awayScore)<=5 ? .04:0),.08,.45);zone.style.left=(50-width*50)+'%';zone.style.width=width*100+'%';function tick(now){pos=1-Math.abs(((now-start)/650)%2-1);needle.style.left=pos*100+'%';btn.disabled=false;raf=requestAnimationFrame(tick);}function refresh(){label.textContent=p.name+' · SHOT '+(n+1)+' / '+shots+' · MADE '+made;}refresh();raf=requestAnimationFrame(tick);btn.onclick=()=>{if(btn.disabled)return;if(Math.abs(pos-.5)<=width/2){made++;homeScore++;gameStat(p).pts++;ui.home.textContent=homeScore;}n++;if(n>=shots){cancelAnimationFrame(raf);panel.remove();paused=false;beginInbound('away',p.x,p.y,true);setMessage('FREE THROWS · '+made+'/'+shots);}else{btn.disabled=true;pos=0;needle.style.left='0%';start=performance.now();refresh();}};}
@@ -477,6 +477,16 @@ function updateBall(dt){
       }
     }
     if(ball.userPass&&!ball.shot){if(ball.x<58||ball.x>902||ball.y<58||ball.y>482){beginInbound(opponent(ball.inboundPassSide||'home'),ball.x,ball.y);setMessage('BAD PASS · OUT OF BOUNDS');return;}const defender=nearest(teamFor(opponent(ball.inboundPassSide||'home')),ball);if(defender&&distance(defender,ball)<15&&ball.z<38&&Math.random()<dt*(1+(defender.stats.defense||70)*.045)*(ball.passKind==='bounce' ? .65:1)){givePossession(defender.side,defender);setMessage('PASS INTERCEPTED');return;}}
+    if(ball.aiOop&&!ball.shot&&ball.target?.side==='away'&&t>=.72&&t<.98){
+      const p=ball.target,hoop=hoopFor('away');
+      if(distance(p,ball)<80&&distance(p,hoop)<105){
+        const passer=ball.passer,skill=p.stats.finishing??70,vertical=p.stats.vertical??75;
+        const made=Math.random()<clamp(.48+(skill-70)*.006+(vertical-75)*.008+((passer?.stats.passing??70)-70)*.004-contestPressure(p)*.25,.12,.92);
+        p.action='dunk';p.actionUntil=performance.now()+520;ball.owner=p;
+        launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=p;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;
+        if(passer)lastAssistPass={passer,receiver:p,time:elapsed};setMessage('OPPONENT ALLEY-OOP!');playSfx('shot');return;
+      }
+    }
     if(ball.flight<=0){
       ball.z=0;
       if(ball.shot){
@@ -661,7 +671,9 @@ function reboundLanding(){
 function opponentPass(carrier,receiver){
   const dx=receiver.x-carrier.x,dy=receiver.y-carrier.y,len=Math.hypot(dx,dy)||1;
   const obstacles=home.filter(p=>{const u=((p.x-carrier.x)*dx+(p.y-carrier.y)*dy)/(len*len);return u>.12&&u<.9&&Math.abs((p.x-carrier.x)*dy-(p.y-carrier.y)*dx)/len<28;});
-  const kind=len>310||obstacles.length>1?'lob':obstacles.length?'bounce':'chest';
+  const hoop=hoopFor('away'),range=distance(receiver,hoop),closing=((receiver.passVx||0)*(hoop.x-receiver.x)+(receiver.passVy||0)*(hoop.y-receiver.y))/Math.max(1,range);
+  const oop=range<100&&len>55&&len<310&&(receiver.stats.vertical??75)>=78&&(receiver.stats.finishing??70)>=72&&(carrier.stats.passing??70)>=72&&distance(nearest(home,receiver),receiver)>30&&(closing>15||range<55)&&Math.random()<.25*aiIntelligence();
+  const kind=oop||len>310||obstacles.length>1?'lob':obstacles.length?'bounce':'chest';
   const travel=clamp(len/820,.20,.42)*(kind==='lob'?1.5:1);
   let x=receiver.x+(receiver.passVx||0)*travel,y=receiver.y+(receiver.passVy||0)*travel;
   const skill=carrier.stats.passing??70,pressure=distance(nearest(home,carrier),carrier);
@@ -669,7 +681,7 @@ function opponentPass(carrier,receiver){
   const bad=Math.random()<error;
   if(bad){const angle=Math.random()*Math.PI*2,spread=35+Math.random()*85;x+=Math.cos(angle)*spread;y+=Math.sin(angle)*spread;}
   launchBall(bad?x:clamp(x,58,902),bad?y:clamp(y,58,482),bad?null:receiver,false);
-  ball.userPass=true;ball.inboundPassSide='away';ball.passKind=kind;
+  ball.userPass=true;ball.inboundPassSide='away';ball.passKind=kind;ball.aiOop=oop&&!bad;
   if(kind==='lob')ball.flight=ball.totalFlight*=1.5;
   setMessage(kind==='lob'?'THEY LOB!':kind==='bounce'?'BOUNCE PASS!':'THEY PASS!');
 }
