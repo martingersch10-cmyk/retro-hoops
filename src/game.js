@@ -833,8 +833,9 @@ function updateAI(dt){
         movePlayer(p,targetX,targetY,dt,1.5);
       }
     });
+    const switchedMarks=passer.side==='home'&&opponentSwitchMarks?.length===defenders.length&&opponentSwitchMarks.every(p=>attackers.includes(p))?opponentSwitchMarks:null;
     defenders.forEach((p,i)=>{
-      const mark=attackers[i]||receiver||passer,hoop=hoopFor(opponent(p.side));
+      const mark=switchedMarks?.[i]||attackers[i]||receiver||passer,hoop=hoopFor(opponent(p.side));
       const target=goalSideTarget(mark,hoop,76,i%2===0?-9:9);
       if(p!==controlled){if(p.side==='away'&&mark===receiver&&receiver&&distance(receiver,hoop)>100&&!ball.inboundPassSide){const close=opponentCloseout(p,receiver,hoop);movePlayer(p,close.target.x,close.target.y,dt,close.speed);}else movePlayer(p,target.x,target.y,dt,1.02);}
     });
