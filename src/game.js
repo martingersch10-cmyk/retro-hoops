@@ -647,13 +647,19 @@ function transitionDefense(p,target,carrier,defenders,hoop){
 let opponentBench=[],opponentPlay=null,opponentPlayClock=0,opponentPlayScore=0,opponentPlayResults={},opponentShotHistory=[],opponentSubClock=-Infinity;
 let intentionalFoulAt=-Infinity,intentionalFoulCount=0,intentionalFoulPeriod=0;
 let screenDefenseMemory={},screenDefenseTrial=null;
+let weakZones=[],weakZoneClock=0;
+function observeWeakZones(dt){
+  weakZoneClock+=dt;if(weakZoneClock<1)return;weakZoneClock=0;
+  const spots=[{x:135,y:80},{x:135,y:460},{x:330,y:100},{x:330,y:440},{x:195,y:270},{x:380,y:270}];
+  weakZones=spots.map((p,i)=>({...p,score:(weakZones[i]?.score??0)*.9+clamp((Math.min(...home.map(d=>distance(d,p)))-45)/80,0,1)*.1}));
+}
 function finishScreenDefense(){
   if(!screenDefenseTrial)return;
   const {key,score}=screenDefenseTrial,record=screenDefenseMemory[key]||(screenDefenseMemory[key]={count:0,points:0});
   record.count++;record.points+=Math.max(0,homeScore-score);screenDefenseTrial=null;
 }
 function resetOpponentStrategy(){
-  screenDefenseMemory={};screenDefenseTrial=null;
+  screenDefenseMemory={};screenDefenseTrial=null;weakZones=[];weakZoneClock=0;
   intentionalFoulAt=-Infinity;intentionalFoulCount=0;intentionalFoulPeriod=0;
   away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
   opponentBench=awayTeam.roster.slice(5).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=30+i;return p;});
@@ -790,6 +796,9 @@ function updateAI(dt){
     const hoop=hoopFor('away'),center=away.find(p=>p.position==='C'&&p!==carrier)||away.find(p=>p.position==='PF'&&p!==carrier),phase=(24-shotClock)%8;
     if(!opponentPlay){opponentPlay=chooseOpponentPlay(carrier,nearest(home,carrier));opponentPlayClock=shotClock;opponentPlayScore=awayScore;}
     const screening=opponentPlay==='screen'&&opponentPlayClock-shotClock<3;
+    if(transitionTime<=0)observeWeakZones(dt);
+    const weakSpot=weakZones.filter(z=>z.score>.35/aiIntelligence()).sort((a,b)=>b.score-a.score)[0];
+    const exploiter=weakSpot&&away.filter(p=>p!==carrier&&p!==center).sort((a,b)=>((b.stats.threePoint??70)*.7+(b.stats.stamina??100)*.3)-((a.stats.threePoint??70)*.7+(a.stats.stamina??100)*.3))[0];
     const defender=nearest(home,carrier),gap=distance(defender,carrier);
     const lane=defender.y<carrier.y?1:-1;
     const mismatch=(carrier.stats.speed??70)-(defender.stats.speed??70);
@@ -810,6 +819,7 @@ function updateAI(dt){
       if(p===center){x=screening?carrier.x-28:hoop.x+55;y=screening?carrier.y+lane*24:270;}
       else if(opponentPlay==='perimeter'){x=clamp(hoop.x+235+(i%2)*35,170,780);y=85+i*90;}
       else{x=cut?hoop.x+75:clamp(carrier.x-100-(i%2)*70,170,780);y=cut?270+wing*55:270+wing*(105+Math.floor(i/2)*35);}
+      if(p===exploiter&&!screening&&opponentEnergy(p)>.35&&weakSpot){x=weakSpot.x;y=weakSpot.y;}
       movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,.8+.6*opponentEnergy(p));
     });
     const homeMarks=defensiveAssignments(home,away,carrier,screening?center:null);
