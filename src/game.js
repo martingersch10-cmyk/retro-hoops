@@ -222,7 +222,7 @@ const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:(kind='chest')=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall(null,kind);return;} if(possession==='home')passBall(null,kind);else attemptSteal();},
   canStartShot:()=>running&&!paused&&!inbound&&possession==='home'&&ball.owner?.side==='home'&&ball.flight<=0,
-  onPumpFake:()=>{if(!running||paused||inbound||ball.owner?.side!=='home')return;const p=ball.owner,now=performance.now();if(now-(p.lastFake||-Infinity)<900)return;p.lastFake=now;p.dribblePickedUp=true;p.action='shoot';p.actionUntil=now+240;const def=nearest(away,p);if(def&&distance(def,p)<65&&Math.random()<clamp(.25+((p.stats.shooting??70)-(def.stats.defense??70))*.006,.08,.65)){def.action='block';def.actionUntil=now+550;def.fakeRecoveryUntil=now+550;}setMessage('PUMP FAKE');},onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(tryAlleyOop())return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
+  onPumpFake:()=>{if(!running||paused||inbound||ball.owner?.side!=='home')return;const p=ball.owner,now=performance.now();if(now-(p.lastFake||-Infinity)<900)return;p.lastFake=now;p.dribblePickedUp=true;p.action='shoot';p.actionUntil=now+240;const def=nearest(away,p);p.fakeCount=(p.fakeCount||0)+1;const hoop=hoopFor(p.side),range=distance(p,hoop),gap=def?distance(def,p):Infinity;const front=def?((def.x-p.x)*(hoop.x-p.x)+(def.y-p.y)*(hoop.y-p.y))/Math.max(1,gap*range):0;const chance=clamp((.30+((p.stats.shooting??70)-(def?.stats.defense??70))*.006)*clamp(1-(range-100)/300,.05,1)*clamp(1-gap/90,.1,1)*(.75+.25*Math.max(0,front))*Math.pow(.55,p.fakeCount-1),.005,.65);if(def&&gap<65&&Math.random()<chance){def.action='block';def.actionUntil=now+550;def.fakeRecoveryUntil=now+550;}setMessage('PUMP FAKE');},onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(tryAlleyOop())return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);
@@ -245,7 +245,7 @@ function gameStat(p){return p.gameBox||(p.gameBox={pts:0,reb:0,ast:0});}
 function givePossession(side,player=null){
  if(side!==possession)offeredPlayKey='';
   const possessionChanged=side!==possession;
-  if(possessionChanged){lastAssistPass=null;shotClock=24;shotClockShotInFlight=false;}
+  if(possessionChanged){home.concat(away).forEach(p=>p.fakeCount=0);lastAssistPass=null;shotClock=24;shotClockShotInFlight=false;}
   possession=side;
   ball.looseControlAssigned=false;
   controls.setActionMode(side==='away');
@@ -266,7 +266,7 @@ function givePossession(side,player=null){
 }
 function beginInbound(side,x,y,baseline=false){
   lastAssistPass=null;
-  if(side!==possession){shotClock=24;shotClockShotInFlight=false;}
+  if(side!==possession){home.concat(away).forEach(p=>p.fakeCount=0);shotClock=24;shotClockShotInFlight=false;}
   possession=side;ball.owner=null;ball.flight=0;ball.z=0;ball.shot=false;ball.made=false;
   ball.x=baseline?(side==='home'?58:902):clamp(x,42,918);ball.y=baseline?270:clamp(y,42,498);ball.vx=0;ball.vy=0;ball.vz=0;
   ball.target=null;ball.lastShotSide=null;ball.looseControlAssigned=true;
