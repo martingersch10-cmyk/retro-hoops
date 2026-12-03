@@ -650,8 +650,14 @@ function updateAI(dt){
     const defender=nearest(home,carrier),gap=distance(defender,carrier);
     const lane=defender.y<carrier.y?1:-1;
     const mismatch=(carrier.stats.speed??70)-(defender.stats.speed??70);
+    const margin=awayScore-homeScore,endgame=currentQuarter>=4&&remaining<65;
+    const holdForLast=remaining<=shotClock+.3&&remaining>4&&(!endgame||margin>=0);
+    const protectLead=endgame&&margin>0&&shotClock>5&&remaining>5;
+    const twoForOne=remaining>=30&&remaining<=39&&shotClock>remaining-28;
+    const hurry=(endgame&&margin<0)||twoForOne;
+    const hold=(holdForLast||protectLead)&&!hurry;
     const drive=gap>45||mismatch>8||opponentPlay==='isolation'||opponentPlay==='post'||shotClock<5;
-    movePlayer(carrier,clamp(carrier.x-(drive?100:25),125,880),clamp(drive?270+lane*45:carrier.y+lane*35,85,455),dt,drive?1.2:.7);
+    movePlayer(carrier,hold?clamp(carrier.x,300,460):clamp(carrier.x-(drive?100:25),125,880),hold?clamp(carrier.y+lane*12,100,440):clamp(drive?270+lane*45:carrier.y+lane*35,85,455),dt,hold?.65:hurry?1.4:drive?1.2:.7);
     away.forEach((p,i)=>{
       if(p===carrier)return;
       const wing=i%2===0?-1:1,cut=(phase+i*1.4)%8>5.8;
@@ -677,11 +683,12 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       if(defender!==controlled){if(scheme==='Man-to-man'&&!doubleTeamActive)target=transitionDefense(defender,target,carrier,home,hoopFor('away'));movePlayer(defender,target.x,target.y,dt,transitionTime>0?1.25:1.02);}
     });
     if(aiTimer<=0){
-      aiTimer=(.65+Math.random()*.65)/aiIntelligence();
+      aiTimer=(.65+Math.random()*.65)/aiIntelligence()*(hurry?.55:1);
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
       const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),long=range>230,skill=(range<85?p.stats.finishing:long?p.stats.threePoint:p.stats.midrange)??p.stats.shooting??70;const late=currentQuarter>=4&&remaining<30,needThree=late&&homeScore-awayScore>=3;return skill*.65+Math.min(gap,100)*.55*aiIntelligence()-range*.12+(range<85?25:0)+(needThree&&long?20:0)-contestPressure(p)*18+(p.stats.stamina??100)*.04;};
       const receiver=away.filter(p=>p!==carrier).sort((a,b)=>value(b)-value(a))[0];
-      if(d<310&&(shotClock<2||remaining<1.2||value(carrier)>65&&(!receiver||value(carrier)>=value(receiver)-8)))shoot(.65,carrier);
+      if(hold)return;
+      if(Math.min(shotClock,remaining)<1.3||(d<310&&(shotClock<2||value(carrier)>(hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
       else if(receiver&&value(receiver)>value(carrier)+8){const travel=clamp(distance(carrier,receiver)/820,.20,.42);launchBall(clamp(receiver.x+(receiver.passVx||0)*travel,58,902),clamp(receiver.y+(receiver.passVy||0)*travel,58,482),receiver,false);ball.userPass=true;ball.inboundPassSide='away';setMessage('THEY PASS!');}
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
