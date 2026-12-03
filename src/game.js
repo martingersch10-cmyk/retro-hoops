@@ -439,9 +439,10 @@ function playerTendencies(p){
   const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return .75+seed/4294967296*.5;};
   return p.tendencies={key,shoot:next(),pass:next(),drive:next(),dunk:next(),outside:next(),aggression:next(),risk:next(),clutch:next()};
 }
+function opponentEnergy(p){return clamp((p.stats.stamina??100)/100,0,1);}
 function opponentRisk(p){
   const fouls=gameStat(p).fouls||0,late=currentQuarter>=4&&remaining<45;
-  return clamp(aiIntelligence()*playerTendencies(p).aggression*playerTendencies(p).risk*(1+opponentIdentity().defense/60)*(fouls>=5?.25:fouls>=4?.55:1)*(late?(awayScore<homeScore?1.35:awayScore>homeScore?.65:1):1),.1,1.7);
+  return clamp(aiIntelligence()*playerTendencies(p).aggression*playerTendencies(p).risk*(1+opponentIdentity().defense/60)*(.35+.65*opponentEnergy(p))*(fouls>=5?.25:fouls>=4?.55:1)*(late?(awayScore<homeScore?1.35:awayScore>homeScore?.65:1):1),.1,1.7);
 }
 function opponentChallenge(p,dt){
   const d=nearest(away.filter(q=>!hasFouledOut(q)&&!(q.fakeRecoveryUntil>performance.now())),p);
@@ -701,7 +702,7 @@ function opponentPass(carrier,receiver){
 }
 function opponentDribbleMove(p,def,hoop,dt){
   const now=elapsed,skill=p.stats.dribbling??70,gap=distance(p,def),range=distance(p,hoop);
-  if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||now<(p.nextAIMove??-Infinity)||Math.random()>dt*.55*aiIntelligence()*playerTendencies(p).drive*playerTendencies(p).risk*skill/80)return false;
+  if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||now<(p.nextAIMove??-Infinity)||Math.random()>dt*.55*aiIntelligence()*opponentEnergy(p)**2*playerTendencies(p).drive*playerTendencies(p).risk*skill/80)return false;
   const dx=hoop.x-p.x,dy=hoop.y-p.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
   const sign=((def.x-p.x)*(-uy)+(def.y-p.y)*ux)>0?-1:1;
   const shooter=p.stats.threePoint??p.stats.shooting??70;
@@ -784,16 +785,17 @@ function updateAI(dt){
     const hurry=(endgame&&margin<0)||twoForOne;
     const hold=(holdForLast||protectLead)&&!hurry;
     if(!hold&&opponentDribbleMove(carrier,defender,hoop,dt))return;
-    const drive=gap>45/playerTendencies(carrier).drive||mismatch>8/playerTendencies(carrier).drive||opponentPlay==='isolation'||opponentPlay==='post'||shotClock<5;
+    const energy=opponentEnergy(carrier);
+    const drive=shotClock<5||(energy>.4&&(gap>45/(playerTendencies(carrier).drive*(.5+.5*energy))||mismatch>8/(playerTendencies(carrier).drive*(.5+.5*energy))||opponentPlay==='isolation'||opponentPlay==='post'));
     movePlayer(carrier,hold?clamp(carrier.x,300,460):clamp(carrier.x-(drive?100:25),125,880),hold?clamp(carrier.y+lane*12,100,440):clamp(drive?270+lane*45:carrier.y+lane*35,85,455),dt,hold?.65:hurry?1.4:drive?1.2:.7);
     away.forEach((p,i)=>{
       if(p===carrier)return;
-      const wing=i%2===0?-1:1,cut=(phase+i*1.4)%8>5.8;
+      const wing=i%2===0?-1:1,cut=opponentEnergy(p)>.45&&(phase+i*1.4)%8>5.8;
       let x,y;
       if(p===center){x=screening?carrier.x-28:hoop.x+55;y=screening?carrier.y+lane*24:270;}
       else if(opponentPlay==='perimeter'){x=clamp(hoop.x+235+(i%2)*35,170,780);y=85+i*90;}
       else{x=cut?hoop.x+75:clamp(carrier.x-100-(i%2)*70,170,780);y=cut?270+wing*55:270+wing*(105+Math.floor(i/2)*35);}
-      movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,1.4);
+      movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,.8+.6*opponentEnergy(p));
     });
     const homeMarks=defensiveAssignments(home,away,carrier,screening?center:null);
     home.forEach((defender,i)=>{
@@ -813,7 +815,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
     if(aiTimer<=0){
       aiTimer=(.65+Math.random()*.65)/(aiIntelligence()*opponentIdentity().pace)*(hurry?.55:1);
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
-      const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),long=range>230,skill=(range<85?p.stats.finishing:long?p.stats.threePoint:p.stats.midrange)??p.stats.shooting??70;const late=currentQuarter>=4&&remaining<30,needThree=late&&homeScore-awayScore>=3;return skill*.65+Math.min(gap,100)*.55*aiIntelligence()-range*.12+(range<85?25:0)+(needThree&&long?20:0)+(playerTendencies(p).shoot-1)*24+(long?(playerTendencies(p).outside-1)*24:0)+(late?(playerTendencies(p).clutch-1)*12:0)-contestPressure(p)*18+(p.stats.stamina??100)*.04;};
+      const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),long=range>230,skill=(range<85?p.stats.finishing:long?p.stats.threePoint:p.stats.midrange)??p.stats.shooting??70;const late=currentQuarter>=4&&remaining<30,needThree=late&&homeScore-awayScore>=3;return skill*.65+Math.min(gap,100)*.55*aiIntelligence()-range*.12+(range<85?25:0)+(needThree&&long?20:0)+(playerTendencies(p).shoot-1)*24+(long?(playerTendencies(p).outside-1)*24:0)+(late?(playerTendencies(p).clutch-1)*12:0)-contestPressure(p)*18+(p.stats.stamina??100)*.20;};
       const receiver=away.filter(p=>p!==carrier).sort((a,b)=>value(b)-value(a))[0];
       if(hold&&!carrier.dribblePickedUp)return;
       const now=performance.now(),clock=Math.min(shotClock,remaining);
@@ -831,7 +833,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
         return;
       }
       if(Math.min(shotClock,remaining)<1.3||(d<310&&(shotClock<2||value(carrier)>(hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
-      else if(receiver&&value(receiver)>value(carrier)+Math.max(2,8-opponentIdentity().pass)/playerTendencies(carrier).pass){opponentPass(carrier,receiver);}
+      else if(receiver&&value(receiver)>value(carrier)+Math.max(2,8-opponentIdentity().pass-6*(1-energy))/playerTendencies(carrier).pass){opponentPass(carrier,receiver);}
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
