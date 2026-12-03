@@ -245,7 +245,7 @@ function gameStat(p){return p.gameBox||(p.gameBox={pts:0,reb:0,ast:0});}
 function givePossession(side,player=null){
  if(side!==possession)offeredPlayKey='';
   const possessionChanged=side!==possession;
-  if(possessionChanged){opponentSwitchMarks=null;opponentSwitchAt=-Infinity;home.concat(away).forEach(p=>p.fakeCount=0);lastAssistPass=null;shotClock=24;shotClockShotInFlight=false;}
+  if(possessionChanged){defenseRotationEvent=null;opponentSwitchMarks=null;opponentSwitchAt=-Infinity;home.concat(away).forEach(p=>p.fakeCount=0);lastAssistPass=null;shotClock=24;shotClockShotInFlight=false;}
   possession=side;
   ball.looseControlAssigned=false;
   controls.setActionMode(side==='away');
@@ -265,7 +265,7 @@ function givePossession(side,player=null){
   }
 }
 function beginInbound(side,x,y,baseline=false){
-  opponentSwitchMarks=null;opponentSwitchAt=-Infinity;
+  defenseRotationEvent=null;opponentSwitchMarks=null;opponentSwitchAt=-Infinity;
   opponentSubstitute();
   lastAssistPass=null;
   if(side!==possession){home.concat(away).forEach(p=>p.fakeCount=0);shotClock=24;shotClockShotInFlight=false;}
@@ -623,6 +623,13 @@ function defensiveAssignments(defenders,attackers,carrier,screen=null){
  if(ci>=0&&si>=0&&ci!==si&&distance(screen,defenders[ci])<45&&distance(defenders[si],carrier)<95&&(defenders[si].stats.defense??70)* (defenders[si].side==='away'?aiIntelligence():1)>=65){[marks[ci],marks[si]]=[marks[si],marks[ci]];}
  return marks;
 }
+function defensiveCommunication(players){
+ const key=String(awayTeam.short||awayTeam.name||'away');let seed=0;for(const c of key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
+ const chemistry=clamp(awayTeam.chemistry??(50+seed%41),0,100)/100;
+ const group=players.filter(Boolean);const awareness=group.reduce((s,p)=>s+(p.stats.defense??70)/100,0)/Math.max(1,group.length),energy=group.reduce((s,p)=>s+opponentEnergy(p),0)/Math.max(1,group.length);
+ return clamp((chemistry*.35+awareness*.4+energy*.25)*Math.sqrt(aiIntelligence()),.25,.99);
+}
+let defenseRotationEvent=null;
 function opponentCloseout(defender,receiver,hoop){
  const range=distance(receiver,hoop),shooting=(range>224?receiver.stats.threePoint:receiver.stats.midrange)??receiver.stats.shooting??70;
  const driving=((receiver.stats.speed??70)+(receiver.stats.dribbling??receiver.stats.passing??70)+(receiver.stats.finishing??70))/3;
@@ -686,7 +693,7 @@ function finishScreenDefense(){
   record.count++;record.points+=Math.max(0,homeScore-score);screenDefenseTrial=null;
 }
 function resetOpponentStrategy(){
-  screenDefenseMemory={};screenDefenseTrial=null;opponentSwitchMarks=null;opponentSwitchAt=-Infinity;weakZones=[];weakZoneClock=0;improviseClock=0;opponentStreaks=new Map();opponentCold=new Map();
+  screenDefenseMemory={};screenDefenseTrial=null;defenseRotationEvent=null;opponentSwitchMarks=null;opponentSwitchAt=-Infinity;weakZones=[];weakZoneClock=0;improviseClock=0;opponentStreaks=new Map();opponentCold=new Map();
   intentionalFoulAt=-Infinity;intentionalFoulCount=0;intentionalFoulPeriod=0;
   away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
   opponentBench=awayTeam.roster.slice(5).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=30+i;return p;});
@@ -954,7 +961,8 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
     const coverage=screenActive?calledScreen.coverage:null;
     const awayMarks=baseMarks.slice();
     if(coverage==='switch'&&!calledScreen.switched&&primary&&big&&screening&&distance(screener,primary)<48&&distance(big,carrier)<110){
-      calledScreen.switched=true;const a=away.indexOf(primary),b=away.indexOf(big);[awayMarks[a],awayMarks[b]]=[awayMarks[b],awayMarks[a]];opponentSwitchMarks=awayMarks.slice();opponentSwitchAt=elapsed;
+      if(calledScreen.communicationAt==null){const quality=defensiveCommunication([primary,big]);calledScreen.communicationAt=elapsed+.12+(1-quality)*.7+(Math.random()<(1-quality)*.35?.55:0);}
+      if(elapsed>=calledScreen.communicationAt){calledScreen.switched=true;const a=away.indexOf(primary),b=away.indexOf(big);[awayMarks[a],awayMarks[b]]=[awayMarks[b],awayMarks[a]];opponentSwitchMarks=awayMarks.slice();opponentSwitchAt=elapsed;}
     }
     if(opponentSwitchMarks&&!screenActive&&transitionTime<=0&&elapsed-opponentSwitchAt>1.5/aiIntelligence()&&shotClock>4){
       const mismatch=(d,p)=>Math.max(0,(p.stats.height??78)-(d.stats.height??78))*2+Math.max(0,(p.stats.speed??70)-(d.stats.speed??70))*.35;
@@ -976,9 +984,14 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       const helper=candidates.sort((a,b)=>(distance(a,carrier)+threat(awayMarks[away.indexOf(a)])-(a.stats.defense??70)*.45)-(distance(b,carrier)+threat(awayMarks[away.indexOf(b)])-(b.stats.defense??70)*.45))[0];
       if(helper){const h=away.indexOf(helper),pr=away.indexOf(rotationPrimary),open=awayMarks[h];rotationMarks[h]=carrier;
         const rotator=candidates.filter(p=>p!==helper).sort((a,b)=>(distance(a,open||carrier)+threat(awayMarks[away.indexOf(a)]))-(distance(b,open||carrier)+threat(awayMarks[away.indexOf(b)])))[0];
-        if(rotator){const j=away.indexOf(rotator);rotationMarks[j]=open;rotationMarks[pr]=awayMarks[j];}else rotationMarks[pr]=open;
+        const quality=defensiveCommunication([rotationPrimary,helper,rotator]);
+        if(!defenseRotationEvent||defenseRotationEvent.carrier!==carrier){defenseRotationEvent={carrier,ready:elapsed+.08+(1-quality)*.55,miss:Math.random()<(1-quality)*.35};}
+        const event=defenseRotationEvent;
+        if(elapsed<event.ready){rotationMarks[h]=open;}
+        else if(event.miss&&elapsed<event.ready+.75){rotationMarks[pr]=carrier;}
+        else if(rotator){const j=away.indexOf(rotator);rotationMarks[j]=open;rotationMarks[pr]=awayMarks[j];}else rotationMarks[pr]=open;
       }
-    }
+    }else defenseRotationEvent=null;
     const pressEligible=away.filter(p=>!hasFouledOut(p)&&opponentEnergy(p)>.45&&(gameStat(p).fouls||0)<4);
     const press=currentQuarter>=4&&remaining<90&&deficit>0&&deficit<=18&&carrier.x<440&&shotClock>8&&pressEligible.length>=3&&(!screenActive);
     const pressPrimary=away[awayMarks.indexOf(carrier)];
