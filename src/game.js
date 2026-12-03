@@ -398,15 +398,20 @@ let teamFouls={home:0,away:0};
 function openFreeThrowScreen(p,shots){paused=true;const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:monospace';panel.innerHTML='<h2>FREE THROW</h2><svg viewBox="0 0 320 220" style="width:min(80vw,420px)"><rect width="320" height="220" fill="#18283d"/><rect x="55" y="18" width="210" height="112" fill="#e5e7eb" stroke="#64748b" stroke-width="5"/><rect x="125" y="68" width="70" height="48" fill="none" stroke="#334155" stroke-width="4"/><path d="M116 119 L132 179 L188 179 L204 119 M138 122 L150 179 M182 122 L170 179 M120 140 L195 140 M126 159 L190 159" fill="none" stroke="white" stroke-width="3"/><ellipse cx="160" cy="119" rx="44" ry="10" fill="none" stroke="#f97316" stroke-width="6"/></svg>';const label=document.createElement('div'),meter=document.createElement('div'),zone=document.createElement('div'),needle=document.createElement('div'),btn=document.createElement('button');meter.style.cssText='position:relative;width:min(80vw,360px);height:24px;background:#475569';zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;width:4px;height:100%;background:white';meter.append(zone,needle);btn.textContent='RELEASE SHOT';btn.style.cssText='padding:18px 32px;font-size:20px';panel.append(label,meter,btn);document.body.append(panel);let n=0,made=0,pos=0,start=performance.now(),raf;btn.disabled=true;const venue=activeSeasonFixture?.home||homeTeam.short;const width=clamp(.10+(p.stats.shooting||70)*.002+(p.stats.stamina??100)*.0005+((p.stats.morale??75)-75)*.001+(venue===homeTeam.short ? .05:0)-(currentQuarter===4&&Math.abs(homeScore-awayScore)<=5 ? .04:0),.08,.45);zone.style.left=(50-width*50)+'%';zone.style.width=width*100+'%';function tick(now){pos=1-Math.abs(((now-start)/650)%2-1);needle.style.left=pos*100+'%';btn.disabled=false;raf=requestAnimationFrame(tick);}function refresh(){label.textContent=p.name+' · SHOT '+(n+1)+' / '+shots+' · MADE '+made;}refresh();raf=requestAnimationFrame(tick);btn.onclick=()=>{if(btn.disabled)return;if(Math.abs(pos-.5)<=width/2){made++;homeScore++;gameStat(p).pts++;ui.home.textContent=homeScore;}n++;if(n>=shots){cancelAnimationFrame(raf);panel.remove();paused=false;beginInbound('away',p.x,p.y,true);setMessage('FREE THROWS · '+made+'/'+shots);}else{btn.disabled=true;pos=0;needle.style.left='0%';start=performance.now();refresh();}};}
 function callPersonalFoul(defender,victim,type,shots=0){if(!defender||!victim||inbound)return;const side=defender.side;const box=gameStat(defender);box.fouls=(box.fouls||0)+1;teamFouls[side]++;if(shots&&victim.side==='home'){openFreeThrowScreen(victim,shots);return;}let made=0;const venue=activeSeasonFixture?.home||homeTeam.short;const team=victim.side==='home'?homeTeam.short:awayTeam.short;for(let i=0;i<shots;i++){if(Math.random()<clamp(.45+(victim.stats.shooting||70)*.004+(team===venue ? .05:0),.35,.98))made++;}if(shots){gameStat(victim).pts+=made;if(victim.side==='home')homeScore+=made;else awayScore+=made;ui.home.textContent=homeScore;ui.away.textContent=awayScore;}beginInbound(shots?opponent(victim.side):victim.side,victim.x,victim.y,!!shots);setMessage(type+' · '+defender.name+' · '+box.fouls+' PF'+(shots?' · FREE THROWS '+made+'/'+shots:'')+(box.fouls>=6?' · FOUL LIMIT REACHED':''));}
 function attemptSteal(){
-  if(possession!=='away'||!ball.owner||stealCooldown>0)return;
-  const defender=controlled;
-  const carrier=ball.owner;
-  if(distance(defender,carrier)<43){
-    stealCooldown=1.1;
-    if(Math.random()<.48){
-      givePossession('home',defender);playSfx('steal');setMessage('STEAL! GREAT DEFENSE!');
-    }else if(Math.random()<.35)callPersonalFoul(defender,carrier,'REACH-IN');else if(Math.random()<.12)callPersonalFoul(defender,carrier,'BLOCKING FOUL');else setMessage('REACH-IN — STAY WITH THEM!');
-  }else setMessage('GET CLOSER TO THE BALL!');
+  if(possession!=='away'||!ball.owner||inbound||!controlled)return;
+  const defender=controlled,carrier=ball.owner,now=performance.now();
+  const recent=(defender.stealAttempts||[]).filter(t=>now-t<4000);defender.stealAttempts=recent;
+  if(stealCooldown>0)return;
+  recent.push(now);stealCooldown=1.1;
+  const d=distance(defender,carrier);
+  if(d>=43){setMessage('GET CLOSER TO THE BALL!');return;}
+  const defense=defender.stats.stealing??defender.stats.defense??70,dribble=carrier.stats.dribbling??carrier.stats.passing??70;
+  const phase=(now/115)%Math.PI,timing=Math.abs(Math.sin(phase));
+  const chance=clamp(.24+(43-d)*.005+(defense-dribble)*.006+((defender.stats.stamina??100)-(carrier.stats.stamina??100))*.002+timing*.16-(recent.length-1)*.04,.05,.78);
+  defender.stats.stamina=Math.max(0,(defender.stats.stamina??100)-1.5);
+  if(Math.random()<chance){givePossession('home',defender);playSfx('steal');setMessage('STEAL! GREAT DEFENSE!');}
+  else if(Math.random()<clamp(.12+(recent.length-1)*.12+(1-timing)*.12,.12,.65))callPersonalFoul(defender,carrier,'REACH-IN');
+  else{defender.stealRecoveryUntil=now+450;setMessage('MISSED STEAL — RECOVER!');}
 }
 function attemptBlock(){
   if(ball.lastShotSide&&!ball.owner&&!inbound&&controlled&&stealCooldown<=0){controlled.reboundJumpUntil=performance.now()+650;controlled.action='jump';controlled.actionUntil=controlled.reboundJumpUntil;stealCooldown=.85;setMessage('JUMP FOR REBOUND');return;}
@@ -696,7 +701,7 @@ function update(dt){
     const userHasBall=possession==='home'&&ball.owner===controlled;
     const userIsDefending=possession==='away';
     if(userHasBall||userIsDefending||looseOnFloor){
-      const tilt=clamp(Math.hypot(move.x,move.y),0,1),sprint=clamp((tilt-.72)/.28,0,1);const speedRating=controlled.stats.speed??75;const fatigue=.65+.35*(controlled.stats.stamina??100)/100;const movementSpeed=(95+85*sprint)*(.65+speedRating/200)*fatigue;
+      const tilt=clamp(Math.hypot(move.x,move.y),0,1),sprint=clamp((tilt-.72)/.28,0,1);const speedRating=controlled.stats.speed??75;const fatigue=.65+.35*(controlled.stats.stamina??100)/100;const movementSpeed=((controlled.stealRecoveryUntil||0)>performance.now() ? .65:1)*(95+85*sprint)*(.65+speedRating/200)*fatigue;
       controlled.x=clamp(controlled.x+move.x*movementSpeed*dt,72,888);
       controlled.y=clamp(controlled.y+move.y*movementSpeed*dt,72,468);
       if(userIsDefending&&ball.owner?.side==='away'&&Math.hypot(move.x,move.y)>.05){const carrier=ball.owner,dx=carrier.x-controlled.x,dy=carrier.y-controlled.y,d=Math.hypot(dx,dy);if(d>24&&d<65&&(move.x*dx+move.y*dy)/d>.15){const assist=18*dt*clamp((65-d)/25,0,1);controlled.x=clamp(controlled.x+dx/d*assist,72,888);controlled.y=clamp(controlled.y+dy/d*assist,72,468);}}
