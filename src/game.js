@@ -351,10 +351,24 @@ function tryAlleyOop(){
  const made=Math.random()<chance;receiver.action='dunk';receiver.actionUntil=performance.now()+520;
  ball.owner=receiver;launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=receiver;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;if(passer)lastAssistPass={passer,receiver,time:elapsed};setMessage('ALLEY-OOP!');playSfx('shot');return true;
 }
+function opponentFinish(p,hoop,def){
+  const range=distance(p,hoop),gap=def?distance(p,def):100;
+  if(range>85)return 'shoot';
+  const height=p.stats.height??78,vertical=p.stats.vertical??75,finish=p.stats.finishing??70,stamina=p.stats.stamina??100;
+  const front=def?((def.x-p.x)*(hoop.x-p.x)+(def.y-p.y)*(hoop.y-p.y))/Math.max(1,gap*range):0;
+  const contest=Math.max(0,1-gap/55)*Math.max(0,front);
+  const reach=def?(def.stats.height??78)-height:0;
+  const approach=Math.max(0,((p.passVx||0)*(hoop.x-p.x)+(p.passVy||0)*(hoop.y-p.y))/Math.max(1,range));
+  const dunk=finish*.4+vertical*.35+(height-78)*2+stamina*.15+Math.min(approach,100)*.08-range*.25-contest*(20+Math.max(0,reach)*2);
+  const layup=finish*.65+stamina*.15-range*.15-contest*(15+Math.max(0,reach)*2);
+  const jumper=(p.stats.midrange??p.stats.shooting??70)*.65+stamina*.12-range*.08-contest*7;
+  if(range<55&&height+(vertical-75)*.15>=78&&vertical>=72&&stamina>=30&&dunk>Math.max(layup,jumper))return 'dunk';
+  return layup>=jumper?'layup':'shoot';
+}
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);const defender=nearest(teamFor(opponent(shooter.side)),shooter);if(defender&&distance(defender,shooter)<35&&Math.random()<.045){callPersonalFoul(defender,shooter,'SHOOTING FOUL',d>224?3:2);return;}
-  const move=finishingMove(shooter);const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40-contestPressure(shooter)*.28+(move==='dunk' ? .12:move==='layup' ? .08:0)-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
+  const move=shooter.side==='away'?opponentFinish(shooter,hoop,defender):finishingMove(shooter);const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40-contestPressure(shooter)*.28+(move==='dunk' ? .12:move==='layup' ? .08:0)-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
   const venueHome=activeSeasonFixture?.home||homeTeam.short;const shooterTeam=shooter.side==='away'?awayTeam.short:homeTeam.short;const made=Math.random()<Math.min(1,accuracy+(shooterTeam===venueHome ? .005:0));
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
