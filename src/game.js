@@ -222,7 +222,7 @@ const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:(kind='chest')=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall(null,kind);return;} if(possession==='home')passBall(null,kind);else attemptSteal();},
   canStartShot:()=>running&&!paused&&!inbound&&possession==='home'&&ball.owner?.side==='home'&&ball.flight<=0,
-  onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
+  onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(tryAlleyOop())return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);
@@ -340,6 +340,16 @@ function performDribbleMove(kind){const p=ball.owner,now=performance.now();if(!r
 function finishingMove(p){const d=distance(p,hoopFor(p.side));if(d>85)return 'shoot';const def=nearest(teamFor(opponent(p.side)),p);return d<=48&&(p.stats.vertical||0)>=75&&(!def||distance(def,p)>28)?'dunk':'layup';}
 function contestPressure(p){const hoop=hoopFor(p.side),hx=hoop.x-p.x,hy=hoop.y-p.y,hd=Math.hypot(hx,hy)||1;return Math.max(0,...teamFor(opponent(p.side)).map(def=>{const dx=def.x-p.x,dy=def.y-p.y,d=Math.hypot(dx,dy);const angle=d>0?clamp((dx*hx+dy*hy)/(d*hd),-1,1):0;const direction=.925+.075*angle;return clamp(Math.max(0,1-d/80)*direction*(1+((def.stats.height??78)-(p.stats.height??78))*.025+((def.stats.defense??70)-70)*.008),0,1.25);}));}
 function shotWindow(p){if(!p)return .12;const d=distance(p,hoopFor(p.side)),pressure=contestPressure(p);return clamp(.25+(p.stats.shooting||70)*.003+(p.stats.stamina??100)*.001-d*.00055-pressure*.22+(finishingMove(p)==='layup' ? .10:0),.08,.58);}
+function tryAlleyOop(){
+ if(inbound||possession!=='home'||ball.shot||ball.passKind!=='lob'||ball.flight<=0||ball.target?.side!=='home')return false;
+ const receiver=ball.target,hoop=hoopFor('home');if(distance(receiver,hoop)>115&&distance(ball.end,hoop)>95)return false;
+ const progress=1-ball.flight/ball.totalFlight,timing=clamp(1-Math.abs(progress-.78)/.24,0,1);
+ if(progress<.54||distance(receiver,ball)>95){setMessage('TOO EARLY!');return true;}
+ const passer=ball.passer,vertical=receiver.stats.vertical??75,height=receiver.stats.height??78;
+ const chance=clamp(.12+timing*.48+(vertical-70)*.008+(height-76)*.018+((receiver.stats.finishing??receiver.stats.shooting??70)-70)*.004-contestPressure(receiver)*.18,.03,.95);
+ const made=Math.random()<chance;receiver.action='dunk';receiver.actionUntil=performance.now()+520;
+ ball.owner=receiver;launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=receiver;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;if(passer)lastAssistPass={passer,receiver,time:performance.now()};setMessage('ALLEY-OOP!');playSfx('shot');return true;
+}
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);const defender=nearest(teamFor(opponent(shooter.side)),shooter);if(defender&&distance(defender,shooter)<35&&Math.random()<.045){callPersonalFoul(defender,shooter,'SHOOTING FOUL',d>224?3:2);return;}
