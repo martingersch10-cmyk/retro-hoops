@@ -497,10 +497,10 @@ function updateBall(dt){
     if(ball.aiOop&&!ball.shot&&ball.target?.side==='away'&&t>=.72&&t<.98){
       const p=ball.target,hoop=hoopFor('away');
       if(distance(p,ball)<80&&distance(p,hoop)<105){
-        const passer=ball.passer,skill=p.stats.finishing??70,vertical=p.stats.vertical??75;
-        const made=Math.random()<clamp(.48+(skill-70)*.006+(vertical-75)*.008+((passer?.stats.passing??70)-70)*.004-contestPressure(p)*.25,.12,.92);
+        const passer=ball.passer,skill=p.stats.finishing??70,vertical=p.stats.vertical??75,pressure=contestPressure(p);
+        const made=Math.random()<clamp(.48+(skill-70)*.006+(vertical-75)*.008+((passer?.stats.passing??70)-70)*.004-pressure*.25,.12,.92);
         p.action='dunk';p.actionUntil=performance.now()+520;ball.owner=p;
-        launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=p;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;
+        launchBall(hoop.x+(made?0:35),hoop.y+(made?0:25),null,true,2,made);ball.shooter=p;ball.aiShotPressure=pressure;ball.finishMove='dunk';ball.flight=ball.totalFlight=.28;
         if(passer)lastAssistPass={passer,receiver:p,time:elapsed};setMessage('OPPONENT ALLEY-OOP!');playSfx('shot');return;
       }
     }
@@ -737,7 +737,7 @@ function opponentPass(carrier,receiver){
 }
 function opponentDribbleMove(p,def,hoop,dt){
   const now=elapsed,skill=p.stats.dribbling??70,gap=distance(p,def),range=distance(p,hoop);
-  if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||now<(p.nextAIMove??-Infinity)||Math.random()>dt*.55*aiIntelligence()*opponentEnergy(p)**2*playerTendencies(p).drive*playerTendencies(p).risk*skill/80)return false;
+  if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||(p.aiMovePeriod===currentQuarter&&now<(p.nextAIMove??-Infinity))||Math.random()>dt*.55*aiIntelligence()*opponentEnergy(p)**2*playerTendencies(p).drive*playerTendencies(p).risk*skill/80)return false;
   const dx=hoop.x-p.x,dy=hoop.y-p.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
   const sign=((def.x-p.x)*(-uy)+(def.y-p.y)*ux)>0?-1:1;
   const shooter=p.stats.threePoint??p.stats.shooting??70;
@@ -745,7 +745,7 @@ function opponentDribbleMove(p,def,hoop,dt){
   const forward=kind==='stepback'?-38:kind==='spin'?25:18,lateral=kind==='stepback'?0:kind==='spin'?30:42;
   const x=clamp(p.x+ux*forward-uy*sign*lateral,65,895),y=clamp(p.y+uy*forward+ux*sign*lateral,65,475);
   if(distance(p,{x,y})<15)return false;
-  p.nextAIMove=now+3.5;p.stats.stamina=Math.max(0,p.stats.stamina-(kind==='spin'?4:3));
+  p.aiMovePeriod=currentQuarter;p.nextAIMove=now+3.5;p.stats.stamina=Math.max(0,p.stats.stamina-(kind==='spin'?4:3));
   const chance=clamp(.62+(skill-(def.stats.defense??70))*.008,.25,.9);
   if(Math.random()>chance){if(Math.random()<.12){gameStat(def).stl=(gameStat(def).stl||0)+1;givePossession('home',def);setMessage('OPPONENT LOST THE BALL');return true;}return false;}
   p.x=x;p.y=y;p.action='dribble';p.actionUntil=performance.now()+350;
