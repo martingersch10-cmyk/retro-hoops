@@ -420,15 +420,21 @@ function attemptBlock(){
   if(!ball.shot||ball.flight<=0){setMessage('WAIT FOR THEIR SHOT — STAY CLOSE!');return;}
   const shooter=ball.shooter;
   if(!shooter){setMessage('GET READY TO CONTEST!');return;}
-  if(distance(defender,shooter)<68){
-    stealCooldown=.85;
-    if(Math.random()<.38){
+  const d=distance(defender,shooter),progress=clamp(1-ball.flight/(ball.totalFlight||.72),0,1);
+  defender.action='jump';defender.actionUntil=performance.now()+450;stealCooldown=.85;
+  if(d>=68){setMessage('MOVE CLOSER TO THE SHOOTER!');return;}
+  const height=defender.stats.height??78,vertical=defender.stats.vertical??75,skill=defender.stats.blocking??defender.stats.defense??70;
+  const timing=clamp(1-Math.abs(progress-.12)/.32,0,1);
+  const reach=38+(height-78)*2+(vertical-75)*.45;
+  const chance=clamp(.12+(height-(shooter.stats.height??78))*.022+(vertical-75)*.004+(skill-70)*.005+(68-d)*.003+timing*.25,.02,.85);
+  if(progress<.5&&ball.z<=reach&&Math.random()<chance){
+      gameStat(defender).blk=(gameStat(defender).blk||0)+1;
       ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;
       ball.x=clamp(ball.x+(Math.random()-.5)*90,55,905);
       ball.y=clamp(ball.y+(Math.random()-.5)*80,55,485);
       ball.looseTarget=null;playSfx('block');setMessage('BLOCKED! GET THE LOOSE BALL!');
-    }else if(Math.random()<.30)callPersonalFoul(defender,shooter,'SHOOTING FOUL',ball.points||2);else setMessage('SHOT CONTESTED!');
-  }else setMessage('MOVE CLOSER TO THE SHOOTER!');
+  }else if(progress<.5&&d<35&&Math.random()<.08+(1-timing)*.16)callPersonalFoul(defender,shooter,'SHOOTING FOUL',ball.points||2);
+  else setMessage(progress>=.5?'TOO LATE!':'SHOT CONTESTED!');
 }
 function updateBall(dt){
   if(inbound)return;
