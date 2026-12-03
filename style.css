@@ -75,7 +75,7 @@ body:not(.dashboard-active) #season-action-bar #dashboard-settings-btn,body:not(
 
 /* RETRO BOWL-INSPIRED FRANCHISE DASHBOARD */
 body.dashboard-active{background:#2864f6!important;color:#fff!important}
-body.dashboard-active #season-panel{position:fixed;inset:0!important;z-index:32;display:none;overflow:hidden;background:#2864f6!important;color:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:clamp(12px,2.1vh,26px) clamp(14px,3.2vw,58px) 105px!important;font-family:'Press Start 2P',monospace!important;display:flex;flex-direction:column;gap:clamp(10px,1.7vh,20px)}
+body.dashboard-active #season-panel{position:fixed;inset:0!important;z-index:32;display:none;overflow:hidden;background:#2864f6!important;color:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:clamp(12px,2.1vh,26px) clamp(14px,3.2vw,58px) 105px!important;font-family:'Press Start 2P',monospace!important;flex-direction:column;gap:clamp(10px,1.7vh,20px)}
 body.dashboard-active #season-panel.open{display:flex}
 body.dashboard-active #season-panel h2,body.dashboard-active #season-panel h3{font-family:'Press Start 2P',monospace!important;color:#fff!important}
 .rb-header{height:7.5vh;min-height:46px;max-height:78px;display:grid;grid-template-columns:minmax(74px,1fr) minmax(220px,2.2fr) minmax(74px,1fr);align-items:center;gap:clamp(8px,2vw,26px);flex:0 0 auto}
