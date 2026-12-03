@@ -941,6 +941,10 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
     if(coverage==='switch'&&primary&&big&&screening&&distance(screener,primary)<48&&distance(big,carrier)<110)calledScreen.switched=true;
     const awayMarks=baseMarks.slice();
     if(coverage==='switch'&&calledScreen.switched&&primary&&big){const a=away.indexOf(primary),b=away.indexOf(big);[awayMarks[a],awayMarks[b]]=[awayMarks[b],awayMarks[a]];}
+    const pressEligible=away.filter(p=>!hasFouledOut(p)&&opponentEnergy(p)>.45&&(gameStat(p).fouls||0)<4);
+    const press=currentQuarter>=4&&remaining<90&&deficit>0&&deficit<=18&&carrier.x<440&&shotClock>8&&pressEligible.length>=3&&(!screenActive);
+    const pressPrimary=away[awayMarks.indexOf(carrier)];
+    const trap=press&&pressEligible.includes(pressPrimary)&&(carrier.y<155||carrier.y>385||(carrier.stats.dribbling??carrier.stats.passing??70)<72)&&remaining<55?pressEligible.filter(p=>p!==pressPrimary&&distance(p,carrier)<145).sort((a,b)=>distance(a,carrier)-distance(b,carrier))[0]:null;
     away.forEach((defender,i)=>{
       const mark=awayMarks[i]||carrier;
       // Away defenders protect the right basket using the shortest basket-side angle.
@@ -969,8 +973,13 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
         const foulRisk=(gameStat(defender).fouls||0)>=4;
         target=goalSideTarget(mark,hoopFor('home'),mark===carrier?(foulRisk?32:22):30);
       }
+      if(press&&pressEligible.includes(defender)){
+        if(defender===pressPrimary)target=goalSideTarget(carrier,hoopFor('home'),20);
+        else if(defender===trap)target={x:clamp(carrier.x+12,72,888),y:clamp(carrier.y+(carrier.y<270?26:-26),72,468)};
+        else if(mark.x<carrier.x+150)target=goalSideTarget(mark,carrier,24);
+      }
       const screened=screenActive&&screening&&mark===carrier&&distance(screener,defender)<32&&coverage!=='switch'&&coverage!=='under';
-      movePlayer(defender,target.x,target.y,dt,screened?.65:transitionTime>0?1.25:1.02);
+      movePlayer(defender,target.x,target.y,dt,screened?.65:press&&pressEligible.includes(defender)?1.3:transitionTime>0?1.25:1.02);
     });
   }else if(!carrier&&ball.shot&&ball.flight>0){
     opponentReboundAI(dt);
