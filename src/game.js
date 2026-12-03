@@ -441,7 +441,7 @@ function playerTendencies(p){
 }
 function opponentRisk(p){
   const fouls=gameStat(p).fouls||0,late=currentQuarter>=4&&remaining<45;
-  return clamp(aiIntelligence()*playerTendencies(p).aggression*playerTendencies(p).risk*(fouls>=5?.25:fouls>=4?.55:1)*(late?(awayScore<homeScore?1.35:awayScore>homeScore?.65:1):1),.1,1.7);
+  return clamp(aiIntelligence()*playerTendencies(p).aggression*playerTendencies(p).risk*(1+opponentIdentity().defense/60)*(fouls>=5?.25:fouls>=4?.55:1)*(late?(awayScore<homeScore?1.35:awayScore>homeScore?.65:1):1),.1,1.7);
 }
 function opponentChallenge(p,dt){
   const d=nearest(away.filter(q=>!hasFouledOut(q)&&!(q.fakeRecoveryUntil>performance.now())),p);
@@ -651,10 +651,17 @@ function resetOpponentStrategy(){
   opponentBench=awayTeam.roster.slice(5).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=30+i;return p;});
   opponentPlay=null;opponentPlayClock=0;opponentPlayScore=0;opponentPlayResults={};opponentShotHistory=[];opponentSubClock=-Infinity;
 }
+function opponentIdentity(){
+  const key=String(awayTeam.short||awayTeam.name||'away');
+  let seed=0;for(const c of key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
+  const profiles=[{pace:1.2,screen:5,isolation:9,perimeter:0,post:0,pass:0,defense:0},{pace:1.05,screen:3,isolation:0,perimeter:18,post:-8,pass:4,defense:0},{pace:.9,screen:8,isolation:0,perimeter:-6,post:18,pass:0,defense:4},{pace:.8,screen:6,isolation:0,perimeter:0,post:6,pass:0,defense:12},{pace:1,screen:12,isolation:-8,perimeter:5,post:4,pass:7,defense:3}];
+  const profile=profiles[seed%profiles.length],avg=k=>away.reduce((sum,p)=>sum+(p.stats[k]??70),0)/Math.max(1,away.length);
+  return {...profile,pace:clamp(profile.pace+(avg('speed')-70)*.006,.7,1.4),perimeter:profile.perimeter+(avg('threePoint')-70)*.45,post:profile.post+(avg('finishing')-70)*.4,pass:profile.pass+(avg('passing')-70)*.2,defense:profile.defense+(avg('defense')-70)*.25};
+}
 function chooseOpponentPlay(carrier,defender){
   const options=['screen','isolation','perimeter','post'];
   const ratings={screen:65+(away.find(p=>p.position==='C')?.stats.strength??70)*.3,isolation:55+(carrier.stats.speed??70)*.4-((defender.stats.speed??70)-70)*.7,perimeter:45+Math.max(...away.map(p=>p.stats.threePoint??p.stats.shooting??70))*.55,post:45+Math.max(...away.map(p=>p.stats.finishing??70))*.5};
-  return options.map(key=>({key,value:ratings[key]+(opponentPlayResults[key]??0)*8*aiIntelligence()+Math.random()*22+(key==='perimeter'&&currentQuarter>=4&&remaining<30&&homeScore-awayScore>=3?25:0)})).sort((a,b)=>b.value-a.value)[0].key;
+  return options.map(key=>({key,value:ratings[key]+opponentIdentity()[key]+(opponentPlayResults[key]??0)*8*aiIntelligence()+Math.random()*22+(key==='perimeter'&&currentQuarter>=4&&remaining<30&&homeScore-awayScore>=3?25:0)})).sort((a,b)=>b.value-a.value)[0].key;
 }
 function opponentSubstitute(){
   if(!running||!opponentBench.length)return;
@@ -804,7 +811,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       if(defender!==controlled){if(scheme==='Man-to-man'&&!doubleTeamActive)target=transitionDefense(defender,target,carrier,home,hoopFor('away'));movePlayer(defender,target.x,target.y,dt,transitionTime>0?1.25:1.02);}
     });
     if(aiTimer<=0){
-      aiTimer=(.65+Math.random()*.65)/aiIntelligence()*(hurry?.55:1);
+      aiTimer=(.65+Math.random()*.65)/(aiIntelligence()*opponentIdentity().pace)*(hurry?.55:1);
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
       const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),long=range>230,skill=(range<85?p.stats.finishing:long?p.stats.threePoint:p.stats.midrange)??p.stats.shooting??70;const late=currentQuarter>=4&&remaining<30,needThree=late&&homeScore-awayScore>=3;return skill*.65+Math.min(gap,100)*.55*aiIntelligence()-range*.12+(range<85?25:0)+(needThree&&long?20:0)+(playerTendencies(p).shoot-1)*24+(long?(playerTendencies(p).outside-1)*24:0)+(late?(playerTendencies(p).clutch-1)*12:0)-contestPressure(p)*18+(p.stats.stamina??100)*.04;};
       const receiver=away.filter(p=>p!==carrier).sort((a,b)=>value(b)-value(a))[0];
@@ -824,7 +831,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
         return;
       }
       if(Math.min(shotClock,remaining)<1.3||(d<310&&(shotClock<2||value(carrier)>(hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
-      else if(receiver&&value(receiver)>value(carrier)+8/playerTendencies(carrier).pass){opponentPass(carrier,receiver);}
+      else if(receiver&&value(receiver)>value(carrier)+Math.max(2,8-opponentIdentity().pass)/playerTendencies(carrier).pass){opponentPass(carrier,receiver);}
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
