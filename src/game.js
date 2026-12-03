@@ -745,9 +745,13 @@ function opponentDribbleMove(p,def,hoop,dt){
 }
 function opponentReboundAI(dt){
   const landing=reboundLanding(),offense=(ball.shooter?.side||ball.lastShotSide)==='away';
-  const rank=p=>distance(p,landing)-(p.stats.rebounding??70)*.65-((p.stats.height??78)-78)*3-(p.stats.strength??70)*.22;
+  const rank=p=>distance(p,landing)-(p.stats.rebounding??70)*.65-((p.stats.height??78)-78)*3-(p.stats.strength??70)*.22+(1-opponentEnergy(p))*35;
   const eligible=away.filter(p=>!hasFouledOut(p)).sort((a,b)=>rank(a)-rank(b));
-  const count=offense?2:3,chasers=eligible.slice(0,count),used=new Set();
+  const identity=opponentIdentity(),late=currentQuarter>=4&&remaining<60,margin=awayScore-homeScore;
+  const threats=home.filter(p=>p.x>landing.x+100&&(p.stats.speed??70)>75).length;
+  const advantage=eligible.filter(p=>distance(p,landing)<120&&opponentEnergy(p)>.4&&(p.stats.rebounding??70)>=75).length;
+  const crashScore=advantage*.55-threats*.65+identity.post*.045-identity.defense*.055+(late?(margin<0?.9:margin>0?-1:0):0);
+  const count=offense?clamp(2+(crashScore>1?1:crashScore<-.5?-1:0),1,3):3,chasers=eligible.slice(0,count),used=new Set();
   chasers.forEach((p,i)=>{
     const mark=home.filter(q=>!used.has(q)&&distance(q,landing)<105).sort((a,b)=>distance(a,p)-distance(b,p))[0];
     let target={x:landing.x+(i-1)*12,y:landing.y+(i%2?12:-12)};
@@ -755,7 +759,7 @@ function opponentReboundAI(dt){
     if(!ball.shot&&distance(p,ball)<48&&ball.z>12&&(p.reboundJumpUntil||0)<performance.now()&&ball.vz<20){p.reboundJumpUntil=performance.now()+450;p.action='jump';p.actionUntil=p.reboundJumpUntil;}
     movePlayer(p,target.x,target.y,dt,1.18);
   });
-  eligible.filter(p=>!chasers.includes(p)).forEach((p,i)=>movePlayer(p,offense?570+i*28:clamp(landing.x-100-i*45,75,885),i%2?390:150,dt,1.05));
+  eligible.filter(p=>!chasers.includes(p)).forEach((p,i)=>{const threat=home.slice().sort((a,b)=>b.x-a.x)[i];const x=offense?clamp(Math.max(570+i*28,(threat?.x??480)+45),570,850):clamp(landing.x-100-i*45,75,885);movePlayer(p,x,offense&&threat?clamp(threat.y,90,450):i%2?390:150,dt,1.05);});
 }
 function updateAI(dt){
   if(possession!=='home')finishScreenDefense();
