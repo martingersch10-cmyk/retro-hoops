@@ -570,9 +570,19 @@ function coordinatedDefense(defender,mark,carrier,hoop,defenders,marks){
 let transitionSide=null,transitionTime=0;
 function transitionDefense(p,target,carrier,defenders,hoop){
   if(transitionTime<=0)return target;
-  const pressure=nearest(defenders,carrier);
-  if(p===pressure)return goalSideTarget(carrier,hoop,38);
   const direction=carrier.side==='home'?1:-1;
+  const attackers=teamFor(carrier.side);
+  const back=defenders.filter(d=>(d.x-carrier.x)*direction>=-12);
+  const threats=attackers.filter(a=>a!==carrier&&(a.x-carrier.x)*direction>25);
+  const anchor=back.length?nearest(back,hoop):nearest(defenders,hoop);
+  const outnumbered=back.length<threats.length+1;
+  const pressure=nearest(defenders,carrier);
+  if(outnumbered&&p===anchor){
+    const receiver=threats.length?nearest(threats,hoop):carrier;
+    const depth=clamp(Math.abs(hoop.x-carrier.x)*.38,35,115);
+    return {x:clamp(hoop.x-direction*depth,72,888),y:clamp(270+(carrier.y-270)*.35+(receiver.y-270)*.25,110,430)};
+  }
+  if(p===pressure&&(!outnumbered||back.includes(p)))return goalSideTarget(carrier,hoop,38);
   if((p.x-carrier.x)*direction<0)return {x:clamp(hoop.x-direction*115,72,888),y:clamp(270+(defenders.indexOf(p)-2)*65,72,468)};
   return target;
 }
@@ -726,7 +736,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       const sample=opponentShotHistory.slice(-12),strength=aiIntelligence();
       if(transitionTime<=0&&sample.length>=Math.ceil(7/strength)){const outside=sample.filter(s=>s.range>224).length/sample.length;if(outside>.6)target=goalSideTarget(mark,hoopFor('home'),mark===carrier?24:32);else if(outside<.25&&mark!==carrier)target={x:target.x*.75+hoopFor('home').x*.25,y:target.y*.75+270*.25};const dominant=sample.filter(s=>s.name===carrier.name).length>=Math.ceil(6/strength);if(dominant&&mark!==carrier&&defender===nearest(away.filter(p=>awayMarks[away.indexOf(p)]!==carrier),carrier)&&distance(defender,carrier)<120)target=goalSideTarget(carrier,hoopFor('home'),28);}
       const screened=!activeCustomPlay&&screening&&mark===carrier&&screener!==carrier&&distance(screener,defender)<32;
-      movePlayer(defender,target.x,target.y,dt,screened ? .45:1.02);
+      movePlayer(defender,target.x,target.y,dt,screened ? .45:transitionTime>0?1.25:1.02);
     });
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
