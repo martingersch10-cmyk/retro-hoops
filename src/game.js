@@ -646,7 +646,14 @@ function transitionDefense(p,target,carrier,defenders,hoop){
 }
 let opponentBench=[],opponentPlay=null,opponentPlayClock=0,opponentPlayScore=0,opponentPlayResults={},opponentShotHistory=[],opponentSubClock=-Infinity;
 let intentionalFoulAt=-Infinity,intentionalFoulCount=0,intentionalFoulPeriod=0;
+let screenDefenseMemory={},screenDefenseTrial=null;
+function finishScreenDefense(){
+  if(!screenDefenseTrial)return;
+  const {key,score}=screenDefenseTrial,record=screenDefenseMemory[key]||(screenDefenseMemory[key]={count:0,points:0});
+  record.count++;record.points+=Math.max(0,homeScore-score);screenDefenseTrial=null;
+}
 function resetOpponentStrategy(){
+  screenDefenseMemory={};screenDefenseTrial=null;
   intentionalFoulAt=-Infinity;intentionalFoulCount=0;intentionalFoulPeriod=0;
   away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
   opponentBench=awayTeam.roster.slice(5).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=30+i;return p;});
@@ -739,6 +746,7 @@ function opponentReboundAI(dt){
   eligible.filter(p=>!chasers.includes(p)).forEach((p,i)=>movePlayer(p,offense?570+i*28:clamp(landing.x-100-i*45,75,885),i%2?390:150,dt,1.05));
 }
 function updateAI(dt){
+  if(possession!=='home')finishScreenDefense();
   if(inbound){transitionSide=possession;transitionTime=0;}
   if(possession!=='away'&&opponentPlay){opponentPlayResults[opponentPlay]=clamp((opponentPlayResults[opponentPlay]??0)*.8+(awayScore-opponentPlayScore-1)*.2,-2,2);opponentPlay=null;}
   else if(ball.owner&&transitionSide!==possession){transitionSide=possession;transitionTime=3.5;}
@@ -878,7 +886,9 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       const mismatch=Math.abs((primary.stats.height??78)-(big.stats.height??78));
       const speed=big.stats.speed??70,roll=screener.stats.finishing??70;
       const choices={switch:75-mismatch*4+(speed-70)*.5,drop:65+(roll-70)*.6+(70-shooting)*.4,hedge:60+(shooting-70)*.7+(speed-70)*.5,under:65+(70-shooting)*1.3,over:65+(shooting-70)*1.1+outside*15};
-      calledScreen.coverage=Object.keys(choices).map(key=>({key,v:choices[key]+Math.random()*18/aiIntelligence()})).sort((a,b)=>b.v-a.v)[0].key;
+      const learned=key=>{const r=screenDefenseMemory[key];return r?(1.2-r.points/r.count)*Math.min(1,r.count/2)*18*aiIntelligence():5;};
+      calledScreen.coverage=Object.keys(choices).map(key=>({key,v:choices[key]+learned(key)+Math.random()*18/aiIntelligence()})).sort((a,b)=>b.v-a.v)[0].key;
+      if(!screenDefenseTrial)screenDefenseTrial={key:calledScreen.coverage,score:homeScore};
     }
     const coverage=screenActive?calledScreen.coverage:null;
     if(coverage==='switch'&&primary&&big&&screening&&distance(screener,primary)<48&&distance(big,carrier)<110)calledScreen.switched=true;
