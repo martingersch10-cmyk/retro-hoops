@@ -639,6 +639,25 @@ function opponentSubstitute(){
   q.x=p.x;q.y=p.y;q.homeX=p.homeX;q.homeY=p.homeY;q.hasBall=false;p.hasBall=false;
   away[i]=q;opponentBench[j]=p;opponentSubClock=clock;
 }
+function reboundLanding(){
+  if(ball.shot&&ball.end)return {x:clamp(ball.end.x,60,900),y:clamp(ball.end.y,60,480)};
+  const time=clamp(((ball.vz||0)+Math.sqrt((ball.vz||0)**2+1040*Math.max(0,ball.z||0)))/520,0,.55);
+  return {x:clamp(ball.x+(ball.vx||0)*time,60,900),y:clamp(ball.y+(ball.vy||0)*time,60,480)};
+}
+function opponentReboundAI(dt){
+  const landing=reboundLanding(),offense=(ball.shooter?.side||ball.lastShotSide)==='away';
+  const rank=p=>distance(p,landing)-(p.stats.rebounding??70)*.65-((p.stats.height??78)-78)*3-(p.stats.strength??70)*.22;
+  const eligible=away.filter(p=>!hasFouledOut(p)).sort((a,b)=>rank(a)-rank(b));
+  const count=offense?2:3,chasers=eligible.slice(0,count),used=new Set();
+  chasers.forEach((p,i)=>{
+    const mark=home.filter(q=>!used.has(q)&&distance(q,landing)<105).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+    let target={x:landing.x+(i-1)*12,y:landing.y+(i%2?12:-12)};
+    if(mark&&distance(p,landing)<85&&distance(mark,landing)>22){used.add(mark);const box=goalSideTarget(mark,landing,20);target={x:box.x*.65+target.x*.35,y:box.y*.65+target.y*.35};}
+    if(!ball.shot&&distance(p,ball)<48&&ball.z>12&&(p.reboundJumpUntil||0)<performance.now()&&ball.vz<20){p.reboundJumpUntil=performance.now()+450;p.action='jump';p.actionUntil=p.reboundJumpUntil;}
+    movePlayer(p,target.x,target.y,dt,1.18);
+  });
+  eligible.filter(p=>!chasers.includes(p)).forEach((p,i)=>movePlayer(p,offense?570+i*28:clamp(landing.x-100-i*45,75,885),i%2?390:150,dt,1.05));
+}
 function updateAI(dt){
   if(inbound){transitionSide=possession;transitionTime=0;}
   if(possession!=='away'&&opponentPlay){opponentPlayResults[opponentPlay]=clamp((opponentPlayResults[opponentPlay]??0)*.8+(awayScore-opponentPlayScore-1)*.2,-2,2);opponentPlay=null;}
@@ -790,21 +809,24 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       const screened=screenActive&&screening&&mark===carrier&&distance(screener,defender)<32&&coverage!=='switch'&&coverage!=='under';
       movePlayer(defender,target.x,target.y,dt,screened?.65:transitionTime>0?1.25:1.02);
     });
+  }else if(!carrier&&ball.shot&&ball.flight>0){
+    opponentReboundAI(dt);
   }else if(!carrier&&ball.flight<=0&&ball.lastShotSide){
     // The shooter stays under manual control. Of the other four teammates, two chase the rebound;
     // the two furthest away sprint back toward their defensive half in transition.
+    opponentReboundAI(dt);
     const attacking=teamFor(ball.lastShotSide);
     const chasers=attacking.filter(p=>p!==ball.shooter).sort((a,b)=>distance(a,ball)-distance(b,ball)).slice(0,2);
     const retreaters=attacking.filter(p=>p!==ball.shooter&&!chasers.includes(p));
-    chasers.forEach((p,i)=>movePlayer(p,ball.x+(i===0?-8:8),ball.y+(i===0?-8:8),dt,1.12));
-    retreaters.forEach((p,i)=>{
+    chasers.filter(p=>p.side==='home'&&p!==controlled).forEach((p,i)=>movePlayer(p,ball.x+(i===0?-8:8),ball.y+(i===0?-8:8),dt,1.12));
+    retreaters.filter(p=>p.side==='home'&&p!==controlled).forEach((p,i)=>{
       const targetX=ball.lastShotSide==='home'?390+i*28:570-i*28;
       const targetY=i===0?145:395;
       movePlayer(p,targetX,targetY,dt,1.08);
     });
     // The defending team holds its shape and shades toward the loose ball.
     teamFor(opponent(ball.lastShotSide)).forEach((p,i)=>{
-      if(p!==controlled)movePlayer(p,clamp(ball.x+(i%2===0?-35:35),55,905),clamp(ball.y+(i%2===0?-45:45),65,475),dt,.72);
+      if(p.side==='home'&&p!==controlled)movePlayer(p,clamp(ball.x+(i%2===0?-35:35),55,905),clamp(ball.y+(i%2===0?-45:45),65,475),dt,.72);
     });
   }
 }
