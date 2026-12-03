@@ -220,7 +220,7 @@ let move = {x:0,y:0};
 const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:()=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall();return;} if(possession==='home')passBall();else attemptSteal();},
-  onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();},
+  onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);
@@ -367,10 +367,11 @@ function passBall(){
   launchBall(receiver.x+lead*24,receiver.y,receiver,false,2);
   playSfx('pass');setMessage('PASS!');
 }
+function shotWindow(p){if(!p)return .12;const d=distance(p,hoopFor(p.side)),def=nearest(teamFor(opponent(p.side)),p),pressure=def?Math.max(0,1-distance(def,p)/80):0;return clamp(.25+(p.stats.shooting||70)*.003+(p.stats.stamina??100)*.001-d*.00055-pressure*.22,.08,.48);}
 function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);const defender=nearest(teamFor(opponent(shooter.side)),shooter);if(defender&&distance(defender,shooter)<35&&Math.random()<.045){callPersonalFoul(defender,shooter,'SHOOTING FOUL',d>224?3:2);return;}
-  const accuracy=clamp(.84-d/1250+power*.10+((shooter.stats.morale??75)-75)*.0008,.30,.90);
+  const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
   const venueHome=activeSeasonFixture?.home||homeTeam.short;const shooterTeam=shooter.side==='away'?awayTeam.short:homeTeam.short;const made=Math.random()<Math.min(1,accuracy+(shooterTeam===venueHome ? .005:0));
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
