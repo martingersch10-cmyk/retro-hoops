@@ -222,7 +222,7 @@ const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:(kind='chest')=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall(null,kind);return;} if(possession==='home')passBall(null,kind);else attemptSteal();},
   canStartShot:()=>running&&!paused&&!inbound&&possession==='home'&&ball.owner?.side==='home'&&ball.flight<=0,
-  onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(tryAlleyOop())return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
+  onPumpFake:()=>{if(!running||paused||inbound||ball.owner?.side!=='home')return;const p=ball.owner,now=performance.now();if(now-(p.lastFake||-Infinity)<900)return;p.lastFake=now;p.action='shoot';p.actionUntil=now+240;const def=nearest(away,p);if(def&&distance(def,p)<65&&Math.random()<clamp(.25+((p.stats.shooting??70)-(def.stats.defense??70))*.006,.08,.65)){def.action='block';def.actionUntil=now+550;def.fakeRecoveryUntil=now+550;}setMessage('PUMP FAKE');},onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(tryAlleyOop())return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);
@@ -502,7 +502,7 @@ function movePlayer(p,tx,ty,dt,factor=1){
   const dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy)||1;
   const fatigue=.72+(p.stats.stamina/100)*.28;
   const conditionFactor=.75+(p.stats.condition/400);
-  const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt);
+  const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt*(performance.now()<(p.fakeRecoveryUntil||0) ? .35:1));
   const oldX=p.x,oldY=p.y;p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);p.passVx=(p.x-oldX)/Math.max(dt,.001);p.passVy=(p.y-oldY)/Math.max(dt,.001);p.passVelocityAt=performance.now();
   if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5));}
 }
