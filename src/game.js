@@ -697,6 +697,7 @@ function update(dt){
     if(userHasBall||userIsDefending||looseOnFloor){
       controlled.x=clamp(controlled.x+move.x*155*dt,72,888);
       controlled.y=clamp(controlled.y+move.y*155*dt,72,468);
+      if(userIsDefending&&ball.owner?.side==='away'&&Math.hypot(move.x,move.y)>.05){const carrier=ball.owner,dx=carrier.x-controlled.x,dy=carrier.y-controlled.y,d=Math.hypot(dx,dy);if(d>24&&d<65&&(move.x*dx+move.y*dy)/d>.15){const assist=18*dt*clamp((65-d)/25,0,1);controlled.x=clamp(controlled.x+dx/d*assist,72,888);controlled.y=clamp(controlled.y+dy/d*assist,72,468);}}
       if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*1.2);}
     }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
