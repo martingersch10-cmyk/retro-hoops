@@ -63,17 +63,18 @@ export function createControls(canvas, handlers) {
   shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
   shoot.setAttribute('aria-label', 'Shoot the ball');
   const meter=document.createElement('div');meter.style.cssText='display:none;position:absolute;bottom:100%;right:0;width:150px;height:12px;background:#475569;border:2px solid white;pointer-events:none';const zone=document.createElement('div'),needle=document.createElement('div');zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;height:100%;width:3px;background:white';meter.append(zone,needle);actions.append(meter);let shotStart=null,shotRAF,shotPointer=null;const position=()=>Math.min(1,(performance.now()-shotStart)/1000);function clearShot(){cancelAnimationFrame(shotRAF);shotStart=null;shotPointer=null;meter.style.display='none';}function tick(){if(shotStart===null)return;const w=handlers.onShotWindow?.()||.2;zone.style.left=(50-w*50)+'%';zone.style.width=w*100+'%';needle.style.left=position()*100+'%';shotRAF=requestAnimationFrame(tick);}shoot.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(shoot.classList.contains('block-action')){handlers.onShoot(.72);return;}clearShot();shotStart=performance.now();shotPointer=e.pointerId;shoot.setPointerCapture(e.pointerId);meter.style.display='block';tick();});shoot.addEventListener('pointerup',e=>{if(shotStart===null||e.pointerId!==shotPointer)return;const p=position();clearShot();handlers.onShoot(p);});shoot.addEventListener('pointercancel',clearShot);
+  const dribblePad=document.createElement('button');dribblePad.type='button';dribblePad.className='game-action';dribblePad.style.cssText='background:#34536b;width:58px;height:58px;touch-action:none';dribblePad.textContent='DRIBBLE';dribblePad.setAttribute('aria-label','Swipe sideways for crossover, up for spin, down for stepback');let gesture=null;dribblePad.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};dribblePad.setPointerCapture(e.pointerId);});dribblePad.addEventListener('pointerup',e=>{if(!gesture||gesture.id!==e.pointerId)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;gesture=null;if(Math.hypot(dx,dy)<18)return;handlers.onDribbleMove?.(Math.abs(dx)>Math.abs(dy)?'crossover':dy<0?'spin':'stepback');});dribblePad.addEventListener('pointercancel',()=>gesture=null);
   const switchButton = document.createElement('button');
   switchButton.type = 'button'; switchButton.className = 'game-action switch-action';
   switchButton.innerHTML = '<span class="action-icon">⇄</span><span>SWITCH</span>';
   switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
   switchButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (handlers.onSwitch) handlers.onSwitch(); });
-  actions.append(shoot, pass, switchButton);
-  function setInboundMode(active) {
+  actions.append(dribblePad,shoot, pass, switchButton);
+  function setInboundMode(active) {dribblePad.style.display=active||shoot.classList.contains('block-action')?'none':'flex';
     shoot.style.display = active ? 'none' : 'flex';
     switchButton.style.display = active ? 'none' : (pass.classList.contains('steal-action') ? 'flex' : 'none');
   }
-  function setActionMode(defense) {if(defense)clearShot();
+  function setActionMode(defense) {dribblePad.style.display=defense?'none':'flex';if(defense)clearShot();
     switchButton.style.display = defense ? 'flex' : 'none';
     pass.innerHTML = defense ? '<span class="action-icon">✋</span><span>STEAL</span>' : '<span class="action-icon">↗</span><span>PASS</span>';
     pass.setAttribute('aria-label', defense ? 'Attempt to steal the ball' : 'Pass the ball');
