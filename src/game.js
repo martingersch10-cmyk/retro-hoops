@@ -449,11 +449,11 @@ function opponentChallenge(p,dt){
   if(!d||distance(d,p)>34||(d.aiChallengePeriod===currentQuarter&&elapsed<(d.nextAIChallenge??-Infinity)))return false;
   const gap=distance(d,p),skill=d.stats.stealing??d.stats.defense??70,handle=p.stats.dribbling??70;
   const exposed=p.dribblePickedUp?1.35:(p.stats.stamina??100)<45?1.25:1;
-  if(Math.random()>=dt*.45*opponentRisk(d)*exposed*(1-gap/45))return false;
+  if(Math.random()>=dt*.45*opponentRisk(d)*exposed*(1-gap/45)*(shotClock<4?.35:1))return false;
   d.aiChallengePeriod=currentQuarter;d.nextAIChallenge=elapsed+2.5;
   const chance=clamp(.18+(skill-handle)*.008+(34-gap)*.008,.05,.65);
   if(Math.random()<chance){gameStat(d).stl=(gameStat(d).stl||0)+1;givePossession('away',d);setMessage('OPPONENT STEAL');return true;}
-  if(Math.random()<.18*opponentRisk(d)){callPersonalFoul(d,p,'REACH-IN',teamFouls.away>=4?2:0);return true;}
+  if(Math.random()<.18*opponentRisk(d)*(shotClock<4?.25:1)){callPersonalFoul(d,p,'REACH-IN',teamFouls.away>=4?2:0);return true;}
   return false;
 }
 function updateBall(dt){
@@ -944,6 +944,10 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
         const helper=away.filter(p=>p!==ballDefender&&!hasFouledOut(p)&&(gameStat(p).fouls||0)<4&&distance(p,carrier)<110).sort((a,b)=>distance(a,carrier)-distance(b,carrier))[0];
         if(defender===ballDefender)target=goalSideTarget(carrier,hoopFor('home'),Math.max(38,distance(target,carrier)));
         else if(defender===helper&&distance(carrier,hoopFor('home'))<175)target={x:target.x*.55+carrier.x*.45,y:target.y*.55+carrier.y*.45};
+      }
+      if(Math.min(shotClock,remaining)<4&&transitionTime<=0&&!hasFouledOut(defender)){
+        const foulRisk=(gameStat(defender).fouls||0)>=4;
+        target=goalSideTarget(mark,hoopFor('home'),mark===carrier?(foulRisk?32:22):30);
       }
       const screened=screenActive&&screening&&mark===carrier&&distance(screener,defender)<32&&coverage!=='switch'&&coverage!=='under';
       movePlayer(defender,target.x,target.y,dt,screened?.65:transitionTime>0?1.25:1.02);
