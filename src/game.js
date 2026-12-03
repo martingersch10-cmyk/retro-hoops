@@ -644,6 +644,23 @@ function reboundLanding(){
   const time=clamp(((ball.vz||0)+Math.sqrt((ball.vz||0)**2+1040*Math.max(0,ball.z||0)))/520,0,.55);
   return {x:clamp(ball.x+(ball.vx||0)*time,60,900),y:clamp(ball.y+(ball.vy||0)*time,60,480)};
 }
+function opponentDribbleMove(p,def,hoop,dt){
+  const now=elapsed,skill=p.stats.dribbling??70,gap=distance(p,def),range=distance(p,hoop);
+  if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||now<(p.nextAIMove??-Infinity)||Math.random()>dt*.55*aiIntelligence()*skill/80)return false;
+  const dx=hoop.x-p.x,dy=hoop.y-p.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
+  const sign=((def.x-p.x)*(-uy)+(def.y-p.y)*ux)>0?-1:1;
+  const shooter=p.stats.threePoint??p.stats.shooting??70;
+  const kind=range>120&&range<280&&shooter>=75&&shotClock<9?'stepback':gap<24&&skill>=76?'spin':'crossover';
+  const forward=kind==='stepback'?-38:kind==='spin'?25:18,lateral=kind==='stepback'?0:kind==='spin'?30:42;
+  const x=clamp(p.x+ux*forward-uy*sign*lateral,65,895),y=clamp(p.y+uy*forward+ux*sign*lateral,65,475);
+  if(distance(p,{x,y})<15)return false;
+  p.nextAIMove=now+3.5;p.stats.stamina=Math.max(0,p.stats.stamina-(kind==='spin'?4:3));
+  const chance=clamp(.62+(skill-(def.stats.defense??70))*.008,.25,.9);
+  if(Math.random()>chance){if(Math.random()<.12){gameStat(def).stl=(gameStat(def).stl||0)+1;givePossession('home',def);setMessage('OPPONENT LOST THE BALL');return true;}return false;}
+  p.x=x;p.y=y;p.action='dribble';p.actionUntil=performance.now()+350;
+  if(kind==='stepback'&&distance(nearest(home,p),p)>38&&shotClock<9){shoot(.65,p);return true;}
+  return false;
+}
 function opponentReboundAI(dt){
   const landing=reboundLanding(),offense=(ball.shooter?.side||ball.lastShotSide)==='away';
   const rank=p=>distance(p,landing)-(p.stats.rebounding??70)*.65-((p.stats.height??78)-78)*3-(p.stats.strength??70)*.22;
@@ -711,6 +728,7 @@ function updateAI(dt){
     const twoForOne=remaining>=30&&remaining<=39&&shotClock>remaining-28;
     const hurry=(endgame&&margin<0)||twoForOne;
     const hold=(holdForLast||protectLead)&&!hurry;
+    if(!hold&&opponentDribbleMove(carrier,defender,hoop,dt))return;
     const drive=gap>45||mismatch>8||opponentPlay==='isolation'||opponentPlay==='post'||shotClock<5;
     movePlayer(carrier,hold?clamp(carrier.x,300,460):clamp(carrier.x-(drive?100:25),125,880),hold?clamp(carrier.y+lane*12,100,440):clamp(drive?270+lane*45:carrier.y+lane*35,85,455),dt,hold?.65:hurry?1.4:drive?1.2:.7);
     away.forEach((p,i)=>{
