@@ -599,15 +599,21 @@ function updateAI(dt){
   }
   if(possession==='away'&&carrier){
     aiTimer-=dt;
-    movePlayer(carrier,carrier.x-100,270,dt,1);
+    const hoop=hoopFor('away'),center=away.find(p=>p.position==='C'&&p!==carrier)||away.find(p=>p.position==='PF'&&p!==carrier),phase=(24-shotClock)%8,screening=phase<3;
+    const defender=nearest(home,carrier),gap=distance(defender,carrier);
+    const lane=defender.y<carrier.y?1:-1;
+    const mismatch=(carrier.stats.speed??70)-(defender.stats.speed??70);
+    const drive=gap>45||mismatch>8||!screening||shotClock<5;
+    movePlayer(carrier,clamp(carrier.x-(drive?100:25),125,880),clamp(drive?270+lane*45:carrier.y+lane*35,85,455),dt,drive?1.2:.7);
     away.forEach((p,i)=>{
       if(p===carrier)return;
-      const lane=i%2===0?-1:1;
-      const targetX=clamp(carrier.x-145-(Math.floor(i/2)*38),125,760);
-      const targetY=clamp(270+lane*(78+Math.floor(i/2)*46),75,465);
-      movePlayer(p,targetX,targetY,dt,1.55);
+      const wing=i%2===0?-1:1,cut=(phase+i*1.4)%8>5.8;
+      let x,y;
+      if(p===center){x=screening?carrier.x-28:hoop.x+55;y=screening?carrier.y+lane*24:270;}
+      else{x=cut?hoop.x+75:clamp(carrier.x-100-(i%2)*70,170,780);y=cut?270+wing*55:270+wing*(105+Math.floor(i/2)*35);}
+      movePlayer(p,clamp(x,72,888),clamp(y,72,468),dt,1.4);
     });
-    const homeMarks=defensiveAssignments(home,away,carrier);
+    const homeMarks=defensiveAssignments(home,away,carrier,screening?center:null);
     home.forEach((defender,i)=>{
       const mark=homeMarks[i]||carrier;
       // Home defenders protect the left basket using the shortest basket-side angle.
@@ -623,13 +629,13 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       if(defender!==controlled)movePlayer(defender,target.x,target.y,dt,1.02);
     });
     if(aiTimer<=0){
-      aiTimer=1.15+Math.random()*.85;
+      aiTimer=.65+Math.random()*.65;
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
-      if(d<330&&Math.random()<.48)shoot(.65,carrier);
-      else{
-        const receiver=away.filter(p=>p!==carrier).reduce((best,p)=>!best||distance(p,hoop)<distance(best,hoop)?p:best,null);
-        if(receiver){launchBall(receiver.x-24,receiver.y,receiver,false);setMessage('THEY PASS!');}
-      }
+      const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),skill=p.stats.shooting??70;return skill*.55+Math.min(gap,100)*.65-range*.15+(range<85?25:0);};
+      const receiver=away.filter(p=>p!==carrier).sort((a,b)=>value(b)-value(a))[0];
+      if(d<310&&(shotClock<2||value(carrier)>65&&(!receiver||value(carrier)>=value(receiver)-8)))shoot(.65,carrier);
+      else if(receiver&&value(receiver)>value(carrier)+8){const travel=clamp(distance(carrier,receiver)/820,.20,.42);launchBall(clamp(receiver.x+(receiver.passVx||0)*travel,58,902),clamp(receiver.y+(receiver.passVy||0)*travel,58,482),receiver,false);ball.userPass=true;ball.inboundPassSide='away';setMessage('THEY PASS!');}
+      else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
     const pg=home.find(p=>p.position==='PG')||home[0],center=home.find(p=>p.position==='C')||home[4];
