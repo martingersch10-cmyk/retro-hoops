@@ -293,10 +293,11 @@ function selectInboundReceiver(x,y){
   return true;
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(!running||paused||possession!=='home')return;
+  if(!running||paused)return;
   const rect=canvas.getBoundingClientRect();
   const x=(e.clientX-rect.left)/rect.width*W;
   const y=(e.clientY-rect.top)/rect.height*H;
+  if(possession==='away'){if(inbound)return;const target=nearest(home,{x,y:y+15});if(target&&distance(target,{x,y:y+15})<28){controls.reset();controlled=target;setMessage('CONTROL: '+target.name.toUpperCase());}return;}
   const candidates=home.filter(p=>p!==(inbound?inbound.inbounder:ball.owner));const target=nearest(candidates,{x,y:y+15});if(target&&distance(target,{x,y:y+15})<28){controls.reset();passBall(target);}
 });
 function updateInbound(dt){
