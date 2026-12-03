@@ -644,6 +644,21 @@ function reboundLanding(){
   const time=clamp(((ball.vz||0)+Math.sqrt((ball.vz||0)**2+1040*Math.max(0,ball.z||0)))/520,0,.55);
   return {x:clamp(ball.x+(ball.vx||0)*time,60,900),y:clamp(ball.y+(ball.vy||0)*time,60,480)};
 }
+function opponentPass(carrier,receiver){
+  const dx=receiver.x-carrier.x,dy=receiver.y-carrier.y,len=Math.hypot(dx,dy)||1;
+  const obstacles=home.filter(p=>{const u=((p.x-carrier.x)*dx+(p.y-carrier.y)*dy)/(len*len);return u>.12&&u<.9&&Math.abs((p.x-carrier.x)*dy-(p.y-carrier.y)*dx)/len<28;});
+  const kind=len>310||obstacles.length>1?'lob':obstacles.length?'bounce':'chest';
+  const travel=clamp(len/820,.20,.42)*(kind==='lob'?1.5:1);
+  let x=receiver.x+(receiver.passVx||0)*travel,y=receiver.y+(receiver.passVy||0)*travel;
+  const skill=carrier.stats.passing??70,pressure=distance(nearest(home,carrier),carrier);
+  const error=clamp(.035+(80-skill)*.003+Math.max(0,35-pressure)*.003+len*.00015+(kind==='lob'?.025:0),.015,.32);
+  const bad=Math.random()<error;
+  if(bad){const angle=Math.random()*Math.PI*2,spread=35+Math.random()*85;x+=Math.cos(angle)*spread;y+=Math.sin(angle)*spread;}
+  launchBall(bad?x:clamp(x,58,902),bad?y:clamp(y,58,482),bad?null:receiver,false);
+  ball.userPass=true;ball.inboundPassSide='away';ball.passKind=kind;
+  if(kind==='lob')ball.flight=ball.totalFlight*=1.5;
+  setMessage(kind==='lob'?'THEY LOB!':kind==='bounce'?'BOUNCE PASS!':'THEY PASS!');
+}
 function opponentDribbleMove(p,def,hoop,dt){
   const now=elapsed,skill=p.stats.dribbling??70,gap=distance(p,def),range=distance(p,hoop);
   if(p.dribblePickedUp||gap>48||gap<8||(p.stats.stamina??100)<22||now<(p.nextAIMove??-Infinity)||Math.random()>dt*.55*aiIntelligence()*skill/80)return false;
@@ -771,12 +786,12 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       }
       if(carrier.dribblePickedUp){
         if(clock<1.5||(d<290&&(defenderJumping||!receiver||value(carrier)>=value(receiver)-5)))shoot(.65,carrier);
-        else if(receiver){const travel=clamp(distance(carrier,receiver)/820,.20,.42);launchBall(clamp(receiver.x+(receiver.passVx||0)*travel,58,902),clamp(receiver.y+(receiver.passVy||0)*travel,58,482),receiver,false);ball.userPass=true;ball.inboundPassSide='away';setMessage('THEY PASS!');}
+        else if(receiver){opponentPass(carrier,receiver);}
         else shoot(.65,carrier);
         return;
       }
       if(Math.min(shotClock,remaining)<1.3||(d<310&&(shotClock<2||value(carrier)>(hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
-      else if(receiver&&value(receiver)>value(carrier)+8){const travel=clamp(distance(carrier,receiver)/820,.20,.42);launchBall(clamp(receiver.x+(receiver.passVx||0)*travel,58,902),clamp(receiver.y+(receiver.passVy||0)*travel,58,482),receiver,false);ball.userPass=true;ball.inboundPassSide='away';setMessage('THEY PASS!');}
+      else if(receiver&&value(receiver)>value(carrier)+8){opponentPass(carrier,receiver);}
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
   }else if(possession==='home'&&carrier){
