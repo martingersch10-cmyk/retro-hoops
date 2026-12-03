@@ -362,7 +362,7 @@ function passBall(target=null){
   const options=home.filter(p=>p!==passer);
   const receiver=options.includes(target)?target:options.reduce((best,p)=>!best||distance(p,controlled)-(p.name===managerData.preferredScorer?25:0)<distance(best,controlled)-(best.name===managerData.preferredScorer?25:0)?p:best,null);
   const lead=passer.side==='home'?1:-1;
-  if(!receiver)return;const skill=passer.stats.passing??70,dist=distance(passer,receiver),def=nearest(away,passer);const error=clamp(.025+(100-skill)*.0015+dist*.00025+(def&&distance(def,passer)<35 ? .06:0),.02,.30);const bad=Math.random()<error;launchBall(receiver.x+lead*24+(bad?(Math.random()-.5)*180:0),receiver.y+(bad?(Math.random()-.5)*180:0),bad?null:receiver,false,2);ball.userPass=true;
+  if(!receiver)return;const skill=passer.stats.passing??70,dist=distance(passer,receiver),def=nearest(away,passer);const error=clamp(.025+(100-skill)*.0015+dist*.00025+(def&&distance(def,passer)<35 ? .06:0),.02,.30);const bad=Math.random()<error,leadX=receiver.x+lead*24;launchBall(bad?leadX+(Math.random()-.5)*180:clamp(leadX,58,902),bad?receiver.y+(Math.random()-.5)*180:clamp(receiver.y,58,482),bad?null:receiver,false,2);ball.userPass=true;
   playSfx('pass');setMessage('PASS!');
 }
 let lastDribbleMove=-Infinity;
