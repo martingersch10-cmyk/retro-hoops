@@ -1,4 +1,4 @@
-function processAnnualRetirement(){if(seasonState.retirementProcessed===seasonState.seasonNumber)return;advanceAIPlayerDevelopment();seasonState.retirementProcessed=seasonState.seasonNumber;const totals=managerData.careerTotals||(managerData.careerTotals={});for(const row of Object.values(seasonState.playerStats||{})){if(!row.name)continue;const v=totals[row.name]||(totals[row.name]={gp:0,pts:0,reb:0,ast:0,stl:0,blk:0,championships:0});for(const k of ['gp','pts','reb','ast','stl','blk'])v[k]+=Number(row[k])||0;if(row.team===seasonState.champion)v.championships++;}const ages=managerData.playerAges||(managerData.playerAges={}),retired=seasonState.retiredPlayers||(seasonState.retiredPlayers=[]),stats=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));for(const team of TEAMS){const keep=[];team.roster.forEach((name,i)=>{const s=team===homeTeam?stats.get(name):null;const rookie=seasonState.draft.find(p=>p.selected&&p.name===name);const age=rookie?rookie.age:(ages[name]??s?.age??managerData.leaguePlayerProfiles?.[name]?.age??createPlayerStats(i).age)+1;ages[name]=age;if(s)s.age=age;const chance=age<33?0:age<=40?[.05,.25,.41,.52,.63,.72,.79,.85][age-33]:Math.min(1-Number.EPSILON,1-.15*Math.pow(.25,(age-40)/5));if(Math.random()<chance){retired.push({name,age,team:team.short,season:seasonState.seasonNumber,careerStats:{...totals[name]},overall:s?playerOverall({stats:s}):null});delete managerData.contracts[name];}else keep.push(name);});team.roster=keep;}if(homeTeam.roster.length>=5){rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(stats.has(p.name))p.stats=stats.get(p.name);p.stats.age=ages[p.name]??p.stats.age;});}saveCareer();}
+function processAnnualRetirement(){if(seasonState.retirementProcessed===seasonState.seasonNumber)return;advanceAIPlayerDevelopment();seasonState.retirementProcessed=seasonState.seasonNumber;const totals=managerData.careerTotals||(managerData.careerTotals={});for(const row of Object.values(seasonState.playerStats||{})){if(!row.name)continue;const v=totals[row.name]||(totals[row.name]={gp:0,pts:0,reb:0,ast:0,stl:0,blk:0,championships:0});for(const k of ['gp','pts','reb','ast','stl','blk'])v[k]+=Number(row[k])||0;if(row.team===seasonState.champion)v.championships++;}const ages=managerData.playerAges||(managerData.playerAges={}),retired=seasonState.retiredPlayers||(seasonState.retiredPlayers=[]),stats=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));for(const team of TEAMS){const keep=[];team.roster.forEach((name,i)=>{const s=team===homeTeam?stats.get(name):null;const rookie=seasonState.draft.find(p=>p.selected&&p.name===name);const age=rookie?rookie.age:(ages[name]??s?.age??managerData.leaguePlayerProfiles?.[name]?.age??createPlayerStats(i).age)+1;ages[name]=age;if(s){if(!rookie)applyAnnualAging(s,name,age-1,s.injuryDaysRemaining>0?.7:1);s.age=age;}const chance=age<33?0:age<=40?[.05,.25,.41,.52,.63,.72,.79,.85][age-33]:Math.min(1-Number.EPSILON,1-.15*Math.pow(.25,(age-40)/5));if(Math.random()<chance){retired.push({name,age,team:team.short,season:seasonState.seasonNumber,careerStats:{...totals[name]},overall:s?playerOverall({stats:s}):null});delete managerData.contracts[name];}else keep.push(name);});team.roster=keep;}if(homeTeam.roster.length>=5){rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(stats.has(p.name))p.stats=stats.get(p.name);p.stats.age=ages[p.name]??p.stats.age;});}saveCareer();}
 function rosterLimit(){return ['draft','complete'].includes(seasonState.phase)?10:8;}
 import { createControls } from './controls.js';
 import { TEAMS, EASTERN_CONFERENCE, WESTERN_CONFERENCE, getLineup } from './teams.js';
@@ -589,9 +589,9 @@ function movePlayer(p,tx,ty,dt,factor=1){
   const dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy)||1;
   const fatigue=.72+(p.stats.stamina/100)*.28;
   const conditionFactor=.75+(p.stats.condition/400);
-  const step=Math.min(len,130*p.speed*factor*fatigue*conditionFactor*dt*(performance.now()<(p.fakeRecoveryUntil||0) ? .35:1));
+  const step=Math.min(len,130*p.speed*clamp((p.stats.speed??75)/75,.55,1.32)*factor*fatigue*conditionFactor*dt*(performance.now()<(p.fakeRecoveryUntil||0) ? .35:1));
   const oldX=p.x,oldY=p.y;p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);p.passVx=(p.x-oldX)/Math.max(dt,.001);p.passVy=(p.y-oldY)/Math.max(dt,.001);p.passVelocityAt=performance.now();
-  if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5)*(p.side==='away'?.85:1));}
+  if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5)*(p.side==='away'?.85:1)*agingFatigueMultiplier(p));}
 }
 function goalSideTarget(mark,hoop,gap=78,lane=0){
   const dx=hoop.x-mark.x,dy=hoop.y-mark.y,len=Math.hypot(dx,dy)||1;
@@ -654,7 +654,8 @@ function opponentCloseout(defender,receiver,hoop){
  return {target:goalSideTarget(receiver,hoop,gap),speed};
 }
 function coordinatedDefense(defender,mark,carrier,hoop,defenders,marks){
- const awareness=clamp((defender.stats.defense??70)/100*(defender.side==='away'?aiIntelligence():1),.2,1),lead=.32*awareness;
+ const experience=clamp(((defender.stats.age??25)-27)*.008,0,.08);
+ const awareness=clamp(((defender.stats.defense??70)/100+experience)*(defender.side==='away'?aiIntelligence():1),.2,1),lead=.32*awareness;
  const predicted={x:mark.x+(mark.passVx||0)*lead,y:mark.y+(mark.passVy||0)*lead};
  const target=goalSideTarget(predicted,hoop,mark===carrier?42:55);
  if(mark!==carrier&&carrier){
@@ -1198,7 +1199,7 @@ function update(dt){
       controlled.x=clamp(controlled.x+move.x*movementSpeed*dt,72,888);
       controlled.y=clamp(controlled.y+move.y*movementSpeed*dt,72,468);
       if(userIsDefending&&ball.owner?.side==='away'&&Math.hypot(move.x,move.y)>.05){const carrier=ball.owner,dx=carrier.x-controlled.x,dy=carrier.y-controlled.y,d=Math.hypot(dx,dy);if(d>24&&d<65&&(move.x*dx+move.y*dy)/d>.15){const assist=18*dt*clamp((65-d)/25,0,1);controlled.x=clamp(controlled.x+dx/d*assist,72,888);controlled.y=clamp(controlled.y+dy/d*assist,72,468);}}
-      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*(.15+.65*tilt+2.2*sprint));}
+      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*(.15+.65*tilt+2.2*sprint)*agingFatigueMultiplier(controlled));}
     }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
     }
@@ -1698,6 +1699,20 @@ function recordAIPlayerDevelopment(team,live=false){
   record.games++;record.minutes+=minutes*(recovering?.45:1);record.performance+=performance*(recovering?.5:1);
  });
 }
+function playerAgingProfile(name){
+ let hash=2166136261;for(const c of String(name))hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
+ return {delay:(hash%5)-2,rate:.7+((hash>>>8)%61)/100};
+}
+function applyAnnualAging(stats,name,age,health=1){
+ const curve=playerAgingProfile(name);
+ const rates={speed:[28,1.05],vertical:[27,1.15],strength:[32,.55],finishing:[31,.65],rebounding:[32,.55],defense:[34,.40],shooting:[35,.28],passing:[36,.22],threePoint:[35,.28],midrange:[35,.28],freeThrow:[37,.15],dribbling:[32,.55],stealing:[31,.6],blocking:[30,.7]};
+ for(const [key,[start,rate]] of Object.entries(rates)){
+  if(!Number.isFinite(stats[key]))continue;
+  const years=age-start-curve.delay;
+  if(years>=0)stats[key]=clamp(stats[key]-Math.min(5,rate*(1+years*.24)*curve.rate*(1+(1-health)*.4)),40,99);
+ }
+}
+function agingFatigueMultiplier(p){const curve=playerAgingProfile(p.name),years=Math.max(0,(p.stats.age??25)-30-curve.delay);return 1+Math.min(.45,years*.035*curve.rate);}
 function advanceAIPlayerDevelopment(){
  const season=seasonState.seasonNumber;
  if(managerData.aiDevelopmentProcessed===season)return;
@@ -1717,13 +1732,13 @@ function advanceAIPlayerDevelopment(){
    const ceiling=Math.max(old,Math.min(99,p.potential??old)),headroom=ceiling-old;
    const ageFactor=age<=22?1.25:age<=25?1:age<=28?.65:age<=30?.25:0;
    const growth=clamp(headroom*.23,0,5)*ageFactor*(.35+.65*clamp(minutes/30,0,1))*coachingQuality*p.developmentSpeed*(.7+.3*performance)*health;
-   const decline=age>=31?(.5+(age-31)*.4)*(1+(1-health)*.6):0;
-   const change=clamp(growth-decline,-5,6),keys=['shooting','finishing','strength','defense','passing','rebounding'];
+   const change=clamp(growth,0,6),keys=['shooting','finishing','strength','defense','passing','rebounding'];
    const focus=coach.perimeter>coach.post?'shooting':coach.post>coach.perimeter?'finishing':'defense';
    const priorities={shooting:focus==='shooting'?1.4:.9,finishing:focus==='finishing'?1.4:.9,defense:focus==='defense'?1.4:.9,passing:coach.pass>0?1.15:.9,rebounding:coach.post>0?1.15:.9,strength:1};
    const sum=keys.reduce((s,k)=>s+priorities[k],0);
    for(const k of keys)p[k]=clamp((p[k]??old)+change*(change>0?priorities[k]*6/sum:1),40,99);
    for(const k of ['speed','vertical','threePoint','midrange','dribbling','stealing','blocking','freeThrow'])if(Number.isFinite(p[k]))p[k]=clamp(p[k]+change*(change<0&&['speed','vertical'].includes(k)?1.3:.65),40,99);
+   applyAnnualAging(p,name,age,health);
    p.overall=Math.min(99,Math.round(keys.reduce((s,k)=>s+p[k],0)/6));
    p.age=age;
    history.push({season,team:team.short,name,from:old,to:p.overall,minutes:Math.round(minutes),injuryGames:rec?.injuryGames||0,focus});
