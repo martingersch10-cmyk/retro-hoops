@@ -57,7 +57,10 @@ export function createControls(canvas, handlers) {
   pass.type = 'button'; pass.className = 'game-action pass-action';
   pass.innerHTML = '<span class="action-icon">↗</span><span>PASS</span>';
   pass.setAttribute('aria-label', 'Pass the ball');
-  pass.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); handlers.onPass(); });
+  let passGesture=null;
+  pass.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(pass.classList.contains('steal-action')){handlers.onPass();return;}passGesture={id:e.pointerId,x:e.clientX,y:e.clientY};pass.setPointerCapture(e.pointerId);});
+  pass.addEventListener('pointerup',e=>{if(!passGesture||passGesture.id!==e.pointerId)return;const dx=e.clientX-passGesture.x,dy=e.clientY-passGesture.y;passGesture=null;if(pass.classList.contains('steal-action'))return;handlers.onPass(Math.abs(dy)>Math.max(18,Math.abs(dx))?(dy<0?'lob':'bounce'):'chest');});
+  pass.addEventListener('pointercancel',()=>passGesture=null);pass.addEventListener('lostpointercapture',()=>passGesture=null);
   const shoot = document.createElement('button');
   shoot.type = 'button'; shoot.className = 'game-action shoot-action';
   shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
@@ -75,7 +78,7 @@ export function createControls(canvas, handlers) {
     shoot.style.display = active ? 'none' : 'flex';
     switchButton.style.display = active ? 'none' : (pass.classList.contains('steal-action') ? 'flex' : 'none');
   }
-  function setActionMode(defense) {dribblePad.style.display=defense?'none':'flex';if(defense)clearShot();
+  function setActionMode(defense) {dribblePad.style.display=defense?'none':'flex';if(defense){clearShot();passGesture=null;}
     switchButton.style.display = defense ? 'flex' : 'none';
     pass.innerHTML = defense ? '<span class="action-icon">✋</span><span>STEAL</span>' : '<span class="action-icon">↗</span><span>PASS</span>';
     pass.setAttribute('aria-label', defense ? 'Attempt to steal the ball' : 'Pass the ball');
@@ -112,5 +115,5 @@ export function createControls(canvas, handlers) {
     @media(orientation:landscape) and (max-height:600px){.joystick{left:calc(max(10px,env(safe-area-inset-left)) + 38px)!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 38px)!important}.joystick[data-side=right]{left:auto!important;right:calc(max(10px,env(safe-area-inset-right)) + 38px)!important}.game-actions{bottom:9px!important;gap:6px!important}.game-action{width:clamp(52px,13dvh,68px)!important;height:clamp(52px,13dvh,68px)!important;font-size:9px!important}.shoot-action{width:clamp(58px,15dvh,76px)!important;height:clamp(58px,15dvh,76px)!important}.switch-action{width:clamp(48px,12dvh,62px)!important;height:clamp(48px,12dvh,62px)!important}.joystick{bottom:9px!important;width:clamp(64px,16dvh,84px)!important;height:clamp(64px,16dvh,84px)!important}}
   `;
   document.head.appendChild(style);
-  return { getVector: () => vector, reset: resetStick, setLayout, setActionsVisible: visible => { if(!visible)clearShot();actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
+  return { getVector: () => vector, reset: resetStick, setLayout, setActionsVisible: visible => { if(!visible){clearShot();passGesture=null;}actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
 }
