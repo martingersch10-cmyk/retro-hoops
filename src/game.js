@@ -19,9 +19,9 @@ let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining
 let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
 let timeoutsRemaining = 2;
 const GAME_SETTINGS_KEY='retro-hoops-settings-v1';
-const gameSettings={quarterLength:2,musicVolume:35,sfxVolume:70,joystickSide:'left',actionSide:'right'};
+const gameSettings={difficulty:'normal',quarterLength:2,musicVolume:35,sfxVolume:70,joystickSide:'left',actionSide:'right'};
 function applyControlLayout(){const joystick=document.getElementById('joystick'),actions=document.querySelector('.game-actions');if(joystick){joystick.dataset.side=gameSettings.joystickSide;joystick.style.left=gameSettings.joystickSide==='right'?'auto':'18px';joystick.style.right=gameSettings.joystickSide==='right'?'18px':'auto';joystick.style.bottom=gameSettings.joystickSide===gameSettings.actionSide?'112px':'17px';}if(actions){actions.style.left=gameSettings.actionSide==='left'?'16px':'auto';actions.style.right=gameSettings.actionSide==='right'?'16px':'auto';}}
-function loadGameSettings(){try{const saved=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY)||'{}');const music=Number(saved.musicVolume??35),sfx=Number(saved.sfxVolume??70);gameSettings.quarterLength=[2,3,4,5].includes(Number(saved.quarterLength))?Number(saved.quarterLength):2;gameSettings.musicVolume=Number.isFinite(music)?clamp(music,0,100):35;gameSettings.sfxVolume=Number.isFinite(sfx)?clamp(sfx,0,100):70;gameSettings.joystickSide=saved.joystickSide==='right'?'right':'left';gameSettings.actionSide=saved.actionSide==='left'?'left':'right';applyControlLayout();}catch(e){console.warn('Settings could not be loaded',e);}}
+function loadGameSettings(){try{const saved=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY)||'{}');gameSettings.difficulty=['easy','normal','hard'].includes(saved.difficulty)?saved.difficulty:'normal';const music=Number(saved.musicVolume??35),sfx=Number(saved.sfxVolume??70);gameSettings.quarterLength=[2,3,4,5].includes(Number(saved.quarterLength))?Number(saved.quarterLength):2;gameSettings.musicVolume=Number.isFinite(music)?clamp(music,0,100):35;gameSettings.sfxVolume=Number.isFinite(sfx)?clamp(sfx,0,100):70;gameSettings.joystickSide=saved.joystickSide==='right'?'right':'left';gameSettings.actionSide=saved.actionSide==='left'?'left':'right';applyControlLayout();}catch(e){console.warn('Settings could not be loaded',e);}}
 function saveGameSettings(){try{localStorage.setItem(GAME_SETTINGS_KEY,JSON.stringify(gameSettings));}catch(e){console.warn('Settings could not be saved',e);}}
 loadGameSettings();
 let shotClock = 24, shotClockShotInFlight = false, lastClockWarning=24;
@@ -542,22 +542,23 @@ function openPlayDesigner(){
 }
 function customMovement(p,i,dt){if(!activeCustomPlay||p===controlled||p===ball.owner)return false;const path=activeCustomPlay.paths[i]||[];const j=activeCustomPlay.progress[i]||0;if(j>=path.length)return false;const target=path[j];movePlayer(p,target.x,target.y,dt,1.35+(managerData.playExecution??50)*.004);if(distance(p,target)<18)activeCustomPlay.progress[i]=j+1;return true;}
 
+function aiIntelligence(){return gameSettings.difficulty==='easy'?.55:gameSettings.difficulty==='hard'?1.35:1;}
 function defensiveAssignments(defenders,attackers,carrier,screen=null){
  const marks=attackers.slice();if(!carrier)return marks;
  const hoop=hoopFor(carrier.side),ci=marks.indexOf(carrier),si=marks.indexOf(screen);
- if(ci>=0&&si>=0&&ci!==si&&distance(screen,defenders[ci])<45&&distance(defenders[si],carrier)<95&&(defenders[si].stats.defense??70)>=65){[marks[ci],marks[si]]=[marks[si],marks[ci]];}
+ if(ci>=0&&si>=0&&ci!==si&&distance(screen,defenders[ci])<45&&distance(defenders[si],carrier)<95&&(defenders[si].stats.defense??70)* (defenders[si].side==='away'?aiIntelligence():1)>=65){[marks[ci],marks[si]]=[marks[si],marks[ci]];}
  return marks;
 }
 function coordinatedDefense(defender,mark,carrier,hoop,defenders,marks){
- const awareness=clamp((defender.stats.defense??70)/100,.3,1),lead=.32*awareness;
+ const awareness=clamp((defender.stats.defense??70)/100*(defender.side==='away'?aiIntelligence():1),.2,1),lead=.32*awareness;
  const predicted={x:mark.x+(mark.passVx||0)*lead,y:mark.y+(mark.passVy||0)*lead};
  const target=goalSideTarget(predicted,hoop,mark===carrier?42:55);
  if(mark!==carrier&&carrier){
   const gap=distance(carrier,hoop),primary=defenders[marks.indexOf(carrier)];
   const helpers=defenders.filter(p=>p!==primary&&p!==controlled);
   const helper=nearest(helpers,carrier);
-  if(gap<170&&primary&&distance(primary,carrier)>45&&helper===defender&&distance(defender,carrier)<125){return goalSideTarget(carrier,hoop,30);}
-  const helping=gap<170&&primary&&distance(primary,carrier)>45&&helper&&distance(helper,carrier)<125;
+  if(gap<170* (defender.side==='away'?aiIntelligence():1)&&primary&&distance(primary,carrier)>45&&helper===defender&&distance(defender,carrier)<125){return goalSideTarget(carrier,hoop,30);}
+  const helping=gap<170* (defender.side==='away'?aiIntelligence():1)&&primary&&distance(primary,carrier)>45&&helper&&distance(helper,carrier)<125;
   const abandoned=helping?marks[defenders.indexOf(helper)]:null;
   if(abandoned&&defender!==helper&&defender!==primary){const rotator=nearest(defenders.filter(p=>p!==helper&&p!==primary&&p!==controlled),abandoned);if(rotator===defender){target.x=target.x*.45+abandoned.x*.55;target.y=target.y*.45+abandoned.y*.55;}}
   target.x=target.x*(1-.18*awareness)+carrier.x*.18*awareness;target.y=target.y*(1-.18*awareness)+carrier.y*.18*awareness;
@@ -629,9 +630,9 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       if(defender!==controlled)movePlayer(defender,target.x,target.y,dt,1.02);
     });
     if(aiTimer<=0){
-      aiTimer=.65+Math.random()*.65;
+      aiTimer=(.65+Math.random()*.65)/aiIntelligence();
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
-      const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),skill=p.stats.shooting??70;return skill*.55+Math.min(gap,100)*.65-range*.15+(range<85?25:0);};
+      const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),skill=p.stats.shooting??70;return skill*.55+Math.min(gap,100)*.65*aiIntelligence()-range*.15+(range<85?25:0)+(Math.random()-.5)*Math.max(0,1.35-aiIntelligence())*22;};
       const receiver=away.filter(p=>p!==carrier).sort((a,b)=>value(b)-value(a))[0];
       if(d<310&&(shotClock<2||value(carrier)>65&&(!receiver||value(carrier)>=value(receiver)-8)))shoot(.65,carrier);
       else if(receiver&&value(receiver)>value(carrier)+8){const travel=clamp(distance(carrier,receiver)/820,.20,.42);launchBall(clamp(receiver.x+(receiver.passVx||0)*travel,58,902),clamp(receiver.y+(receiver.passVy||0)*travel,58,482),receiver,false);ball.userPass=true;ball.inboundPassSide='away';setMessage('THEY PASS!');}
@@ -1469,7 +1470,7 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
    if(seasonState.champion)seasonPanel.appendChild(managerCard('LEAGUE CHAMPION',seasonTeamByCode[seasonState.champion].city+' '+seasonTeamByCode[seasonState.champion].name));
 }else if(seasonState.view==='settings'){
   const h=document.createElement('h3');h.textContent='GAME SETTINGS';seasonPanel.appendChild(h);
-  const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});matchCard.append(quarterLabel,quarterSelect);seasonPanel.appendChild(matchCard);
+  const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});const difficultyLabel=document.createElement('label');difficultyLabel.textContent='DIFFICULTY';difficultyLabel.style.display='block';difficultyLabel.style.marginTop='12px';const difficultySelect=managerSelect(['easy','normal','hard'].map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)})),gameSettings.difficulty);difficultySelect.setAttribute('aria-label','Difficulty');difficultySelect.addEventListener('change',()=>{gameSettings.difficulty=difficultySelect.value;saveGameSettings();});matchCard.append(quarterLabel,quarterSelect,difficultyLabel,difficultySelect);seasonPanel.appendChild(matchCard);
   const audioCard=managerCard('AUDIO SETTINGS','Adjust the background music and basketball sound effects independently. Set either slider to 0 to mute it.');
   const addVolumeControl=(label,key)=>{const wrap=document.createElement('div');wrap.style.margin='12px 0';const line=document.createElement('div');line.style.display='flex';line.style.justifyContent='space-between';line.style.alignItems='center';line.style.gap='8px';const name=document.createElement('label');name.textContent=label;name.style.fontWeight='900';const value=document.createElement('strong');value.textContent=gameSettings[key]+'%';line.append(name,value);const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(gameSettings[key]);slider.style.width='100%';slider.setAttribute('aria-label',label+' volume');slider.addEventListener('input',()=>{gameSettings[key]=Number(slider.value);value.textContent=slider.value+'%';saveGameSettings();applyAudioSettings();if(key==='musicVolume'&&running&&gameSettings.musicVolume>0)startMusic();});wrap.append(line,slider);audioCard.appendChild(wrap);};
   addVolumeControl('MUSIC VOLUME','musicVolume');addVolumeControl('SOUND EFFECTS VOLUME','sfxVolume');seasonPanel.appendChild(audioCard);
