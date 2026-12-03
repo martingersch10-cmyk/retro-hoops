@@ -221,7 +221,7 @@ const controls = createControls(canvas,{
   onMove:(x,y)=>{move={x,y};},
   onPass:()=>{if(!running||paused)return; if(inbound&&inbound.side==='home'){passBall();return;} if(possession==='home')passBall();else attemptSteal();},
   canStartShot:()=>running&&!paused&&!inbound&&possession==='home'&&ball.owner?.side==='home'&&ball.flight<=0,
-  onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(possession==='home')shoot(power);else attemptBlock();},
+  onDribbleMove:kind=>performDribbleMove(kind),onShotWindow:()=>shotWindow(ball.owner),onShoot:(power)=>{if(!running||paused)return; if(ball.lastShotSide&&!ball.owner)attemptBlock();else if(possession==='home')shoot(power);else attemptBlock();},
   onSwitch:()=>{if(!running||paused||possession!=='away')return;switchDefender();}
 });
 controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);
@@ -408,6 +408,7 @@ function attemptSteal(){
   }else setMessage('GET CLOSER TO THE BALL!');
 }
 function attemptBlock(){
+  if(ball.lastShotSide&&!ball.owner&&!inbound&&controlled&&stealCooldown<=0){controlled.reboundJumpUntil=performance.now()+650;controlled.action='jump';controlled.actionUntil=controlled.reboundJumpUntil;stealCooldown=.85;setMessage('JUMP FOR REBOUND');return;}
   if(possession!=='away'||stealCooldown>0)return;
   const defender=controlled;
   if(!ball.shot||ball.flight<=0){setMessage('WAIT FOR THEIR SHOT — STAY CLOSE!');return;}
@@ -494,8 +495,8 @@ function updateBall(dt){
       beginInbound(side,ix,iy);
       return;
     }
-    const rebounder=nearest(home.concat(away),ball);
-    if(rebounder&&distance(rebounder,ball)<23&&ball.z<22){
+    const candidates=home.concat(away).filter(p=>{const jump=(p.reboundJumpUntil||0)>performance.now();return distance(p,ball)<(ball.lastShotSide?32:23)&&ball.z<(ball.lastShotSide?22+Math.max(0,(p.stats.height||78)-74)*1.5+(jump?14:0):22);});let rebounder=null;if(candidates.length){if(ball.lastShotSide){const weights=candidates.map(p=>Math.exp(((p.stats.height||78)-78)*.20+((p.stats.rebounding||70)-70)*.035+((p.stats.vertical||75)-75)*.018+((p.stats.strength||70)-70)*.012-distance(p,ball)*.055+((p.reboundJumpUntil||0)>performance.now() ? .75:0)));let roll=Math.random()*weights.reduce((a,b)=>a+b,0);rebounder=candidates.find((p,i)=>(roll-=weights[i])<=0)||candidates[0];}else rebounder=nearest(candidates,ball);}
+    if(rebounder){
       const reboundSide=rebounder.side;
       const offensiveRebound=reboundSide===ball.lastShotSide;
       if(ball.lastShotSide)gameStat(rebounder).reb++;ball.lastShotSide=null;lastAssistPass=null;
