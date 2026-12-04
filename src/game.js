@@ -1525,9 +1525,13 @@ function playHighlightReplay(){
 function crowdIntensity(fans,home,playoff,close,surge){
  return Math.min(.22,.025+Math.max(0,Math.min(1,fans))*.045+(home?.035:0)+(playoff?.04:0)+(close?.025:0)+(surge?.05:0));
 }
+function venueFanSupport(fixture){
+ const host=fixture&&seasonTeamByCode[fixture.home];
+ return host?franchiseMetrics(host).fans/100:0;
+}
 function startCrowd(){
  stopCrowd();if(practiceMode||!activeSeasonFixture||gameSettings.sfxVolume<=0||!ensureAudio())return;
- crowdFanLevel=franchiseMetrics().fans/100;crowdHome=activeSeasonFixture.home===homeTeam.short;crowdPlayoff=!!activeSeasonFixture.playoffKey;
+ crowdFanLevel=venueFanSupport(activeSeasonFixture);crowdHome=activeSeasonFixture.home===homeTeam.short;crowdPlayoff=!!activeSeasonFixture.playoffKey;
  try{const buffer=audioContext.createBuffer(1,audioContext.sampleRate*2,audioContext.sampleRate),data=buffer.getChannelData(0);let noise=0;
  for(let i=0;i<data.length;i++){noise=.88*noise+.12*(Math.random()*2-1);data[i]=noise*2.5;}
  const source=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();
@@ -2641,7 +2645,7 @@ function franchiseLongTermFanLoyalty(team){
  const retained=team.roster.reduce((total,name)=>total+Math.min(3,veteranTradeImpact(team,name).fans*.5),0);
  return clamp(loyalty+Math.min(10,retained),-20,30);
 }
-function franchiseMetrics(){const players=home.concat(benchPlayers),rating=Math.round(players.reduce((sum,p)=>sum+playerOverall(p),0)/Math.max(1,players.length)),morale=Math.round(players.reduce((sum,p)=>sum+(p.stats.morale??75),0)/Math.max(1,players.length)),record=seasonState.standings[homeTeam.short]||{w:0,l:0},games=record.w+record.l,winRate=games?record.w/games:.5,expectation=franchiseFanExpectation(homeTeam),relative=games?(winRate-expectation.target)*Math.min(1,games/5):0,loyalty=franchiseLongTermFanLoyalty(homeTeam),fans=clamp(Math.round(65+loyalty+relative*55*(relative<0&&loyalty>0?.8:1)+(morale-75)*.18-fanTradePenalty(homeTeam)+(seasonState.champion===homeTeam.short?8:(seasonState.eastFinal?.winner===homeTeam.short||seasonState.westFinal?.winner===homeTeam.short)?4:Object.values(seasonState.playoffSeeds||{}).some(list=>list.includes(homeTeam.short))?2:0)),0,100);return {rating,morale,fans,expectation};}
+function franchiseMetrics(team=homeTeam){const players=team===homeTeam?home.concat(benchPlayers):team.roster.map((name,i)=>({stats:leaguePlayerProfile(name,i)})),rating=Math.round(players.reduce((sum,p)=>sum+playerOverall(p),0)/Math.max(1,players.length)),morale=Math.round(players.reduce((sum,p)=>sum+(p.stats.morale??75),0)/Math.max(1,players.length)),record=seasonState.standings[team.short]||{w:0,l:0},games=record.w+record.l,winRate=games?record.w/games:.5,expectation=franchiseFanExpectation(team),relative=games?(winRate-expectation.target)*Math.min(1,games/5):0,loyalty=franchiseLongTermFanLoyalty(team),fans=clamp(Math.round(65+loyalty+relative*55*(relative<0&&loyalty>0?.8:1)+(morale-75)*.18-fanTradePenalty(team)+(seasonState.champion===team.short?8:(seasonState.eastFinal?.winner===team.short||seasonState.westFinal?.winner===team.short)?4:Object.values(seasonState.playoffSeeds||{}).some(list=>list.includes(team.short))?2:0)),0,100);return {rating,morale,fans,expectation};}
 function renderDashboard(){
  document.body.classList.add('dashboard-active');
  const game=nextFranchiseGame(),metrics=franchiseMetrics(),conf=seasonState.dashboardConference||(homeTeam.conference||'Eastern');
