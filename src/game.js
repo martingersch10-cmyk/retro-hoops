@@ -2742,10 +2742,26 @@ function rosterPortrait(player,index){
 }
 function playerProfileOverall(a){return Math.round((a.shooting+a.finishing+a.passing+a.rebounding+a.defense+a.strength)/6);}
 function developmentRatings(stats){const result={};for(const k of ['shooting','finishing','passing','rebounding','defense','strength','speed','vertical','threePoint','midrange','dribbling','stealing','blocking','freeThrow'])if(Number.isFinite(stats?.[k]))result[k]=stats[k];return result;}
-function developmentSnapshot(){const result={};for(const team of TEAMS)for(const [i,name] of team.roster.entries()){const p=team===homeTeam?activePlayerByName(name)?.stats:null;result[name]=developmentRatings(p||leaguePlayerProfile(name,i));}return result;}
+function developmentSnapshot(){
+ const result={},counts=new Map();
+ for(const team of TEAMS)for(const name of team.roster)counts.set(name,(counts.get(name)||0)+1);
+ for(const team of TEAMS)for(const [i,name] of team.roster.entries()){
+  const p=team===homeTeam?activePlayerByName(name)?.stats:null;
+  const key=counts.get(name)>1?JSON.stringify([team.short,name]):name;
+  result[key]=developmentRatings(p||leaguePlayerProfile(name,i));
+ }
+ return result;
+}
+function developmentBaseline(snapshot,team,name){
+ if(!snapshot)return undefined;
+ const exact=snapshot[JSON.stringify([team.short,name])];
+ if(exact)return exact;
+ // Older snapshots could overwrite one of two players with the same name.
+ return TEAMS.filter(t=>t.roster.includes(name)).length>1?undefined:snapshot[name];
+}
 function developmentDelta(current,before,key){return Number.isFinite(current?.[key])&&Number.isFinite(before?.[key])?Math.round((current[key]-before[key])*10)/10:null;}
 function developmentChangesCard(player){
- const history=managerData.developmentTracking||{},start=history.seasonStart?.[player.name],offBefore=history.offseasonBefore?.[player.name],offAfter=history.offseasonAfter?.[player.name];
+ const history=managerData.developmentTracking||{},baseline=snapshot=>developmentBaseline(snapshot,homeTeam,player.name),start=baseline(history.seasonStart),offBefore=baseline(history.offseasonBefore),offAfter=baseline(history.offseasonAfter);
  const card=managerCard('ATTRIBUTE DEVELOPMENT','Changes since season start / previous offseason. — means no historical baseline.');
  const table=document.createElement('table');table.style.cssText='width:100%;font-size:12px;text-align:right';
  const fmt=v=>v===null?'—':v>0?'+'+v:String(v);
