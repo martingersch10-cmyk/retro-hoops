@@ -51,7 +51,7 @@ export function runTests(){
   skip.listeners.click[0]();check(cancelled===19&&!has(seasonPanel,'SKIP CELEBRATION')&&has(seasonPanel,'CHAMPIONSHIP TROPHY'),'skip clears all animation and keeps trophy visible');
   check(clock.size===0,'skip cancels pending timers');
   delete managerData.trophyCelebrationKey;seasonPanel.replaceChildren();renderTrophyCelebration(seasonPanel,homeTeam);
-  runTimer(2000);runTimer(3200);check(cancelled===38&&!has(seasonPanel,'SKIP CELEBRATION')&&clock.size===0,'natural finish clears skip and animation');
+  check(![...clock.values()].some(t=>t.ms===1200),'the finish timer is not queued before Skip is enabled');runTimer(2000);runTimer(1200);check(cancelled===38&&!has(seasonPanel,'SKIP CELEBRATION')&&clock.size===0,'natural finish clears skip and animation');
   delete managerData.trophyCelebrationKey;window.matchMedia=()=>({matches:true});seasonPanel.replaceChildren();renderTrophyCelebration(seasonPanel,homeTeam);
   check(has(seasonPanel,'CHAMPIONSHIP TROPHY')&&!has(seasonPanel,'SKIP CELEBRATION')&&clock.size===0,'reduced motion static trophy and no timer');
  }finally{globalThis.setTimeout=oldTimeout;globalThis.clearTimeout=oldClear;}
