@@ -59,20 +59,20 @@ export function createControls(canvas, handlers) {
   pass.setAttribute('aria-label', 'Pass the ball');
   let passGesture=null;
   pass.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(pass.classList.contains('steal-action')){handlers.onPass();return;}passGesture={id:e.pointerId,x:e.clientX,y:e.clientY};pass.setPointerCapture(e.pointerId);});
-  pass.addEventListener('pointerup',e=>{if(!passGesture||passGesture.id!==e.pointerId)return;const dx=e.clientX-passGesture.x,dy=e.clientY-passGesture.y;passGesture=null;if(pass.classList.contains('steal-action'))return;handlers.onPass(Math.abs(dy)>Math.max(18,Math.abs(dx))?(dy<0?'lob':'bounce'):'chest');});
+  pass.addEventListener('pointerup',e=>{if(!passGesture||passGesture.id!==e.pointerId)return;const dx=e.clientX-passGesture.x,dy=e.clientY-passGesture.y;passGesture=null;if(pass.classList.contains('steal-action'))return;const jumpPass=shotStart!==null&&performance.now()-shotStart>=150;if(shotStart!==null)clearShot();handlers.onPass(Math.abs(dy)>Math.max(18,Math.abs(dx))?(dy<0?'lob':'bounce'):'chest',jumpPass);});
   pass.addEventListener('pointercancel',()=>passGesture=null);pass.addEventListener('lostpointercapture',()=>passGesture=null);
   const shoot = document.createElement('button');
   shoot.type = 'button'; shoot.className = 'game-action shoot-action';
   shoot.innerHTML = '<span class="action-icon">●</span><span>SHOOT</span>';
   shoot.setAttribute('aria-label', 'Shoot the ball');
-  const meter=document.createElement('div');meter.style.cssText='display:none;position:absolute;bottom:100%;right:0;width:150px;height:12px;background:#475569;border:2px solid white;pointer-events:none';const zone=document.createElement('div'),needle=document.createElement('div');zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;height:100%;width:3px;background:white';meter.append(zone,needle);actions.append(meter);let shotStart=null,shotRAF,shotPointer=null;const position=()=>Math.min(1,(performance.now()-shotStart)/1000);function clearShot(){cancelAnimationFrame(shotRAF);shotStart=null;shotPointer=null;meter.style.display='none';}function tick(){if(shotStart===null)return;if(handlers.canStartShot&&!handlers.canStartShot()){clearShot();return;}const w=handlers.onShotWindow?.()||.2;zone.style.left=(50-w*50)+'%';zone.style.width=w*100+'%';needle.style.left=position()*100+'%';shotRAF=requestAnimationFrame(tick);}shoot.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(shoot.classList.contains('block-action')||(handlers.canStartShot&&!handlers.canStartShot())){clearShot();handlers.onShoot(.72);return;}clearShot();shotStart=performance.now();shotPointer=e.pointerId;shoot.setPointerCapture(e.pointerId);meter.style.display='block';tick();});shoot.addEventListener('pointerup',e=>{if(shotStart===null||e.pointerId!==shotPointer)return;const duration=performance.now()-shotStart,p=position();clearShot();if(!handlers.canStartShot||handlers.canStartShot()){if(duration<150)handlers.onPumpFake?.();else handlers.onShoot(p);}});shoot.addEventListener('pointercancel',clearShot);
+  const meter=document.createElement('div');meter.style.cssText='display:none;position:absolute;bottom:100%;right:0;width:150px;height:12px;background:#475569;border:2px solid white;pointer-events:none';const zone=document.createElement('div'),needle=document.createElement('div');zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;height:100%;width:3px;background:white';meter.append(zone,needle);actions.append(meter);let shotStart=null,shotRAF,shotPointer=null,shotDuration=1000;const position=()=>Math.min(1,(performance.now()-shotStart)/shotDuration);function clearShot(){cancelAnimationFrame(shotRAF);shotStart=null;shotPointer=null;meter.style.display='none';}function tick(){if(shotStart===null)return;if(handlers.canStartShot&&!handlers.canStartShot()){clearShot();return;}const w=handlers.onShotWindow?.()||.2;zone.style.left=(50-w*50)+'%';zone.style.width=w*100+'%';needle.style.left=position()*100+'%';shotRAF=requestAnimationFrame(tick);}shoot.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(shoot.classList.contains('block-action')||(handlers.canStartShot&&!handlers.canStartShot())){clearShot();handlers.onShoot(.72);return;}clearShot();shotStart=performance.now();shotDuration=Math.max(600,Math.min(1500,handlers.onShotDuration?.()||1000));shotPointer=e.pointerId;shoot.setPointerCapture(e.pointerId);meter.style.display='block';tick();});shoot.addEventListener('pointerup',e=>{if(shotStart===null||e.pointerId!==shotPointer)return;const duration=performance.now()-shotStart,p=position();clearShot();if(!handlers.canStartShot||handlers.canStartShot()){if(duration<150)handlers.onPumpFake?.();else handlers.onShoot(p);}});shoot.addEventListener('pointercancel',clearShot);
   const dribblePad=document.createElement('button');dribblePad.type='button';dribblePad.className='game-action';dribblePad.style.cssText='background:#34536b;width:58px;height:58px;touch-action:none';dribblePad.textContent='DRIBBLE';dribblePad.setAttribute('aria-label','Swipe sideways for crossover, up for spin, down for stepback');let gesture=null;dribblePad.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();gesture={id:e.pointerId,x:e.clientX,y:e.clientY};dribblePad.setPointerCapture(e.pointerId);});dribblePad.addEventListener('pointerup',e=>{if(!gesture||gesture.id!==e.pointerId)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;gesture=null;if(Math.hypot(dx,dy)<18)return;handlers.onDribbleMove?.(Math.abs(dx)>Math.abs(dy)?'crossover':dy<0?'spin':'stepback');});dribblePad.addEventListener('pointercancel',()=>gesture=null);
   const switchButton = document.createElement('button');
   switchButton.type = 'button'; switchButton.className = 'game-action switch-action';
   switchButton.innerHTML = '<span class="action-icon">⇄</span><span>SWITCH</span>';
   switchButton.setAttribute('aria-label', 'Switch to the defender nearest the ball');
   switchButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (handlers.onSwitch) handlers.onSwitch(); });
-  actions.append(dribblePad,shoot, pass, switchButton);
+  dribblePad.dataset.control='dribble';shoot.dataset.control='shoot';pass.dataset.control='pass';switchButton.dataset.control='switch';actions.append(dribblePad,shoot, pass, switchButton);
   function setInboundMode(active) {dribblePad.style.display=active||shoot.classList.contains('block-action')?'none':'flex';
     if(active)clearShot();
     shoot.style.display = active ? 'none' : 'flex';
@@ -97,7 +97,18 @@ export function createControls(canvas, handlers) {
     actions.style.left = actionSide === 'left' ? '16px' : 'auto';
     actions.style.right = actionSide === 'right' ? '16px' : 'auto';
   }
-  try { const saved=JSON.parse(localStorage.getItem('retro-hoops-settings-v1')||'{}'); setLayout(saved.joystickSide,saved.actionSide); } catch(e) { setLayout(); }
+  function setButtonPositions(positions={}){
+    for(const btn of [dribblePad,shoot,pass,switchButton]){
+      const p=positions?.[btn.dataset.control];
+      if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
+        btn.style.setProperty('position','fixed');btn.style.setProperty('left',Math.max(5,Math.min(95,p.x))+'vw');btn.style.setProperty('top',Math.max(10,Math.min(90,p.y))+'dvh');btn.style.setProperty('translate','-50% -50%');btn.style.setProperty('margin','0');btn.style.setProperty('z-index','8');
+      }else for(const k of ['position','left','top','translate','margin','z-index'])btn.style.removeProperty(k);
+    }
+    const p=positions?.shoot;
+    if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)){meter.style.position='fixed';meter.style.left=Math.max(2,Math.min(75,p.x-10))+'vw';meter.style.top=Math.max(0,p.y-14)+'dvh';meter.style.right='auto';meter.style.bottom='auto';}
+    else{meter.style.position='absolute';meter.style.left='auto';meter.style.top='auto';meter.style.right='0';meter.style.bottom='100%';}
+  }
+  try { const saved=JSON.parse(localStorage.getItem('retro-hoops-settings-v1')||'{}'); setLayout(saved.joystickSide,saved.actionSide);setButtonPositions(saved.buttonPositions); } catch(e) { setLayout(); }
 
   const style = document.createElement('style');
   style.textContent = `
@@ -115,5 +126,5 @@ export function createControls(canvas, handlers) {
     @media(orientation:landscape) and (max-height:600px){.joystick{left:calc(max(10px,env(safe-area-inset-left)) + 38px)!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 38px)!important}.joystick[data-side=right]{left:auto!important;right:calc(max(10px,env(safe-area-inset-right)) + 38px)!important}.game-actions{bottom:9px!important;gap:6px!important}.game-action{width:clamp(52px,13dvh,68px)!important;height:clamp(52px,13dvh,68px)!important;font-size:9px!important}.shoot-action{width:clamp(58px,15dvh,76px)!important;height:clamp(58px,15dvh,76px)!important}.switch-action{width:clamp(48px,12dvh,62px)!important;height:clamp(48px,12dvh,62px)!important}.joystick{bottom:9px!important;width:clamp(64px,16dvh,84px)!important;height:clamp(64px,16dvh,84px)!important}}
   `;
   document.head.appendChild(style);
-  return { getVector: () => vector, reset: resetStick, setLayout, setActionsVisible: visible => { if(!visible){clearShot();passGesture=null;}actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
+  return { getVector: () => vector, reset: resetStick, setLayout, setButtonPositions, setActionsVisible: visible => { if(!visible){clearShot();passGesture=null;}actions.style.display = visible ? 'flex' : 'none'; }, setActionMode, setInboundMode };
 }
