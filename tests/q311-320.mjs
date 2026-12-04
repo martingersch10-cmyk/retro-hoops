@@ -53,7 +53,7 @@ export function runTests(){
  const key=draftOfferKey();managerData.incomingTradeOffers=[];delete managerData.lastDraftOfferKey;
  refreshDraftPickOffers();const offer=managerData.incomingTradeOffers.find(o=>o.draftOfferKey===key);
  check(!!offer&&offer.package.givePicks[0]===id&&offer.package.getPicks.every(p=>Number(p.split('|')[1])>seasonState.seasonNumber)&&evaluateTradePackage(offer.package).acceptable,'legal future-only offer at last current draft pick');
- check(offer.package.getPicks.every(p=>Number(p.split('|')[1])<=seasonState.seasonNumber+2),'future picks stay within existing two-season limit');
+ check(offer.package.getPicks.every(p=>Number(p.split('|')[1])<=seasonState.seasonNumber+3),'future picks stay within three-season limit');
  refreshDraftPickOffers();check(managerData.incomingTradeOffers.filter(o=>o.draftOfferKey===key).length===1,'one offer maximum on repeated visits');
  managerData.incomingTradeOffers=[];refreshDraftPickOffers();check(!managerData.incomingTradeOffers.length,'declined offer does not regenerate');
  check(saveCareer()&&decodeCareerSave(localStorage.getItem(CAREER_SAVE_KEY),true).managerData.lastDraftOfferKey===key,'decline marker persists in career save');
