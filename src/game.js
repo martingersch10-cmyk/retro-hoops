@@ -243,6 +243,18 @@ function franchiseJerseyNumbers(team){
 }
 function franchiseJerseyNumber(team,name){return franchiseJerseyNumbers(team)[name];}
 function refreshFranchiseJerseys(){home.concat(benchPlayers).forEach(p=>{p.number=franchiseJerseyNumber(homeTeam,p.name);});away.forEach(p=>{p.number=franchiseJerseyNumber(awayTeam,p.name);});}
+function availableJerseyNumbers(team,name){
+ if(!team.roster.includes(name))return [];
+ const assigned=franchiseJerseyNumbers(team);
+ const blocked=new Set((managerData.retiredJerseys?.[team.short]||[]).map(e=>e.number));
+ for(const other of team.roster)if(other!==name)blocked.add(assigned[other]);
+ return Array.from({length:100},(_,i)=>i).filter(n=>!blocked.has(n));
+}
+function changeFranchiseJersey(name,number){
+ if(running||!Number.isInteger(number)||!availableJerseyNumbers(homeTeam,name).includes(number))return false;
+ franchiseJerseyNumbers(homeTeam)[name]=number;
+ refreshFranchiseJerseys();saveCareer();return true;
+}
 function retireFranchiseJersey(player){
  if(running||player.team!==homeTeam.short||!Number.isInteger(player.jerseyNumber))return false;
  const all=managerData.retiredJerseys||(managerData.retiredJerseys={});
@@ -2310,8 +2322,16 @@ function renderRosterProfile(player,index){
  seasonPanel.replaceChildren();
  const a=player.stats,contract=defaultContract(player.name,a.salary),profile=document.createElement('section');profile.className='roster-profile';
  const back=seasonButton('← BACK TO ROSTER',()=>renderSeasonPanel());profile.appendChild(back);
- const hero=document.createElement('div');hero.className='roster-profile-hero';const portrait=document.createElement('img');portrait.src=rosterPortrait(player,index);portrait.alt=player.name+' portrait';const identity=document.createElement('div');identity.className='roster-profile-identity';identity.innerHTML='<span>PLAYER PROFILE</span><h2></h2><strong></strong>';identity.querySelector('h2').textContent=player.name;identity.querySelector('strong').textContent=(player.position||'RESERVE')+' · '+playerProfileOverall(a)+' OVR';hero.append(portrait,identity);profile.appendChild(hero);
+ const hero=document.createElement('div');hero.className='roster-profile-hero';const portrait=document.createElement('img');portrait.src=rosterPortrait(player,index);portrait.alt=player.name+' portrait';const identity=document.createElement('div');identity.className='roster-profile-identity';identity.innerHTML='<span>PLAYER PROFILE</span><h2></h2><strong></strong>';identity.querySelector('h2').textContent=player.name;identity.querySelector('strong').textContent='#'+player.number+' · '+(player.position||'RESERVE')+' · '+playerProfileOverall(a)+' OVR';hero.append(portrait,identity);profile.appendChild(hero);
  const summary=document.createElement('div');summary.className='roster-profile-summary';[['AGE',a.age+' YEARS'],['SALARY','$'+contract.salary.toLocaleString()+'/YR'],['CONTRACT',contract.years+' YEARS LEFT'],['POTENTIAL',fixedPlayerPotential(player.name,a)+' / 99']].forEach(([label,value])=>{const item=document.createElement('div');item.innerHTML='<small>'+label+'</small><b></b>';item.querySelector('b').textContent=value;summary.appendChild(item);});profile.appendChild(summary);
+ if(!running){
+  const jerseyCard=managerCard('JERSEY NUMBER · #'+player.number,'Choose any unused, non-retired number from 0 to 99.');
+  const numbers=availableJerseyNumbers(homeTeam,player.name);
+  const numberSelect=managerSelect(numbers.map(n=>({value:String(n),label:'#'+n})),String(player.number));
+  jerseyCard.appendChild(numberSelect);
+  jerseyCard.appendChild(seasonButton('CHANGE JERSEY NUMBER',()=>{if(changeFranchiseJersey(player.name,Number(numberSelect.value)))renderRosterProfile(player,index);},numbers.length<2));
+  profile.appendChild(jerseyCard);
+ }
  const season=seasonState.playerStats[homeTeam.short+'-'+index]||{};const avg=k=>season.gp?((season[k]||0)/season.gp).toFixed(1):'—';const pct=(m,a)=>season[a]?((season[m]||0)*100/season[a]).toFixed(1)+'%':'—';
  const groups=[['SEASON STATISTICS',[['PPG',avg('pts')],['RPG',avg('reb')],['APG',avg('ast')],['SPG',avg('stl')],['BPG',avg('blk')],['MPG',avg('min')],['FG%',pct('fgm','fga')],['3PT%',pct('tpm','tpa')],['FT%',pct('ftm','fta')]]],['BASKETBALL SKILLS',[['SHOOTING',a.shooting],['FINISHING',a.finishing],['PASSING',a.passing],['REBOUNDING',a.rebounding],['DEFENSE',a.defense]]],['PHYSICAL ATTRIBUTES',[['HEIGHT',Math.floor(a.height/12)+"' "+(a.height%12)+'"'],['STRENGTH',a.strength],['SPEED',a.speed],['VERTICAL',a.vertical],['STAMINA',Math.round(a.stamina)+'%'],['CONDITION',Math.round(a.condition)+'%']]]];
  groups.forEach(([title,items])=>{const group=document.createElement('div');group.className='roster-stat-group';const h=document.createElement('h3');h.textContent=title;group.appendChild(h);const grid=document.createElement('div');grid.className='roster-stat-grid';items.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='roster-stat';const name=document.createElement('span');name.textContent=label;const val=document.createElement('b');val.textContent=value;cell.append(name,val);if(typeof value==='number'){const meter=document.createElement('i');meter.style.width=Math.max(0,Math.min(100,value))+'%';cell.appendChild(meter);}grid.appendChild(cell);});group.appendChild(grid);profile.appendChild(group);});
