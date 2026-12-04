@@ -261,6 +261,12 @@ function switchDefender(){
 }
 let lastAssistPass=null;
 function gameStat(p){return p.gameBox||(p.gameBox={pts:0,reb:0,ast:0});}
+function addGameStat(p,key,amount=1){if(p){const b=gameStat(p);b[key]=(b[key]||0)+amount;}}
+function recordFieldGoal(p,points,made){
+ if(!p)return;
+ addGameStat(p,'fga');if(points===3)addGameStat(p,'tpa');
+ if(made){addGameStat(p,'fgm');if(points===3)addGameStat(p,'tpm');}
+}
 function givePossession(side,player=null){
  if(side!==possession)offeredPlayKey='';
   const possessionChanged=side!==possession;
@@ -408,7 +414,7 @@ function shoot(power=.7, shooter=ball.owner){
   if(!shooter||ball.owner!==shooter||ball.flight>0)return;
   const hoop=hoopFor(shooter.side),d=distance(shooter,hoop);const defender=nearest(teamFor(opponent(shooter.side)),shooter);if(defender&&distance(defender,shooter)<35&&Math.random()<.045){callPersonalFoul(defender,shooter,'SHOOTING FOUL',d>224?3:2);return;}
   const move=shooter.side==='away'?opponentFinish(shooter,hoop,defender):finishingMove(shooter);const timed=shooter.side==='home',window=shotWindow(shooter),error=Math.abs(power-.5),quality=timed?clamp(1-error/(window/2),0,1):.65;const accuracy=clamp(.40-d/1250+(shooter.stats.shooting||70)*.003+quality*.40-contestPressure(shooter)*.28+(move==='dunk' ? .12:move==='layup' ? .08:0)-(timed&&error>window/2 ? .22:0)+((shooter.stats.morale??75)-75)*.0008,.05,.97);
-  const venueHome=activeSeasonFixture?.home||homeTeam.short;const shooterTeam=shooter.side==='away'?awayTeam.short:homeTeam.short;const made=Math.random()<Math.min(1,accuracy+(shooterTeam===venueHome ? .005:0));
+  const made=Math.random()<accuracy;
   const target={x:hoop.x+(made?0:(Math.random()-.5)*115),y:hoop.y+(made?0:(Math.random()-.5)*85)};
   // Match the scoring radius to the three-point arc drawn on the court (224 units).
   const points=d>224?3:2;
@@ -431,8 +437,8 @@ function launchBall(x,y,target,isShot,points=2,made=false){
   ball.scoutShot=null;ball.aiShotPressure=0;ball.aiOop=false;ball.userPass=false;ball.passKind='chest';ball.inboundPassSide=null;ball.target=target;ball.shot=isShot;ball.aiBlockChecked=false;ball.points=points;ball.made=made;ball.z=0;
 }
 let teamFouls={home:0,away:0};
-function openFreeThrowScreen(p,shots){paused=true;const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:monospace';panel.innerHTML='<h2>FREE THROW</h2><svg viewBox="0 0 320 220" style="width:min(80vw,420px)"><rect width="320" height="220" fill="#18283d"/><rect x="55" y="18" width="210" height="112" fill="#e5e7eb" stroke="#64748b" stroke-width="5"/><rect x="125" y="68" width="70" height="48" fill="none" stroke="#334155" stroke-width="4"/><path d="M116 119 L132 179 L188 179 L204 119 M138 122 L150 179 M182 122 L170 179 M120 140 L195 140 M126 159 L190 159" fill="none" stroke="white" stroke-width="3"/><ellipse cx="160" cy="119" rx="44" ry="10" fill="none" stroke="#f97316" stroke-width="6"/></svg>';const label=document.createElement('div'),meter=document.createElement('div'),zone=document.createElement('div'),needle=document.createElement('div'),btn=document.createElement('button');meter.style.cssText='position:relative;width:min(80vw,360px);height:24px;background:#475569';zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;width:4px;height:100%;background:white';meter.append(zone,needle);btn.textContent='RELEASE SHOT';btn.style.cssText='padding:18px 32px;font-size:20px';panel.append(label,meter,btn);document.body.append(panel);let n=0,made=0,pos=0,start=performance.now(),raf;btn.disabled=true;const venue=activeSeasonFixture?.home||homeTeam.short;const width=clamp(.10+(p.stats.shooting||70)*.002+(p.stats.stamina??100)*.0005+((p.stats.morale??75)-75)*.001+(venue===homeTeam.short ? .05:0)-(currentQuarter===4&&Math.abs(homeScore-awayScore)<=5 ? .04:0),.08,.45);zone.style.left=(50-width*50)+'%';zone.style.width=width*100+'%';function tick(now){pos=1-Math.abs(((now-start)/650)%2-1);needle.style.left=pos*100+'%';btn.disabled=false;raf=requestAnimationFrame(tick);}function refresh(){label.textContent=p.name+' · SHOT '+(n+1)+' / '+shots+' · MADE '+made;}refresh();raf=requestAnimationFrame(tick);btn.onclick=()=>{if(btn.disabled)return;if(Math.abs(pos-.5)<=width/2){made++;homeScore++;gameStat(p).pts++;ui.home.textContent=homeScore;}n++;if(n>=shots){cancelAnimationFrame(raf);panel.remove();paused=false;beginInbound('away',p.x,p.y,true);setMessage('FREE THROWS · '+made+'/'+shots);}else{btn.disabled=true;pos=0;needle.style.left='0%';start=performance.now();refresh();}};}
-function callPersonalFoul(defender,victim,type,shots=0){if(!defender||!victim||inbound)return;const side=defender.side;const box=gameStat(defender);box.fouls=(box.fouls||0)+1;teamFouls[side]++;if(shots&&victim.side==='home'){openFreeThrowScreen(victim,shots);return;}let made=0;const venue=activeSeasonFixture?.home||homeTeam.short;const team=victim.side==='home'?homeTeam.short:awayTeam.short;for(let i=0;i<shots;i++){if(Math.random()<clamp(.45+(victim.stats.shooting||70)*.004+(team===venue ? .05:0),.35,.98))made++;}if(shots){gameStat(victim).pts+=made;if(victim.side==='home')homeScore+=made;else awayScore+=made;ui.home.textContent=homeScore;ui.away.textContent=awayScore;}beginInbound(shots?opponent(victim.side):victim.side,victim.x,victim.y,!!shots);setMessage(type+' · '+defender.name+' · '+box.fouls+' PF'+(shots?' · FREE THROWS '+made+'/'+shots:'')+(box.fouls>=6?' · FOUL LIMIT REACHED':''));}
+function openFreeThrowScreen(p,shots){paused=true;const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:monospace';panel.innerHTML='<h2>FREE THROW</h2><svg viewBox="0 0 320 220" style="width:min(80vw,420px)"><rect width="320" height="220" fill="#18283d"/><rect x="55" y="18" width="210" height="112" fill="#e5e7eb" stroke="#64748b" stroke-width="5"/><rect x="125" y="68" width="70" height="48" fill="none" stroke="#334155" stroke-width="4"/><path d="M116 119 L132 179 L188 179 L204 119 M138 122 L150 179 M182 122 L170 179 M120 140 L195 140 M126 159 L190 159" fill="none" stroke="white" stroke-width="3"/><ellipse cx="160" cy="119" rx="44" ry="10" fill="none" stroke="#f97316" stroke-width="6"/></svg>';const label=document.createElement('div'),meter=document.createElement('div'),zone=document.createElement('div'),needle=document.createElement('div'),btn=document.createElement('button');meter.style.cssText='position:relative;width:min(80vw,360px);height:24px;background:#475569';zone.style.cssText='position:absolute;height:100%;background:#22c55e';needle.style.cssText='position:absolute;width:4px;height:100%;background:white';meter.append(zone,needle);btn.textContent='RELEASE SHOT';btn.style.cssText='padding:18px 32px;font-size:20px';panel.append(label,meter,btn);document.body.append(panel);let n=0,made=0,pos=0,start=performance.now(),raf;btn.disabled=true;const width=clamp(.10+(p.stats.shooting||70)*.002+(p.stats.stamina??100)*.0005+((p.stats.morale??75)-75)*.001-(currentQuarter===4&&Math.abs(homeScore-awayScore)<=5 ? .04:0),.08,.45);zone.style.left=(50-width*50)+'%';zone.style.width=width*100+'%';function tick(now){pos=1-Math.abs(((now-start)/650)%2-1);needle.style.left=pos*100+'%';btn.disabled=false;raf=requestAnimationFrame(tick);}function refresh(){label.textContent=p.name+' · SHOT '+(n+1)+' / '+shots+' · MADE '+made;}refresh();raf=requestAnimationFrame(tick);btn.onclick=()=>{if(btn.disabled)return;addGameStat(p,'fta');if(Math.abs(pos-.5)<=width/2){made++;homeScore++;gameStat(p).pts++;addGameStat(p,'ftm');ui.home.textContent=homeScore;}n++;if(n>=shots){cancelAnimationFrame(raf);panel.remove();paused=false;beginInbound('away',p.x,p.y,true);setMessage('FREE THROWS · '+made+'/'+shots);}else{btn.disabled=true;pos=0;needle.style.left='0%';start=performance.now();refresh();}};}
+function callPersonalFoul(defender,victim,type,shots=0){if(!defender||!victim||inbound)return;const side=defender.side;const box=gameStat(defender);box.fouls=(box.fouls||0)+1;teamFouls[side]++;if(shots&&victim.side==='home'){openFreeThrowScreen(victim,shots);return;}let made=0;for(let i=0;i<shots;i++){if(Math.random()<clamp(.45+(victim.stats.shooting||70)*.004,.35,.98))made++;}if(shots){gameStat(victim).pts+=made;addGameStat(victim,'fta',shots);addGameStat(victim,'ftm',made);if(victim.side==='home')homeScore+=made;else awayScore+=made;ui.home.textContent=homeScore;ui.away.textContent=awayScore;}beginInbound(shots?opponent(victim.side):victim.side,victim.x,victim.y,!!shots);setMessage(type+' · '+defender.name+' · '+box.fouls+' PF'+(shots?' · FREE THROWS '+made+'/'+shots:'')+(box.fouls>=6?' · FOUL LIMIT REACHED':''));}
 function attemptSteal(){
   if(possession!=='away'||!ball.owner||inbound||!controlled)return;
   const defender=controlled,carrier=ball.owner,now=performance.now();
@@ -445,7 +451,7 @@ function attemptSteal(){
   const phase=(now/115)%Math.PI,timing=Math.abs(Math.sin(phase));
   const chance=clamp(.24+(43-d)*.005+(defense-dribble)*.006+((defender.stats.stamina??100)-(carrier.stats.stamina??100))*.002+timing*.16-(recent.length-1)*.04,.05,.78);
   defender.stats.stamina=Math.max(0,(defender.stats.stamina??100)-1.5);
-  if(Math.random()<chance){givePossession('home',defender);playSfx('steal');setMessage('STEAL! GREAT DEFENSE!');}
+  if(Math.random()<chance){addGameStat(defender,'stl');addGameStat(carrier,'tov');givePossession('home',defender);playSfx('steal');setMessage('STEAL! GREAT DEFENSE!');}
   else if(Math.random()<clamp(.12+(recent.length-1)*.12+(1-timing)*.12,.12,.65))callPersonalFoul(defender,carrier,'REACH-IN');
   else{defender.stealRecoveryUntil=now+450;setMessage('MISSED STEAL — RECOVER!');}
 }
@@ -464,7 +470,7 @@ function attemptBlock(){
   const reach=38+(height-78)*2+(vertical-75)*.45;
   const chance=clamp(.12+(height-(shooter.stats.height??78))*.022+(vertical-75)*.004+(skill-70)*.005+(68-d)*.003+timing*.25,.02,.85);
   if(progress<.5&&ball.z<=reach&&Math.random()<chance){
-      gameStat(defender).blk=(gameStat(defender).blk||0)+1;
+      gameStat(defender).blk=(gameStat(defender).blk||0)+1;recordFieldGoal(shooter,ball.points,false);
       ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;
       ball.x=clamp(ball.x+(Math.random()-.5)*90,55,905);
       ball.y=clamp(ball.y+(Math.random()-.5)*80,55,485);
@@ -492,7 +498,7 @@ function opponentChallenge(p,dt){
   if(Math.random()>=dt*.45*opponentRisk(d)*exposed*(1-gap/45)*(shotClock<4?.35:1))return false;
   d.aiChallengePeriod=currentQuarter;d.nextAIChallenge=elapsed+2.5;
   const chance=clamp(.18+(skill-handle)*.008+(34-gap)*.008,.05,.65);
-  if(Math.random()<chance){gameStat(d).stl=(gameStat(d).stl||0)+1;givePossession('away',d);setMessage('OPPONENT STEAL');return true;}
+  if(Math.random()<chance){gameStat(d).stl=(gameStat(d).stl||0)+1;addGameStat(p,'tov');givePossession('away',d);setMessage('OPPONENT STEAL');return true;}
   if(Math.random()<.18*opponentRisk(d)*(shotClock<4?.25:1)){callPersonalFoul(d,p,'REACH-IN',teamFouls.away>=4?2:0);return true;}
   return false;
 }
@@ -502,6 +508,7 @@ function updateBall(dt){
     ball.x=ball.owner.x;ball.y=ball.owner.y-18;ball.z=0;
     if(ball.owner.x<58||ball.owner.x>902||ball.owner.y<58||ball.owner.y>482){
       const side=opponent(ball.owner.side);
+      addGameStat(ball.owner,'tov');
       beginInbound(side,clamp(ball.owner.x,58,902),clamp(ball.owner.y,58,482));
       return;
     }
@@ -521,10 +528,10 @@ function updateBall(dt){
         ball.aiBlockChecked=true;
         const reach=(def.stats.height??78)-(shooter.stats.height??78),skill=def.stats.blocking??def.stats.defense??70;
         const chance=clamp((.10+reach*.018+(skill-70)*.006+(48-distance(def,shooter))*.004)*opponentRisk(def),.02,.65);
-        if(Math.random()<chance){gameStat(def).blk=(gameStat(def).blk||0)+1;def.action='block';def.actionUntil=performance.now()+450;ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;ball.lastShotSide='home';ball.vx=ball.vy=ball.vz=0;ball.looseTarget=null;setMessage('OPPONENT BLOCK');return;}
+        if(Math.random()<chance){gameStat(def).blk=(gameStat(def).blk||0)+1;recordFieldGoal(shooter,ball.points,false);def.action='block';def.actionUntil=performance.now()+450;ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;ball.lastShotSide='home';ball.vx=ball.vy=ball.vz=0;ball.looseTarget=null;setMessage('OPPONENT BLOCK');return;}
       }
     }
-    if(ball.userPass&&!ball.shot){if(ball.x<58||ball.x>902||ball.y<58||ball.y>482){beginInbound(opponent(ball.inboundPassSide||'home'),ball.x,ball.y);setMessage('BAD PASS · OUT OF BOUNDS');return;}const defender=nearest(teamFor(opponent(ball.inboundPassSide||'home')),ball);if(defender&&distance(defender,ball)<15&&ball.z<38&&Math.random()<dt*(1+(defender.stats.defense||70)*.045)*(ball.passKind==='bounce' ? .65:1)){givePossession(defender.side,defender);setMessage('PASS INTERCEPTED');return;}}
+    if(ball.userPass&&!ball.shot){if(ball.x<58||ball.x>902||ball.y<58||ball.y>482){addGameStat(ball.passer,'tov');beginInbound(opponent(ball.inboundPassSide||'home'),ball.x,ball.y);setMessage('BAD PASS · OUT OF BOUNDS');return;}const defender=nearest(teamFor(opponent(ball.inboundPassSide||'home')),ball);if(defender&&distance(defender,ball)<15&&ball.z<38&&Math.random()<dt*(1+(defender.stats.defense||70)*.045)*(ball.passKind==='bounce' ? .65:1)){addGameStat(defender,'stl');addGameStat(ball.passer,'tov');givePossession(defender.side,defender);setMessage('PASS INTERCEPTED');return;}}
     if(ball.aiOop&&!ball.shot&&ball.target?.side==='away'&&t>=.72&&t<.98){
       const p=ball.target,hoop=hoopFor('away');
       if(distance(p,ball)<80&&distance(p,hoop)<105){
@@ -538,7 +545,7 @@ function updateBall(dt){
     if(ball.flight<=0){
       ball.z=0;
       if(ball.shot){
-        if(ball.scoutShot)ball.scoutShot.made=ball.made;
+        recordFieldGoal(ball.shooter,ball.points,ball.made);if(ball.scoutShot)ball.scoutShot.made=ball.made;
         if(ball.shooter?.side==='away'){
           const p=ball.shooter;opponentStreaks.set(p,ball.made?(opponentStreaks.get(p)||0)+1:0);
           const old=opponentCold.get(p)||0;opponentCold.set(p,ball.made?Math.max(0,old-1.5):clamp(old*.85+((ball.aiShotPressure??0)>.4?1:0),0,5));
@@ -596,7 +603,7 @@ function updateBall(dt){
     if(rebounder){
       const reboundSide=rebounder.side;
       const offensiveRebound=reboundSide===ball.lastShotSide;
-      if(ball.lastShotSide)gameStat(rebounder).reb++;ball.lastShotSide=null;lastAssistPass=null;
+      if(ball.lastShotSide){gameStat(rebounder).reb++;addGameStat(rebounder,offensiveRebound?'oreb':'dreb');}ball.lastShotSide=null;lastAssistPass=null;
       givePossession(reboundSide,rebounder);
       if(offensiveRebound){shotClock=14;shotClockShotInFlight=false;}
       ball.looseTarget=null;
@@ -865,7 +872,7 @@ function opponentDribbleMove(p,def,hoop,dt){
   if(distance(p,{x,y})<15)return false;
   p.aiMovePeriod=currentQuarter;p.nextAIMove=now+3.5;p.stats.stamina=Math.max(0,p.stats.stamina-(kind==='spin'?4:3));
   const chance=clamp(.62+(skill-(def.stats.defense??70))*.008,.25,.9);
-  if(Math.random()>chance){if(Math.random()<.12){gameStat(def).stl=(gameStat(def).stl||0)+1;givePossession('home',def);setMessage('OPPONENT LOST THE BALL');return true;}return false;}
+  if(Math.random()>chance){if(Math.random()<.12){gameStat(def).stl=(gameStat(def).stl||0)+1;addGameStat(p,'tov');givePossession('home',def);setMessage('OPPONENT LOST THE BALL');return true;}return false;}
   p.x=x;p.y=y;p.action='dribble';p.actionUntil=performance.now()+350;
   if(kind==='stepback'&&distance(nearest(home,p),p)>38&&shotClock<9){shoot(.65,p);return true;}
   return false;
@@ -1198,7 +1205,7 @@ function update(dt){
   }
   if(forcedSubPlayer){forcedSubPlayer=null;if(benchPanel.classList.contains('open'))renderBenchPanel();}
   home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
-  home.concat(away).forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
+  if(!inbound)home.concat(away).forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   opponentBench.forEach(p=>{p.stats.stamina=Math.min(100,(p.stats.stamina??100)+dt*.35);});
   if(!inbound)elapsed+=dt;remaining=currentQuarter===7?(homeScore===awayScore?1:0):Math.max(0,(currentQuarter>4?60:gameSettings.quarterLength*60)-elapsed);
   ui.period.textContent=currentQuarter===7?'SD':currentQuarter>4?'OT'+(currentQuarter-4):'Q'+currentQuarter;
@@ -1349,7 +1356,7 @@ function openJumpBall(){paused=true;controls.reset();controls.setActionsVisible(
 document.getElementById('start-btn').addEventListener('click',()=>{
   if(!prepareHealthyLineup()){setMessage('NOT ENOUGH HEALTHY PLAYERS · TAKE REST DAYS');return;}
   resetOpponentStrategy();
-  away.concat(opponentBench).forEach((p,i)=>{const keys=['strength','finishing','shooting','passing','rebounding','defense','speed','vertical','dribbling','stealing','blocking','freeThrow','threePoint','midrange'];p.baseDifficultyRatings??={};keys.forEach((key,j)=>{if(!Number.isFinite(p.stats[key]))return;if(!(key in p.baseDifficultyRatings))p.baseDifficultyRatings[key]=p.stats[key];p.stats[key]=Math.min(99,p.baseDifficultyRatings[key]+(gameSettings.difficulty==='hard'?3+(i+j)%3:0));});});forcedSubPlayer=null;offeredPlayKey='';activeCustomPlay=null;queuedCustomPlay=null;lastAssistPass=null;home.concat(benchPlayers,away).forEach(p=>{p.gameBox={pts:0,reb:0,ast:0};p.stats.minutesPlayed=0;});teamFouls={home:0,away:0};homeScore=0;awayScore=0;timeoutsRemaining=2;ui.timeout.textContent='TIMEOUT · 2';ui.timeout.disabled=false;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
+  away.concat(opponentBench).forEach((p,i)=>{const keys=['strength','finishing','shooting','passing','rebounding','defense','speed','vertical','dribbling','stealing','blocking','freeThrow','threePoint','midrange'];p.baseDifficultyRatings??={};keys.forEach((key,j)=>{if(!Number.isFinite(p.stats[key]))return;if(!(key in p.baseDifficultyRatings))p.baseDifficultyRatings[key]=p.stats[key];p.stats[key]=Math.min(99,p.baseDifficultyRatings[key]+(gameSettings.difficulty==='hard'?3+(i+j)%3:0));});});forcedSubPlayer=null;offeredPlayKey='';activeCustomPlay=null;queuedCustomPlay=null;lastAssistPass=null;home.concat(benchPlayers,away,opponentBench).forEach(p=>{p.gameBox={pts:0,reb:0,ast:0,started:home.includes(p)||away.includes(p)};p.stats.minutesPlayed=0;});teamFouls={home:0,away:0};homeScore=0;awayScore=0;timeoutsRemaining=2;ui.timeout.textContent='TIMEOUT · 2';ui.timeout.disabled=false;elapsed=0;currentQuarter=1;remaining=gameSettings.quarterLength*60;inbound=null;shotClock=24;shotClockShotInFlight=false;ui.shotClock.textContent='24';ui.shotClock.classList.remove('urgent');ui.period.textContent='Q1';home.forEach(p=>{p.stats.minutesPlayed=0;p.stats.lastDevelopment='';});ui.home.textContent='0';ui.away.textContent='0';ui.clock.textContent=gameSettings.quarterLength+':00';
   home.forEach((p,i)=>{p.x=homeSpots[i][0];p.y=homeSpots[i][1];});
   away.forEach((p,i)=>{p.x=awaySpots[i][0];p.y=awaySpots[i][1];});
   controlled=home[0];move={x:0,y:0};aiTimer=1.5;stealCooldown=0;
@@ -1755,21 +1762,28 @@ function simulatedBoxScore(team,score,opponent){
  allocate(5+Math.floor(Math.random()*6),'stl',x=>x.min*x.t.aggression*Math.pow(rating(x,'stealing',rating(x,'defense'))/75,3));
  allocate(2+Math.floor(Math.random()*5),'blk',x=>x.min*Math.pow(rating(x,'blocking',rating(x,'defense'))/75,2)*(rating(x,'height',78)/78)**5);
  allocate(9+Math.floor(Math.random()*8),'tov',x=>usage(x)*x.t.risk*75/Math.max(40,rating(x,'passing')));
- allocate(12+Math.floor(Math.random()*8),'pf',x=>x.min*x.t.aggression*(105-rating(x,'defense')*.5));
+ allocate(12+Math.floor(Math.random()*8),'pf',x=>x.pf<6?x.min*x.t.aggression*(105-rating(x,'defense')*.5):0);
  players.forEach(x=>{x.reb=x.oreb+x.dreb;});
  return players;
 }
-function updateSeasonPlayerStats(team,score,game,opponentScore){
+function playedBoxScore(team){
+ const squad=team===homeTeam?home.concat(benchPlayers):away.concat(opponentBench);
+ return squad.map(p=>{
+  const b=gameStat(p);
+  return {...b,name:p.name,min:p.stats.minutesPlayed||0,pf:b.fouls||0};
+ }).filter(x=>x.started||x.min>0||x.pts||x.fga||x.fta||x.reb||x.ast||x.stl||x.blk||x.pf||x.tov);
+}
+function updateSeasonPlayerStats(team,score,game,opponentScore,actualBox=null){
  const opponent=game?seasonTeamByCode[game.home===team.short?game.away:game.home]:null;
- const box=simulatedBoxScore(team,score,opponent);
+ const box=actualBox??simulatedBoxScore(team,score,opponent);
  const keys=['min','pts','reb','oreb','dreb','ast','stl','blk','tov','pf','fgm','fga','tpm','tpa','ftm','fta'];
  for(const [i,x] of box.entries()){
   let row=Object.values(seasonState.playerStats).find(p=>p.name===x.name&&p.team===team.short);
   if(!row){const key=team.short+'-player-'+x.name;row=seasonState.playerStats[key]={team:team.short,name:x.name,gp:0,starts:0};}
-  if(x.min<=0)continue;
-  row.gp=(row.gp||0)+1;row.starts=(row.starts||0)+(i<5?1:0);
-  for(const k of keys)row[k]=(row[k]||0)+x[k];
-  if(game){seasonState.playerGameHistory=seasonState.playerGameHistory||[];seasonState.playerGameHistory.push({season:seasonState.seasonNumber,game:Number(game.round||seasonState.round+1),team:team.short,name:x.name,opponent:opponent?.short,score,opponentScore:Number(opponentScore)||0,...Object.fromEntries(keys.map(k=>[k,x[k]]))});}
+  if(!actualBox&&x.min<=0)continue;
+  row.gp=(row.gp||0)+1;row.starts=(row.starts||0)+((actualBox?x.started:i<5)?1:0);
+  for(const k of keys)row[k]=(row[k]||0)+(x[k]||0);
+  if(game){seasonState.playerGameHistory=seasonState.playerGameHistory||[];seasonState.playerGameHistory.push({season:seasonState.seasonNumber,game:Number(game.round||seasonState.round+1),team:team.short,name:x.name,opponent:opponent?.short,score,opponentScore:Number(opponentScore)||0,...Object.fromEntries(keys.map(k=>[k,x[k]||0]))});}
  }
  return box;
 }
@@ -1777,7 +1791,7 @@ function updateSeasonPlayerStats(team,score,game,opponentScore){
 playNextButton.addEventListener('click',()=>advanceDashboardDay());
 
 function playNextFranchiseFixture(){if(seasonState.phase!=='regular'||running)return;let round=seasonState.fixtures[seasonState.round];while(round&&round.games.every(g=>g.played)&&seasonState.round<19){seasonState.round++;round=seasonState.fixtures[seasonState.round];}if(!round){if(seasonState.round>=19&&seasonState.phase==='regular')startPlayoffs();renderSeasonPanel();return;}const fixture=round.games.find(g=>!g.played&&(g.home===homeTeam.short||g.away===homeTeam.short));if(!fixture){simulateRound(round);seasonState.round++;if(seasonState.round===19)startPlayoffs();seasonState.lastResult='Round simulated.';saveCareer();renderSeasonPanel();return;}activeSeasonFixture=fixture;awayTeam=seasonTeamByCode[fixture.home===homeTeam.short?fixture.away:fixture.home];rebuildOpponent();ui.overlay.classList.remove('hidden');ui.overlay.classList.add('pregame-ready');document.querySelector('#start-btn').hidden=false;document.querySelector('#start-btn').textContent='TIP OFF';document.getElementById('pregame-back-btn').hidden=false;document.querySelector('.manager-start-panel .eyebrow').textContent='SEASON GAME';document.querySelector('.manager-start-panel h1').innerHTML=homeTeam.name+' <em>VS</em> '+awayTeam.name;document.querySelector('.manager-start-panel p').textContent='Your starting five are ready.';document.getElementById('career-home').hidden=true;document.getElementById('team-picker').hidden=true;document.querySelector('.manager-start-panel small').hidden=true;seasonPanel.classList.remove('open');seasonActionBar.classList.remove('visible');setMessage('SEASON GAME · '+homeTeam.name+' VS '+awayTeam.name);}
-function completeSeasonFixture(){const g=activeSeasonFixture;if(!g)return;recordAIPlayerDevelopment(awayTeam,true,awayScore>homeScore);if(g.playoffKey){savePlayoffScout();activeSeasonFixture=null;recordPlayoffGame(g.playoffKey,homeScore>=awayScore);settleFranchiseGame();saveCareer();return;}saveRegularScout();const franchiseIsHome=g.home===homeTeam.short;g.homeScore=franchiseIsHome?homeScore:awayScore;g.awayScore=franchiseIsHome?awayScore:homeScore;g.played=true;if(g.home===homeTeam.short||g.away===homeTeam.short)managerCareerRecordGame({...g,round:seasonState.round+1});const sh=seasonState.standings[g.home],sa=seasonState.standings[g.away];sh.pf+=g.homeScore;sh.pa+=g.awayScore;sa.pf+=g.awayScore;sa.pa+=g.homeScore;if(g.homeScore>g.awayScore){sh.w++;sa.l++;}else{sa.w++;sh.l++;}updateSeasonPlayerStats(seasonTeamByCode[g.home],g.homeScore,g,g.awayScore);updateSeasonPlayerStats(seasonTeamByCode[g.away],g.awayScore,g,g.homeScore);const round=seasonState.fixtures[seasonState.round];if(round){simulateRound(round);seasonState.round++;}if(seasonState.round===19)startPlayoffs();seasonState.lastResult='Your game: '+homeTeam.name+' '+homeScore+' – '+awayScore+' '+awayTeam.name+'. Other games in the round were simulated.';activeSeasonFixture=null;settleFranchiseGame();saveCareer();}
+function completeSeasonFixture(){const g=activeSeasonFixture;if(!g)return;recordAIPlayerDevelopment(awayTeam,true,awayScore>homeScore);if(g.playoffKey){savePlayoffScout();activeSeasonFixture=null;recordPlayoffGame(g.playoffKey,homeScore>=awayScore);settleFranchiseGame();saveCareer();return;}saveRegularScout();const franchiseIsHome=g.home===homeTeam.short;g.homeScore=franchiseIsHome?homeScore:awayScore;g.awayScore=franchiseIsHome?awayScore:homeScore;g.played=true;if(g.home===homeTeam.short||g.away===homeTeam.short)managerCareerRecordGame({...g,round:seasonState.round+1});const sh=seasonState.standings[g.home],sa=seasonState.standings[g.away];sh.pf+=g.homeScore;sh.pa+=g.awayScore;sa.pf+=g.awayScore;sa.pa+=g.homeScore;if(g.homeScore>g.awayScore){sh.w++;sa.l++;}else{sa.w++;sh.l++;}updateSeasonPlayerStats(seasonTeamByCode[g.home],g.homeScore,g,g.awayScore,playedBoxScore(seasonTeamByCode[g.home]));updateSeasonPlayerStats(seasonTeamByCode[g.away],g.awayScore,g,g.homeScore,playedBoxScore(seasonTeamByCode[g.away]));const round=seasonState.fixtures[seasonState.round];if(round){simulateRound(round);seasonState.round++;}if(seasonState.round===19)startPlayoffs();seasonState.lastResult='Your game: '+homeTeam.name+' '+homeScore+' – '+awayScore+' '+awayTeam.name+'. Other games in the round were simulated.';activeSeasonFixture=null;settleFranchiseGame();saveCareer();}
 function simulateRound(round){
  if(!round)return;let franchiseFixtureSimulated=false;round.games.forEach(g=>{if(g.played)return;if(g.home===homeTeam.short||g.away===homeTeam.short)franchiseFixtureSimulated=true;const a=seasonTeamByCode[g.home],b=seasonTeamByCode[g.away];const [as,bs]=simulateSeasonScorePair(a,b);
   g.homeScore=as;g.awayScore=bs;g.played=true;if(g.home===homeTeam.short||g.away===homeTeam.short)managerCareerRecordGame({...g,round:seasonState.round+1});const sa=seasonState.standings[g.home],sb=seasonState.standings[g.away];sa.pf+=as;sa.pa+=bs;sb.pf+=bs;sb.pa+=as;if(as>bs){sa.w++;sb.l++;}else{sb.w++;sa.l++;}const boxA=updateSeasonPlayerStats(a,as,g,bs),boxB=updateSeasonPlayerStats(b,bs,g,as);recordAIPlayerDevelopment(a,false,as>bs,boxA);recordAIPlayerDevelopment(b,false,bs>as,boxB);
