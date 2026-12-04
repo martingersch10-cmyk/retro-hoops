@@ -473,7 +473,7 @@ function beginInbound(side,x,y,baseline=false){
 }
 function selectInboundReceiver(x,y){
   if(!inbound||inbound.side!=='home')return false;
-  const receiver=nearest(home.filter(p=>p!==inbound.inbounder),{x,y});
+  const receiver=nearest(home.filter(p=>p!==inbound.inbounder&&eligibleOnCourt(p)),{x,y});
   if(!receiver||distance(receiver,{x,y})>58)return true;
   inbound.target=receiver;inbound.confirmed=false;inbound.elapsed=0;
   setMessage('READY TO PASS TO '+receiver.name.toUpperCase()+' · PRESS PASS');
@@ -634,7 +634,7 @@ function attemptBlock(){
       ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;
       ball.x=clamp(ball.x+(Math.random()-.5)*90,55,905);
       ball.y=clamp(ball.y+(Math.random()-.5)*80,55,485);
-      ball.looseTarget=null;playSfx('block');setMessage('BLOCKED! GET THE LOOSE BALL!');
+      ball.lastShotSide=shooter.side;ball.lastTouchSide=defender.side;shotClockShotInFlight=false;ball.looseTarget=null;playSfx('block');setMessage('BLOCKED! GET THE LOOSE BALL!');
   }else if(progress<.5&&d<35&&Math.random()<.08+(1-timing)*.16)callPersonalFoul(defender,shooter,'SHOOTING FOUL',ball.points||2);
   else setMessage(progress>=.5?'TOO LATE!':'SHOT CONTESTED!');
 }
@@ -688,7 +688,7 @@ function updateBall(dt){
         ball.aiBlockChecked=true;
         const reach=(def.stats.height??78)-(shooter.stats.height??78),skill=def.stats.blocking??def.stats.defense??70;
         const chance=clamp((.10+reach*.018+(skill-70)*.006+(48-distance(def,shooter))*.004)*opponentRisk(def),.02,.65);
-        if(Math.random()<chance){gameStat(def).blk=(gameStat(def).blk||0)+1;recordFieldGoal(shooter,ball.points,false);def.action='block';def.actionUntil=performance.now()+450;ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;ball.lastShotSide='home';ball.vx=ball.vy=ball.vz=0;ball.looseTarget=null;setMessage('OPPONENT BLOCK');return;}
+        if(Math.random()<chance){gameStat(def).blk=(gameStat(def).blk||0)+1;recordFieldGoal(shooter,ball.points,false);def.action='block';def.actionUntil=performance.now()+450;ball.shot=false;ball.made=false;ball.target=null;ball.flight=0;ball.z=0;ball.lastShotSide='home';ball.lastTouchSide=def.side;shotClockShotInFlight=false;ball.vx=ball.vy=ball.vz=0;ball.looseTarget=null;setMessage('OPPONENT BLOCK');return;}
       }
     }
     if(ball.userPass&&!ball.shot){const passSide=ball.passer?.side||ball.inboundPassSide||possession;if(ball.x<58||ball.x>902||ball.y<58||ball.y>482){addGameStat(ball.passer,'tov');beginInbound(opponent(passSide),ball.x,ball.y);setMessage('BAD PASS · OUT OF BOUNDS');return;}const defender=nearest(teamFor(opponent(passSide)).filter(eligibleOnCourt),ball);if(defender&&distance(defender,ball)<15&&ball.z<38&&Math.random()<dt*(1+(defender.stats.defense||70)*.045)*(ball.passKind==='bounce' ? .65:1)){addGameStat(defender,'stl');addGameStat(ball.passer,'tov');givePossession(defender.side,defender);setMessage('PASS INTERCEPTED');return;}}
@@ -2569,26 +2569,34 @@ function recordTradeAcquisition(team,name){
  recordFranchiseArrival(team,name);
  (managerData.tradeAcquisitions||(managerData.tradeAcquisitions={}))[name]={team:team.short,game:tradeGameClock(team)};
 }
+function normalizeTradePick(round){return round===true?1:[1,2,3].includes(Number(round))?Number(round):0;}
+function tradePickLabel(round){return ['','first-round pick','second-round pick','third-round pick'][normalizeTradePick(round)];}
+function availableTradePick(team,round){
+ round=normalizeTradePick(round);return !!round&&seasonState.phase==='regular'&&!(managerData.acquiredPicks||[]).some(p=>p.team===team.short&&(p.round||1)===round&&p.season===seasonState.seasonNumber);
+}
+function tradePickValue(round,withPlayer,premium=1){return (withPlayer?[0,8,5,3]:[0,70,57,45])[normalizeTradePick(round)]*premium;}
 function tradeOfferAssessment(team,ownName,otherName,includePick){
+ includePick=normalizeTradePick(includePick);
  if(!tradingOpen()||!team||team===homeTeam||!homeTeam.roster.includes(ownName)||otherName&&!team.roster.includes(otherName)||!otherName&&!includePick)return null;
- const pickAvailable=seasonState.phase==='regular'&&!(managerData.acquiredPicks||[]).some(p=>p.team===team.short&&(p.round||1)===1&&p.season===seasonState.seasonNumber);
+ const pickAvailable=availableTradePick(team,includePick);
  if(includePick&&!pickAvailable)return null;
  const outgoing=tradePlayerProfile(homeTeam,ownName),incoming=otherName?tradePlayerProfile(team,otherName):null;
  if(!incoming&&(homeTeam.roster.length<=5||team.roster.length>=rosterLimit()))return null;
  if(teamPayroll()-outgoing.salary+(incoming?.salary||0)>franchiseCap(homeTeam)||franchisePayroll(team)-(incoming?.salary||0)+outgoing.salary>franchiseCap(team))return null;
  const mode=opponentFranchiseStrategy(team),premium=mode==='rebuilding'?1.18:mode==='contending'?.9:1;
- const value=intrinsicTradeValue(outgoing),received=(incoming?intrinsicTradeValue(incoming):0)+(includePick?(incoming?8:70)*premium:0);
+ const value=intrinsicTradeValue(outgoing),received=(incoming?intrinsicTradeValue(incoming):0)+tradePickValue(includePick,!!incoming,premium);
  return {gap:Math.abs(value-received),ownName,otherName,includePick};
 }
-function selectCounteroffer(candidates,excluded){
- return candidates.filter(c=>c&&c.gap<=12&&!excluded.has(JSON.stringify([c.ownName,c.otherName,c.includePick]))).sort((a,b)=>a.gap-b.gap)[0]||null;
+function selectCounteroffer(candidates,excluded,requested=null){
+ const distance=c=>requested?(c.ownName===requested.ownName?0:4)+(c.otherName===requested.otherName?0:6)+(c.includePick===requested.includePick?0:2):0;
+ return candidates.filter(c=>c&&c.gap<=12&&!excluded.has(JSON.stringify([c.ownName,c.otherName,c.includePick]))).sort((a,b)=>(a.gap+distance(a))-(b.gap+distance(b)))[0]||null;
 }
-function tradeCounteroffer(team,excluded){
+function tradeCounteroffer(team,excluded,requested){
  const candidates=[];
- for(const own of homeTeam.roster)for(const theirs of [...team.roster,''])for(const pick of [false,true]){
+ for(const own of homeTeam.roster)for(const theirs of [...team.roster,''])for(const pick of [0,1,2,3]){
   if(!theirs&&!pick)continue;
   const c=tradeOfferAssessment(team,own,theirs,pick);if(c)candidates.push(c);
- }return selectCounteroffer(candidates,excluded);
+ }return selectCounteroffer(candidates,excluded,requested);
 }
 function renderNegotiation(form,teamSelect,own,theirs,pick,updatePreview){
  const status=document.createElement('p');status.setAttribute('role','status');let rounds=0,seen=new Set(),counter=null,lastTeam=teamSelect.value;
@@ -2596,12 +2604,12 @@ function renderNegotiation(form,teamSelect,own,theirs,pick,updatePreview){
  function syncTeam(){if(lastTeam!==teamSelect.value){rounds=0;seen.clear();counter=null;lastTeam=teamSelect.value;status.textContent='';}}
  const propose=seasonButton('PROPOSE / COUNTEROFFER',()=>{
   syncTeam();const team=seasonTeamByCode[teamSelect.value];if(!team||!tradingOpen()){status.textContent=tradeWindowMessage();return;}
-  const offer={ownName:own.value,otherName:theirs.value,includePick:pick.checked||!theirs.value};rounds++;seen.add(signature(offer));
+  const offer={ownName:own.value,otherName:theirs.value,includePick:normalizeTradePick(pick.value)||(!theirs.value?1:0)};rounds++;seen.add(signature(offer));
   const assessment=tradeOfferAssessment(team,offer.ownName,offer.otherName,offer.includePick);
   if(assessment&&assessment.gap<=12){counter=offer;status.textContent='ROUND '+rounds+' · Opponent accepts these terms. Confirm to complete the trade.';accept.disabled=false;return;}
-  counter=tradeCounteroffer(team,seen);
+  counter=tradeCounteroffer(team,seen,offer);
   if(!counter){status.textContent='ROUND '+rounds+' · No remaining acceptable counteroffer. Revise your proposal or restart negotiations.';accept.disabled=true;return;}
-  seen.add(signature(counter));own.value=counter.ownName;theirs.value=counter.otherName;pick.checked=counter.includePick;updatePreview();status.textContent='ROUND '+rounds+' · COUNTEROFFER: '+counter.ownName+' for '+(counter.otherName||'a first-round pick')+(counter.includePick&&counter.otherName?' + first-round pick':'')+'. Accept, or edit and counter again.';accept.disabled=false;
+  seen.add(signature(counter));own.value=counter.ownName;theirs.value=counter.otherName;pick.value=String(counter.includePick);updatePreview();status.textContent='ROUND '+rounds+' · COUNTEROFFER: '+counter.ownName+' for '+(counter.otherName||tradePickLabel(counter.includePick))+(counter.includePick&&counter.otherName?' + '+tradePickLabel(counter.includePick):'')+'. Accept, or edit and counter again.';accept.disabled=false;
  },!tradingOpen());
  const accept=seasonButton('ACCEPT AGREED TRADE',()=>{
   syncTeam();if(!counter)return;
@@ -2613,18 +2621,19 @@ function renderNegotiation(form,teamSelect,own,theirs,pick,updatePreview){
  const restart=seasonButton('RESTART NEGOTIATIONS',()=>{rounds=0;seen.clear();counter=null;accept.disabled=true;status.textContent='Negotiation restarted. Submit new terms.';},!tradingOpen());form.append(status,propose,accept,restart);
 }
 function tradeWithPick(teamCode,ownName,otherName,includePick){
+ includePick=normalizeTradePick(includePick);
  if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}
  const other=seasonTeamByCode[teamCode],p=activePlayerByName(ownName);if(!other||!p||other===homeTeam)return;
  const picks=managerData.acquiredPicks||(managerData.acquiredPicks=[]);
- if(includePick&&(seasonState.phase!=='regular'||picks.some(x=>x.team===teamCode&&(x.round||1)===1&&x.season===seasonState.seasonNumber))){seasonState.lastResult='That team has no available pick for this draft.';return;}
+ if(includePick&&!availableTradePick(other,includePick)){seasonState.lastResult='That team has no available pick for this draft.';return;}
  if(otherName&&!other.roster.includes(otherName))return;
  const incoming=otherName?intrinsicTradeValue(tradePlayerProfile(other,otherName)):0;
  const mode=opponentFranchiseStrategy(other),pickPremium=mode==='rebuilding'?1.18:mode==='contending'?.9:1;
- const value=intrinsicTradeValue(tradePlayerProfile(homeTeam,ownName)),received=incoming+(includePick?(otherName?8:70)*pickPremium:0);
+ const value=intrinsicTradeValue(tradePlayerProfile(homeTeam,ownName)),received=incoming+tradePickValue(includePick,!!otherName,pickPremium);
  if(Math.abs(value-received)>12){seasonState.lastResult='Trade declined · player and pick values are too far apart.';return;}
  if(otherName){executeTrade(teamCode,ownName,otherName,false);if(!seasonState.lastResult.startsWith('TRADE COMPLETE'))return;}
  else{if(!includePick||homeTeam.roster.length<=5||other.roster.length>=rosterLimit()){seasonState.lastResult='Trade declined · roster limit.';return;}const stats=new Map(home.concat(benchPlayers).map(q=>[q.name,{...q.stats}]));const outgoing=tradePlayerProfile(homeTeam,ownName);if(franchisePayroll(other)+outgoing.salary>franchiseCap(other)){seasonState.lastResult='Trade declined: opponent salary cap exceeded.';return;}storeTradedPlayer(outgoing);managerData.contracts[ownName]=defaultContract(ownName,outgoing.salary);homeTeam.roster.splice(homeTeam.roster.indexOf(ownName),1);other.roster.push(ownName);rebuildTeams();home.concat(benchPlayers).forEach(q=>{if(stats.has(q.name))q.stats=stats.get(q.name);});const fanPenalty=veteranTradeImpact(homeTeam,ownName).fans,moralePenalty=applyRetradeMorale(homeTeam,ownName);recordTradeAcquisition(other,ownName);seasonState.lastResult='TRADE COMPLETE · '+ownName+' for a draft pick.'+(moralePenalty?' Team morale −'+moralePenalty+' points.':'')+(fanPenalty?' Fan support −'+fanPenalty+' points.':'');(managerData.tradeHistory||(managerData.tradeHistory=[])).unshift({day:coaching.day,season:seasonState.seasonNumber,team:teamCode,outgoing:ownName,incoming:'Draft pick'});}
- if(includePick){picks.push({team:teamCode,round:1,season:seasonState.seasonNumber,owner:homeTeam.short});if(otherName){seasonState.lastResult+=' Plus unconditional first-round draft pick.';const record=managerData.tradeHistory?.[0];if(record)record.incoming+=' + first-round pick';}}saveCareer();
+ if(includePick){picks.push({team:teamCode,round:includePick,season:seasonState.seasonNumber,owner:homeTeam.short});if(otherName){seasonState.lastResult+=' Plus unconditional '+tradePickLabel(includePick)+'.';const record=managerData.tradeHistory?.[0];if(record)record.incoming+=' + '+tradePickLabel(includePick);}else{const record=managerData.tradeHistory?.[0];if(record)record.incoming=tradePickLabel(includePick);}}saveCareer();
 }
 function executeTrade(teamCode,ownName,otherName,autoSave=true){if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}const other=seasonTeamByCode[teamCode];if(!other||other===homeTeam||!ownName||!otherName){seasonState.lastResult='Choose both players for the trade.';return;}const ownIndex=homeTeam.roster.indexOf(ownName),otherIndex=other.roster.indexOf(otherName);if(ownIndex<0||otherIndex<0){seasonState.lastResult='Choose players who are currently on their teams.';return;}const outgoing=tradePlayerProfile(homeTeam,ownName),incoming=tradePlayerProfile(other,otherName),ownSalary=outgoing.salary,otherSalary=incoming.salary;if(other.roster.reduce((sum,name)=>sum+defaultContract(name,leaguePlayerProfile(name,other.roster.indexOf(name)).salary).salary,0)-otherSalary+ownSalary>30000000){seasonState.lastResult='Trade declined: opponent salary cap exceeded.';return;}if(teamPayroll()-ownSalary+otherSalary>(managerData.salaryCap||30000000)){seasonState.lastResult='Trade declined: this would exceed your $'+(managerData.salaryCap||30000000).toLocaleString()+' salary cap.';return;}const statsByName=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));homeTeam.roster[ownIndex]=otherName;other.roster[otherIndex]=ownName;managerData.contracts[ownName]=defaultContract(ownName,ownSalary);managerData.contracts[otherName]=defaultContract(otherName,otherSalary);storeTradedPlayer(outgoing);rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(statsByName.has(p.name))p.stats={...p.stats,...statsByName.get(p.name)};else if(p.name===otherName){for(const k of ['shooting','finishing','strength','defense','passing','rebounding','speed','vertical','height','age','threePoint','midrange','dribbling','stealing','blocking','freeThrow','morale','condition','stamina','injuryDaysRemaining'])if(Number.isFinite(incoming[k]))p.stats[k]=incoming[k];p.stats.injury=incoming.injury||null;p.stats.salary=otherSalary;p.stats.potentialRating=incoming.potential;p.position=incoming.position;}});const fanPenalty=veteranTradeImpact(homeTeam,ownName).fans,homePenalty=applyRetradeMorale(homeTeam,ownName,otherName),otherPenalty=applyRetradeMorale(other,otherName,ownName);recordTradeAcquisition(other,ownName);recordTradeAcquisition(homeTeam,otherName);seasonState.lastResult='TRADE COMPLETE · '+ownName+' exchanged for '+otherName+'.'+(homePenalty?' Team morale −'+homePenalty+' points.':'')+(otherPenalty?' Opponent morale −'+otherPenalty+' points.':'')+(fanPenalty?' Fan support −'+fanPenalty+' points.':'');managerData.tradeHistory=managerData.tradeHistory||[];managerData.tradeHistory.unshift({day:coaching.day,season:seasonState.seasonNumber,team:teamCode,outgoing:ownName,incoming:otherName,outgoingSalary:ownSalary,incomingSalary:otherSalary});managerData.tradeHistory=managerData.tradeHistory.slice(0,50);managerData.transactions.unshift({day:coaching.day,label:'Player trade completed',amount:0});if(autoSave)saveCareer();}
 function trainFranchisePlayer(name,focus){const p=activePlayerByName(name);if(!p&&!homeTeam.roster.includes(name))return;if(p?.stats.injuryDaysRemaining>0&&!['draft','complete'].includes(seasonState.phase)){seasonState.lastResult=name+' cannot train while injured.';return;}if(!['shooting','finishing','passing','defense','rebounding','speed','strength','vertical'].includes(focus)){seasonState.lastResult='Choose a valid training focus.';return;}seasonState.trainingAssignments=seasonState.trainingAssignments||{};seasonState.trainingAssignments[name]=focus;seasonState.lastResult=name+' assigned to '+focus+' training. Progress is applied during individual practice.';saveCareer();}
@@ -3237,8 +3246,8 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
   homeTeam.roster.forEach((name,i)=>{const p=activePlayerByName(name);const c=defaultContract(name,p?.stats?.salary);const row=managerCard('#'+(i+1)+' '+name,'$'+c.salary.toLocaleString()+' / season · '+c.years+' years remaining'+(i<5?' · STARTER':' · RESERVE'));if(i>=5){const duration=contractDurationSelect(c.years);duration.disabled=c.years>=4;row.appendChild(duration);row.appendChild(seasonButton('EXTEND CONTRACT',()=>{renewPlayerContract(name,duration.value);renderSeasonPanel();},c.years>=4));row.appendChild(seasonButton('RELEASE RESERVE',()=>{releaseReserve(name);renderSeasonPanel();}));}else{const note=document.createElement('small');note.textContent='Starter contract · starters cannot be released here.';row.appendChild(note);}seasonPanel.appendChild(row);});
   const total=document.createElement('p');total.textContent='TOTAL TEAM PAYROLL: $'+teamPayroll().toLocaleString()+' per season';seasonPanel.appendChild(total);
  }else if(seasonState.view==='trades'){
-   const h=document.createElement('h3');h.textContent='TRADE CENTER';seasonPanel.appendChild(h);seasonPanel.appendChild(managerCard(tradingOpen()?'TRADE WINDOW OPEN':'TRADE WINDOW CLOSED',seasonState.phase==='regular'&&tradingOpen()?'Deadline: after game '+tradeDeadlineRound()+' of '+(seasonState.fixtures?.length||19)+'. '+Math.max(0,tradeDeadlineRound()-seasonState.round)+' game(s) until the deadline.':tradingOpen()?'Offseason trading is open.':tradeWindowMessage()));seasonPanel.appendChild(managerCard('NEW TRADE','Choose one player from your roster and one player from another team, or receive an unconditional first-round pick. Revise proposals and counteroffers until both sides agree.'));
-   const ownOptions=homeTeam.roster.map(name=>({value:name,label:name}));const teamOptions=TEAMS.filter(t=>t!==homeTeam).map(t=>({value:t.short,label:t.city+' '+t.name}));const own=managerSelect(ownOptions);const team=managerSelect(teamOptions);const opponent=TEAMS.find(t=>t.short===team.value)||TEAMS.find(t=>t!==homeTeam);const theirs=managerSelect(opponent.roster.map(name=>({value:name,label:name})));const form=document.createElement('div');form.className='season-card';theirs.add(new Option('Draft pick only',''));const pick=document.createElement('input');pick.type='checkbox';const pickLabel=document.createElement('label');pickLabel.append(pick,' Receive unconditional first-round draft pick');form.append('YOUR PLAYER',own,'OTHER TEAM',team,'THEIR PLAYER',theirs,pickLabel);
+   const h=document.createElement('h3');h.textContent='TRADE CENTER';seasonPanel.appendChild(h);seasonPanel.appendChild(managerCard(tradingOpen()?'TRADE WINDOW OPEN':'TRADE WINDOW CLOSED',seasonState.phase==='regular'&&tradingOpen()?'Deadline: after game '+tradeDeadlineRound()+' of '+(seasonState.fixtures?.length||19)+'. '+Math.max(0,tradeDeadlineRound()-seasonState.round)+' game(s) until the deadline.':tradingOpen()?'Offseason trading is open.':tradeWindowMessage()));seasonPanel.appendChild(managerCard('NEW TRADE','Choose one player from your roster and one player from another team, or receive an unconditional draft pick from any of the three rounds. Revise proposals and counteroffers until both sides agree.'));
+   const ownOptions=homeTeam.roster.map(name=>({value:name,label:name}));const teamOptions=TEAMS.filter(t=>t!==homeTeam).map(t=>({value:t.short,label:t.city+' '+t.name}));const own=managerSelect(ownOptions);const team=managerSelect(teamOptions);const opponent=TEAMS.find(t=>t.short===team.value)||TEAMS.find(t=>t!==homeTeam);const theirs=managerSelect(opponent.roster.map(name=>({value:name,label:name})));const form=document.createElement('div');form.className='season-card';theirs.add(new Option('Draft pick only',''));const pick=managerSelect([0,1,2,3].map(n=>({value:String(n),label:n?'Receive unconditional '+tradePickLabel(n):'No draft pick'})),'0');const pickLabel=document.createElement('label');pickLabel.append('DRAFT PICK ',pick);form.append('YOUR PLAYER',own,'OTHER TEAM',team,'THEIR PLAYER',theirs,pickLabel);
    const preview=document.createElement('p');const updatePreview=()=>{const a=activePlayerByName(own.value),currentOpponent=seasonTeamByCode[team.value],otherIndex=currentOpponent?currentOpponent.roster.indexOf(theirs.value):-1,b=otherIndex>=0?{name:theirs.value,stats:tradePlayerProfile(currentOpponent,theirs.value)}:null;const av=a?Math.round(tradePlayerProfile(homeTeam,a.name).overall):0,bv=b?Math.round(b.stats.overall):0;preview.textContent='TRADE PREVIEW · '+(a?a.name:'—')+' ('+av+' OVR · $'+(a?playerSalary(a.name):0).toLocaleString()+') ↔ '+(b?b.name:'—')+' ('+bv+' OVR · $'+(managerData.contracts[theirs.value]?.salary||700000).toLocaleString()+')'+(a&&totalTradeMoralePenalty(homeTeam,a.name)?' · TEAM MORALE −'+totalTradeMoralePenalty(homeTeam,a.name):'')+(a&&veteranTradeImpact(homeTeam,a.name).fans?' · FAN SUPPORT −'+veteranTradeImpact(homeTeam,a.name).fans:'');};
    team.addEventListener('change',()=>{opponent.roster.length;const selected=seasonTeamByCode[team.value];theirs.replaceChildren();selected.roster.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;theirs.appendChild(o);});theirs.add(new Option('Draft pick only',''));updatePreview();});own.addEventListener('change',updatePreview);theirs.addEventListener('change',updatePreview);form.appendChild(preview);renderNegotiation(form,team,own,theirs,pick,updatePreview);updatePreview();seasonPanel.appendChild(form);
    const history=document.createElement('h3');history.textContent='TRADE HISTORY';seasonPanel.appendChild(history);(managerData.tradeHistory||[]).slice(0,15).forEach(t=>seasonPanel.appendChild(managerCard('SEASON '+t.season+' · DAY '+t.day,t.outgoing+' ↔ '+t.incoming+' · '+t.team)));if(!(managerData.tradeHistory||[]).length)seasonPanel.appendChild(managerCard('NO COMPLETED TRADES','Completed trades will appear here.'));const aiHistory=managerData.aiTradeHistory||[];if(aiHistory.length){seasonPanel.appendChild(managerCard('LEAGUE OFFSEASON TRADES','Trades between other franchises.'));aiHistory.slice(0,10).forEach(t=>seasonPanel.appendChild(managerCard('SEASON '+t.season+' · '+t.teamA+' / '+t.teamB,t.playerA+' ↔ '+t.playerB)));}
