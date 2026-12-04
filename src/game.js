@@ -2,6 +2,32 @@ function processAnnualRetirement(){if(seasonState.retirementProcessed===seasonSt
 function rosterLimit(){return ['draft','complete'].includes(seasonState.phase)?10:8;}
 import { createControls } from './controls.js';
 import { TEAMS, EASTERN_CONFERENCE, WESTERN_CONFERENCE, getLineup } from './teams.js';
+
+/* Bundled LZ-String 1.5.0 (https://github.com/pieroxy/lz-string); browser-local, no network dependency.
+MIT License
+
+Copyright (c) 2013 pieroxy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+const careerCompression=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();
+
 const managerData={cash:8000000,trainingSpend:0,transactions:[],contracts:{},coachingCredentials:0,salaryCap:30000000,scoutedPlayers:{},scoutingReports:[],tradeHistory:[]};
 const DEFAULT_ROSTERS = new Map(TEAMS.map(team => [team.short, team.roster.slice()]));
 
@@ -1802,35 +1828,100 @@ function saveManagerState(){return JSON.parse(JSON.stringify(managerData));}
 const CAREER_SLOT_KEY='retro-hoops-active-slot';
 function careerSlotKey(slot){return slot===1?'retro-hoops-career-v1':'retro-hoops-career-v1-slot-'+slot;}
 function selectedCareerSlot(){try{const n=Number(localStorage.getItem(CAREER_SLOT_KEY));return [1,2,3].includes(n)?n:1;}catch{return 1;}}
-const CAREER_SAVE_KEY=careerSlotKey(selectedCareerSlot());
-function careerSlotInfo(slot){try{const d=JSON.parse(localStorage.getItem(careerSlotKey(slot))||'null');return d?.version===1&&d.seasonState&&Array.isArray(d.teamRosters)?d:null;}catch{return null;}}
+const ACTIVE_CAREER_SLOT=selectedCareerSlot();
+const CAREER_SAVE_KEY=careerSlotKey(ACTIVE_CAREER_SLOT);
+const CAREER_PACK_PREFIX='retro-hoops:lz1\n';
+const CAREER_COMPRESSION_THRESHOLD=128000;
+let lastCareerJson=null,lastCareerEncoded=null,careerSlotRemoved=false;
+let encodedHistorySource=null,encodedHistoryLength=0,encodedHistory='';
+function decodeCareerSave(raw,cacheHistory=false){
+ if(!raw.startsWith(CAREER_PACK_PREFIX))return JSON.parse(raw);
+ const headerEnd=raw.indexOf('\n',CAREER_PACK_PREFIX.length),historyStart=raw.indexOf('\n',headerEnd+1);
+ if(headerEnd<0||historyStart<0)throw new Error('Missing compressed career header');
+ const json=careerCompression.decompressFromUTF16(raw.slice(headerEnd+1,historyStart));
+ if(!json)throw new Error('Could not decompress career');
+ const payload=JSON.parse(json),historyPart=raw.slice(historyStart+1);
+ if(historyPart){
+  const history=JSON.parse(careerCompression.decompressFromUTF16(historyPart));
+  if(!Array.isArray(history)||!payload.managerCareer)throw new Error('Invalid career history');
+  payload.managerCareer.playerGameHistory=history;
+  if(cacheHistory){lastCareerEncoded=null;encodedHistorySource=history;encodedHistoryLength=history.length;encodedHistory=historyPart;}
+ }
+ return payload;
+}
+function encodeCareerSave(payload){
+ // Archived box scores are append-only. Reuse their packed data between season rollovers
+ // and after loading a packed career; ordinary autosaves only serialize the live snapshot.
+ const history=payload.managerCareer?.playerGameHistory,hasHistory=Array.isArray(history)&&history.length>0;
+ const current=hasHistory?{...payload,managerCareer:{...payload.managerCareer,playerGameHistory:[]}}:payload;
+ const json=JSON.stringify(current);
+ let historyChanged=false;
+ if(hasHistory&&(history!==encodedHistorySource||history.length!==encodedHistoryLength)){
+  encodedHistory=careerCompression.compressToUTF16(JSON.stringify(history));
+  encodedHistorySource=history;encodedHistoryLength=history.length;historyChanged=true;
+ }
+ if(!hasHistory&&encodedHistorySource!==null){
+  encodedHistorySource=null;encodedHistoryLength=0;encodedHistory='';historyChanged=true;
+ }
+ if(!historyChanged&&json===lastCareerJson&&lastCareerEncoded!==null)return lastCareerEncoded;
+ let encoded=json;
+ if(hasHistory||json.length>=CAREER_COMPRESSION_THRESHOLD){
+  const summary={franchise:payload.franchise,seasonState:{seasonNumber:payload.seasonState.seasonNumber},managerCareer:{name:payload.managerCareer.name}};
+  const packed=CAREER_PACK_PREFIX+JSON.stringify(summary)+'\n'+careerCompression.compressToUTF16(json)+'\n'+encodedHistory;
+  if(hasHistory||packed.length<json.length)encoded=packed;
+ }
+ lastCareerJson=json;lastCareerEncoded=encoded;
+ return encoded;
+}
+function careerSlotInfo(slot){
+ try{
+  const raw=localStorage.getItem(careerSlotKey(slot));
+  if(raw===null)return null;
+  if(raw.startsWith(CAREER_PACK_PREFIX)){
+   const end=raw.indexOf('\n',CAREER_PACK_PREFIX.length);
+   if(end<0)throw new Error('Missing compressed career header');
+   const summary=JSON.parse(raw.slice(CAREER_PACK_PREFIX.length,end));
+   if(typeof summary?.franchise!=='string'||!summary.seasonState)throw new Error('Invalid compressed career header');
+   return summary;
+  }
+  const d=JSON.parse(raw);
+  if(d?.version===1&&d.seasonState&&Array.isArray(d.teamRosters))return d;
+  throw new Error('Invalid career slot');
+ }catch{return {franchise:'Unreadable save',seasonState:{seasonNumber:'?'}};}
+}
 function switchCareerSlot(slot,erase=false){
  if(running||practiceMode||![1,2,3].includes(slot))return;
  if(erase){
   if(!confirm('Permanently erase career slot '+slot+'?'))return;
   localStorage.removeItem(careerSlotKey(slot));
-  if(slot===selectedCareerSlot()){careerStarted=false;location.reload();return;}
+  if(slot===ACTIVE_CAREER_SLOT){careerStarted=false;location.reload();return;}
   // Deleting an inactive slot can free space for an autosave without leaving this career.
-  if(careerStarted&&!saveCareer())alert('Slot '+slot+' was erased, but the current career still could not be saved.');
+  if(careerStarted&&!careerSlotRemoved&&!saveCareer())alert('Slot '+slot+' was erased, but the current career still could not be saved.');
   document.querySelectorAll('[data-career-slots]').forEach(box=>renderCareerSlots(box.parentElement,box));
   return;
  }
- if(careerStarted&&!saveCareer())return alert('Current career could not be saved. You can delete an unused slot to free space.');
- localStorage.setItem(CAREER_SLOT_KEY,String(slot));careerStarted=false;location.reload();
+ if(careerStarted&&!careerSlotRemoved&&!saveCareer())return alert('Current career could not be saved. You can delete an unused slot to free space.');
+ try{localStorage.setItem(CAREER_SLOT_KEY,String(slot));}catch(e){showCareerSaveWarning(e);return;}careerStarted=false;location.reload();
 }
 function renderCareerSlots(container,previous=null){
  const box=document.createElement('section');box.dataset.careerSlots='';box.style.cssText='display:grid;gap:8px;margin:10px 0';
- const h=document.createElement('strong');h.textContent='CAREER SLOTS · '+selectedCareerSlot()+' ACTIVE';box.appendChild(h);
+ const h=document.createElement('strong');h.textContent='CAREER SLOTS · '+ACTIVE_CAREER_SLOT+' ACTIVE';box.appendChild(h);
  for(const slot of [1,2,3]){
   const d=careerSlotInfo(slot),row=document.createElement('div');row.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
   const b=document.createElement('button');b.type='button';b.className='secondary-btn';b.textContent='SLOT '+slot+' · '+(d?(d.franchise+' · S'+d.seasonState.seasonNumber+' · '+(d.managerCareer?.name||'Manager')):'EMPTY');
-  b.disabled=slot===selectedCareerSlot();b.onclick=()=>switchCareerSlot(slot);row.appendChild(b);
+  b.disabled=slot===ACTIVE_CAREER_SLOT;b.onclick=()=>switchCareerSlot(slot);row.appendChild(b);
   if(d){const del=document.createElement('button');del.type='button';del.textContent='DELETE';del.onclick=()=>switchCareerSlot(slot,true);row.appendChild(del);}
   box.appendChild(row);
  }
  if(previous)previous.replaceWith(box);else container.appendChild(box);
 }
 let careerStarted=false;
+window.addEventListener('storage',e=>{
+ if(e.storageArea===localStorage&&e.key===CAREER_SAVE_KEY&&e.newValue===null&&careerStarted){
+  careerSlotRemoved=true;
+  showCareerSaveWarning({name:'CareerSlotRemoved'});
+ }
+});
 function showCareerSaveWarning(error){
  let warning=document.getElementById('career-save-warning');
  if(!warning){
@@ -1838,16 +1929,16 @@ function showCareerSaveWarning(error){
   warning.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;margin:0;padding:8px;background:#652b23;color:#fff;border-radius:6px;z-index:99998;pointer-events:none;font:13px monospace';
   document.body.appendChild(warning);
  }
- const message=error?.name==='QuotaExceededError'?'Autosave failed: browser storage is full. Keep this tab open. You can free space by deleting an unused career slot in Settings.':'Autosave failed. Keep this tab open; the game will retry.';
+ const message=error?.name==='CareerSlotRemoved'?'This career slot was deleted in another tab. Saving is paused. Reload to choose a career.':error?.name==='QuotaExceededError'?'Autosave failed: browser storage is full. Keep this tab open. You can free space by deleting an unused career slot in Settings.':'Autosave failed. Keep this tab open; the game will retry.';
  if(warning.textContent!==message)warning.textContent=message;
 }
-function saveCareer(){if(!careerStarted||practiceMode)return false;try{home.concat(benchPlayers).forEach(p=>fixedPlayerPotential(p.name,p.stats));const payload={version:1,franchise:homeTeam.short,opponent:awayTeam.short,teamRosters:TEAMS.map(t=>({short:t.short,roster:t.roster.slice()})),homePlayers:home.map(p=>({name:p.name,stats:p.stats})),benchPlayers:benchPlayers.map(p=>({name:p.name,stats:p.stats})),freeAgents,coaching,managerData,managerCareer,seasonState:managerCareer.archivedSeasons.includes(seasonState.seasonNumber)?{...seasonState,playerGameHistory:[]}:seasonState};localStorage.setItem(CAREER_SAVE_KEY,JSON.stringify(payload));ui.status.textContent='SAVED';document.getElementById('career-save-warning')?.remove();return true;}catch(e){ui.status.textContent='SAVE ERROR';showCareerSaveWarning(e);console.warn('Career save failed',e);return false;}}
+function saveCareer(){if(!careerStarted||practiceMode||careerSlotRemoved)return false;try{home.concat(benchPlayers).forEach(p=>fixedPlayerPotential(p.name,p.stats));const payload={version:1,franchise:homeTeam.short,opponent:awayTeam.short,teamRosters:TEAMS.map(t=>({short:t.short,roster:t.roster.slice()})),homePlayers:home.map(p=>({name:p.name,stats:p.stats})),benchPlayers:benchPlayers.map(p=>({name:p.name,stats:p.stats})),freeAgents,coaching,managerData,managerCareer,seasonState:managerCareer.archivedSeasons.includes(seasonState.seasonNumber)?{...seasonState,playerGameHistory:[]}:seasonState};const encoded=encodeCareerSave(payload);if(localStorage.getItem(CAREER_SAVE_KEY)!==encoded)localStorage.setItem(CAREER_SAVE_KEY,encoded);ui.status.textContent='SAVED';document.getElementById('career-save-warning')?.remove();return true;}catch(e){ui.status.textContent='SAVE ERROR';showCareerSaveWarning(e);console.warn('Career save failed',e);return false;}}
 window.addEventListener('pagehide',()=>saveCareer());
 window.addEventListener('beforeunload',()=>saveCareer());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveCareer();});
 // Safety-net autosave: keeps the latest career state even if a UI action misses an explicit save.
 setInterval(()=>{if(careerStarted)saveCareer();},5000);
-function loadCareer(){try{const raw=localStorage.getItem(CAREER_SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.version!==1||!Array.isArray(d.teamRosters)||!d.seasonState)return false;d.teamRosters.forEach(x=>{const t=TEAMS.find(v=>v.short===x.short);if(t&&Array.isArray(x.roster))t.roster=x.roster.slice(0,40);});homeTeam=TEAMS.find(t=>t.short===d.franchise)||homeTeam;awayTeam=TEAMS.find(t=>t.short===d.opponent&&t!==homeTeam)||TEAMS.find(t=>t.short==='LA'&&t!==homeTeam)||TEAMS.find(t=>t!==homeTeam);rebuildTeams();(d.homePlayers||[]).forEach(x=>{const p=home.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});(d.benchPlayers||[]).forEach(x=>{const p=benchPlayers.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});if(Array.isArray(d.freeAgents))freeAgents.splice(0,freeAgents.length,...d.freeAgents);if(d.coaching)Object.assign(coaching,d.coaching);if(d.managerData)Object.assign(managerData,d.managerData);delete managerData.sponsorIncome;delete managerData.ticketIncome;if(d.managerCareer)Object.assign(managerCareer,d.managerCareer);managerCareer.careerStartSeason=Number(managerCareer.careerStartSeason)||1;managerCareer.currentWinStreak=Number(managerCareer.currentWinStreak)||0;managerCareer.longestWinStreak=Number(managerCareer.longestWinStreak)||0;managerCareer.teamsManaged=managerCareer.teamsManaged||[];managerCareer.awards=managerCareer.awards||[];managerCareer.history=managerCareer.history||[];managerCareer.countedGames=managerCareer.countedGames||[];managerCareer.countedPlayoffSeries=managerCareer.countedPlayoffSeries||[];managerCareer.archivedSeasons=managerCareer.archivedSeasons||[];managerCareer.playerSeasonHistory=managerCareer.playerSeasonHistory||[];managerCareer.playerGameHistory=managerCareer.playerGameHistory||[];managerCareer.playerAwards=managerCareer.playerAwards||[];managerCareer.seasonsManaged=managerCareer.history.length;managerData.coachingCredentials=Number(managerData.coachingCredentials)||0;managerData.salaryCap=Number(managerData.salaryCap)||30000000;managerData.scoutedPlayers=managerData.scoutedPlayers||{};managerData.scoutingReports=managerData.scoutingReports||[];managerData.tradeHistory=managerData.tradeHistory||[];Object.assign(seasonState,d.seasonState);if(Array.isArray(seasonState.hallOfFame)&&seasonState.hallOfFame.some(e=>!e.playerId&&!e.playerName)){seasonState.championHistory=seasonState.championHistory||[];seasonState.championHistory.push(...seasonState.hallOfFame.filter(e=>!e.playerId&&!e.playerName));seasonState.hallOfFame=seasonState.hallOfFame.filter(e=>e.playerId||e.playerName);}seasonState.playerGameHistory=Array.isArray(seasonState.playerGameHistory)?seasonState.playerGameHistory:[];seasonState.hallOfFame=Array.isArray(seasonState.hallOfFame)?seasonState.hallOfFame:[];seasonState.retiredPlayers=Array.isArray(seasonState.retiredPlayers)?seasonState.retiredPlayers:[];seasonState.championHistory=Array.isArray(seasonState.championHistory)?seasonState.championHistory:[];if(!Number.isFinite(seasonState.scoutingLimit))seasonState.scoutingLimit=5+2*(Math.max(1,Math.min(5,coaching.headCoach.level||1))-1);if(!Number.isFinite(seasonState.scoutingRemaining))seasonState.scoutingRemaining=seasonState.scoutingLimit;seasonState.trainingAssignments=seasonState.trainingAssignments||{};Object.values(seasonState.playerStats||{}).forEach(p=>{['starts','min','oreb','dreb','blk','tov','pf','fgm','fga','tpm','tpa','ftm','fta'].forEach(k=>{if(!Number.isFinite(p[k]))p[k]=0;});});
+function loadCareer(){try{const raw=localStorage.getItem(CAREER_SAVE_KEY);if(!raw)return false;const d=decodeCareerSave(raw,true);if(!d||d.version!==1||!Array.isArray(d.teamRosters)||!d.seasonState)return false;d.teamRosters.forEach(x=>{const t=TEAMS.find(v=>v.short===x.short);if(t&&Array.isArray(x.roster))t.roster=x.roster.slice(0,40);});homeTeam=TEAMS.find(t=>t.short===d.franchise)||homeTeam;awayTeam=TEAMS.find(t=>t.short===d.opponent&&t!==homeTeam)||TEAMS.find(t=>t.short==='LA'&&t!==homeTeam)||TEAMS.find(t=>t!==homeTeam);rebuildTeams();(d.homePlayers||[]).forEach(x=>{const p=home.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});(d.benchPlayers||[]).forEach(x=>{const p=benchPlayers.find(v=>v.name===x.name);if(p&&x.stats)p.stats={...p.stats,...x.stats};});if(Array.isArray(d.freeAgents))freeAgents.splice(0,freeAgents.length,...d.freeAgents);if(d.coaching)Object.assign(coaching,d.coaching);if(d.managerData)Object.assign(managerData,d.managerData);delete managerData.sponsorIncome;delete managerData.ticketIncome;if(d.managerCareer)Object.assign(managerCareer,d.managerCareer);managerCareer.careerStartSeason=Number(managerCareer.careerStartSeason)||1;managerCareer.currentWinStreak=Number(managerCareer.currentWinStreak)||0;managerCareer.longestWinStreak=Number(managerCareer.longestWinStreak)||0;managerCareer.teamsManaged=managerCareer.teamsManaged||[];managerCareer.awards=managerCareer.awards||[];managerCareer.history=managerCareer.history||[];managerCareer.countedGames=managerCareer.countedGames||[];managerCareer.countedPlayoffSeries=managerCareer.countedPlayoffSeries||[];managerCareer.archivedSeasons=managerCareer.archivedSeasons||[];managerCareer.playerSeasonHistory=managerCareer.playerSeasonHistory||[];managerCareer.playerGameHistory=managerCareer.playerGameHistory||[];managerCareer.playerAwards=managerCareer.playerAwards||[];managerCareer.seasonsManaged=managerCareer.history.length;managerData.coachingCredentials=Number(managerData.coachingCredentials)||0;managerData.salaryCap=Number(managerData.salaryCap)||30000000;managerData.scoutedPlayers=managerData.scoutedPlayers||{};managerData.scoutingReports=managerData.scoutingReports||[];managerData.tradeHistory=managerData.tradeHistory||[];Object.assign(seasonState,d.seasonState);if(Array.isArray(seasonState.hallOfFame)&&seasonState.hallOfFame.some(e=>!e.playerId&&!e.playerName)){seasonState.championHistory=seasonState.championHistory||[];seasonState.championHistory.push(...seasonState.hallOfFame.filter(e=>!e.playerId&&!e.playerName));seasonState.hallOfFame=seasonState.hallOfFame.filter(e=>e.playerId||e.playerName);}seasonState.playerGameHistory=Array.isArray(seasonState.playerGameHistory)?seasonState.playerGameHistory:[];seasonState.hallOfFame=Array.isArray(seasonState.hallOfFame)?seasonState.hallOfFame:[];seasonState.retiredPlayers=Array.isArray(seasonState.retiredPlayers)?seasonState.retiredPlayers:[];seasonState.championHistory=Array.isArray(seasonState.championHistory)?seasonState.championHistory:[];if(!Number.isFinite(seasonState.scoutingLimit))seasonState.scoutingLimit=5+2*(Math.max(1,Math.min(5,coaching.headCoach.level||1))-1);if(!Number.isFinite(seasonState.scoutingRemaining))seasonState.scoutingRemaining=seasonState.scoutingLimit;seasonState.trainingAssignments=seasonState.trainingAssignments||{};Object.values(seasonState.playerStats||{}).forEach(p=>{['starts','min','oreb','dreb','blk','tov','pf','fgm','fga','tpm','tpa','ftm','fta'].forEach(k=>{if(!Number.isFinite(p[k]))p[k]=0;});});
 seasonState.injuryEvents=Array.isArray(seasonState.injuryEvents)?seasonState.injuryEvents:[];
 seasonState.scheduleSelectedDay=Math.max(1,Math.min(30,Number(seasonState.scheduleSelectedDay)||coaching.day||1));
 if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length>19){
@@ -2995,11 +3086,11 @@ function applyOffseasonRecovery(){
  return carried;
 }
 function startNextSeason(){if(seasonState.phase!=='complete')return;captureOffseasonChemistryBaseline();processAnnualRetirement();if(homeTeam.roster.length<5){seasonState.lastResult='Sign enough players to field five starters before starting the season.';seasonState.view='freeagents';renderSeasonPanel();return;}if(teamPayroll()>(managerData.salaryCap||30000000)){seasonState.lastResult='Reduce payroll below the salary cap before starting the season.';seasonState.view='roster';renderSeasonPanel();return;}if(homeTeam.roster.length>8){seasonState.lastResult='Reduce your roster to eight players before starting the season.';seasonState.view='roster';renderSeasonPanel();return;}if(homeTeam.roster.some(n=>defaultContract(n,activePlayerByName(n)?.stats?.salary).years<=0)){seasonState.lastResult='Renew or release expired contracts first.';seasonState.view='roster';renderSeasonPanel();return;}homeTeam.roster.forEach(n=>{const contract=defaultContract(n,activePlayerByName(n)?.stats?.salary);contract.years=Math.max(0,contract.years-1);managerData.contracts[n]=contract;});advanceOpponentCoachMarket();constructOpponentRosters();simulateOffseasonOpponentTrades();applyOffseasonChemistry();applyOffseasonTraining();const carriedInjuries=applyOffseasonRecovery();const nextNumber=seasonState.seasonNumber+1,hallOfFame=seasonState.hallOfFame||[],retiredPlayers=seasonState.retiredPlayers||[],championHistory=seasonState.championHistory||[];Object.assign(seasonState,{round:0,phase:'regular',fixtures:[],standings:{},playerStats:{},playerGameHistory:[],playoffSeeds:null,series:{},draft:[],draftPick:0,champion:null,hallOfFame,retiredPlayers,championHistory,dashboardConference:homeTeam.conference||'Eastern',view:'overview',lastResult:'WELCOME TO SEASON '+nextNumber,seasonNumber:nextNumber,injuryEvents:carriedInjuries,scheduleSelectedDay:1});delete seasonState.eastFinal;delete seasonState.westFinal;coaching.day=1;activeSeasonFixture=null;initSeasonStats();buildSeasonSchedule();if(!managerCareer.teamsManaged.includes(homeTeam.short))managerCareer.teamsManaged.push(homeTeam.short);saveCareer();renderSeasonPanel();}
-function beginNewCareer(teamCode){if(careerSlotInfo(selectedCareerSlot()))return;const savedManagerName=managerCareer.name||'Manager';Object.assign(managerCareer,{name:savedManagerName,careerStartSeason:1,regularWins:0,regularLosses:0,currentWinStreak:0,longestWinStreak:0,playoffSeriesWins:0,playoffSeriesLosses:0,playoffAppearances:0,championships:0,conferenceTitles:0,seasonsManaged:0,teamsManaged:[],awards:[],history:[],countedGames:[],countedPlayoffSeries:[],archivedSeasons:[],playerSeasonHistory:[],playerGameHistory:[],playerAwards:[]});TEAMS.forEach(t=>t.roster=(DEFAULT_ROSTERS.get(t.short)||[]).slice());homeTeam=TEAMS.find(t=>t.short===teamCode)||TEAMS[0];awayTeam=TEAMS.find(t=>t!==homeTeam);freeAgents.forEach(p=>p.signed=false);Object.assign(managerData,{cash:8000000,trainingSpend:0,transactions:[],contracts:{},coachingCredentials:0,salaryCap:30000000,scoutedPlayers:{},scoutingReports:[]});TEAMS.forEach(t=>t.roster.forEach((name,i)=>{managerData.contracts[name]={salary:550000+i*95000,years:2,bonus:0};}));managerData.jerseyNumbers={};managerData.retiredJerseys={};rebuildTeams();resetSeasonForNewCareer();if(!managerCareer.teamsManaged.includes(homeTeam.short))managerCareer.teamsManaged.push(homeTeam.short);seasonState.dashboardConference=homeTeam.conference;activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');saveCareer();document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.add('hidden');document.getElementById('start-btn').hidden=false;document.getElementById('start-btn').textContent='TIP OFF';ui.overlay.classList.remove('hidden');seasonPanel.classList.remove('open');}
+function beginNewCareer(teamCode){if(careerSlotInfo(ACTIVE_CAREER_SLOT))return;const savedManagerName=managerCareer.name||'Manager';Object.assign(managerCareer,{name:savedManagerName,careerStartSeason:1,regularWins:0,regularLosses:0,currentWinStreak:0,longestWinStreak:0,playoffSeriesWins:0,playoffSeriesLosses:0,playoffAppearances:0,championships:0,conferenceTitles:0,seasonsManaged:0,teamsManaged:[],awards:[],history:[],countedGames:[],countedPlayoffSeries:[],archivedSeasons:[],playerSeasonHistory:[],playerGameHistory:[],playerAwards:[]});TEAMS.forEach(t=>t.roster=(DEFAULT_ROSTERS.get(t.short)||[]).slice());homeTeam=TEAMS.find(t=>t.short===teamCode)||TEAMS[0];awayTeam=TEAMS.find(t=>t!==homeTeam);freeAgents.forEach(p=>p.signed=false);Object.assign(managerData,{cash:8000000,trainingSpend:0,transactions:[],contracts:{},coachingCredentials:0,salaryCap:30000000,scoutedPlayers:{},scoutingReports:[]});TEAMS.forEach(t=>t.roster.forEach((name,i)=>{managerData.contracts[name]={salary:550000+i*95000,years:2,bonus:0};}));managerData.jerseyNumbers={};managerData.retiredJerseys={};rebuildTeams();resetSeasonForNewCareer();if(!managerCareer.teamsManaged.includes(homeTeam.short))managerCareer.teamsManaged.push(homeTeam.short);seasonState.dashboardConference=homeTeam.conference;activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');saveCareer();document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.add('hidden');document.getElementById('start-btn').hidden=false;document.getElementById('start-btn').textContent='TIP OFF';ui.overlay.classList.remove('hidden');seasonPanel.classList.remove('open');}
 
 const teamSelect=document.getElementById('career-team-select');TEAMS.forEach(t=>{const option=document.createElement('option');option.value=t.short;option.textContent=t.city+' '+t.name;teamSelect.appendChild(option);});
 renderCareerSlots(document.getElementById('career-home'));
-document.getElementById('new-career-btn').addEventListener('click',()=>{if(careerSlotInfo(selectedCareerSlot())){alert('Choose an empty career slot or delete the existing career first.');return;}document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.remove('hidden');});
+document.getElementById('new-career-btn').addEventListener('click',()=>{if(careerSlotInfo(ACTIVE_CAREER_SLOT)){alert('Choose an empty career slot or delete the existing career first.');return;}document.getElementById('career-home').classList.add('hidden');document.getElementById('team-picker').classList.remove('hidden');});
 document.getElementById('create-career-btn').addEventListener('click',()=>{beginNewCareer(teamSelect.value);ui.overlay.classList.add('hidden');seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');});
 document.getElementById('load-career-btn').addEventListener('click',()=>{if(loadCareer()){ui.overlay.classList.add('hidden');seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');}else alert('No valid career save found on this device.');});
 document.getElementById('load-career-btn').disabled=!localStorage.getItem(CAREER_SAVE_KEY);
