@@ -2403,6 +2403,60 @@ function renderHallOfFame(){
  const entries=seasonState.hallOfFame||[];const grid=document.createElement('div');grid.className='roster-grid';entries.forEach((entry,i)=>{const card=document.createElement('button');card.type='button';card.className='roster-player-card';card.addEventListener('click',()=>renderHallOfFameProfile(entry));const img=document.createElement('img');img.className='roster-portrait';img.src=entry.portrait||rosterPortrait({name:entry.playerName||entry.name,stats:entry.stats||{}},i);img.alt=(entry.playerName||entry.name)+' portrait';const info=document.createElement('div');info.className='roster-card-info';const name=document.createElement('strong');name.textContent=entry.playerName||entry.name;const small=document.createElement('small');small.textContent=(entry.position||'PLAYER')+' · HALL OF FAME';info.append(name,small);card.append(img,info);grid.appendChild(card);});if(entries.length)seasonPanel.appendChild(grid);else seasonPanel.appendChild(managerCard('NO INDUCTEES YET','When a player retires, you can add him to your personal Hall of Fame here.'));
 }
 function renderSeasonCeremony(){const champion=seasonTeamByCode[seasonState.champion];const hero=managerCard('🏆 CHAMPIONSHIP CELEBRATION',champion?champion.city+' '+champion.name+' · SEASON '+seasonState.seasonNumber+' CHAMPIONS':'Season awards');hero.style.position='relative';hero.style.overflow='hidden';seasonPanel.appendChild(hero);if(champion){const roster=document.createElement('div');roster.className='roster-grid';champion.roster.forEach((name,i)=>{const card=document.createElement('div');card.className='roster-player-card';const img=document.createElement('img');img.className='roster-portrait';img.src=rosterPortrait({name,stats:{}},i);img.alt=name;const label=document.createElement('strong');label.textContent=name;card.append(img,label);roster.appendChild(card);});hero.appendChild(roster);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){for(let i=0;i<48;i++){const dot=document.createElement('span');dot.style.cssText='position:absolute;pointer-events:none;top:-12px;left:'+Math.random()*100+'%;width:7px;height:11px;background:'+['#f7c948','#fff','#ef4444','#60a5fa'][i%4];hero.appendChild(dot);dot.animate([{transform:'translateY(0) rotate(0deg)'},{transform:'translateY(650px) rotate(720deg)'}],{duration:2200+Math.random()*1800,delay:Math.random()*1200,iterations:2}).onfinish=()=>dot.remove();}}}const heading=document.createElement('h3');heading.textContent='SEASON AWARDS';seasonPanel.appendChild(heading);const awards=(managerCareer.playerAwards||[]).filter(a=>a.season===seasonState.seasonNumber);awards.forEach((a,i)=>{const p=Object.values(seasonState.playerStats||{}).find(p=>p.name===a.player)||{};const gp=p.gp||1;const card=managerCard('🏆 '+a.type,a.player+' · '+a.team+' · '+((p.pts||0)/gp).toFixed(1)+' PPG · '+((p.reb||0)/gp).toFixed(1)+' RPG · '+((p.ast||0)/gp).toFixed(1)+' APG');const img=document.createElement('img');img.className='roster-portrait';img.src=rosterPortrait({name:a.player,stats:{}},i);img.alt=a.player;card.prepend(img);seasonPanel.appendChild(card);});(managerCareer.awards||[]).filter(a=>a.season===seasonState.seasonNumber&&a.type==='COACH OF THE YEAR').forEach(a=>seasonPanel.appendChild(managerCard('🏆 COACH OF THE YEAR',seasonTeamByCode[a.team]?.city+' '+seasonTeamByCode[a.team]?.name)));seasonPanel.appendChild(seasonButton('CONTINUE TO DRAFT',()=>{seasonState.view='draft';renderSeasonPanel();}));}
+function franchiseRecordBook(teamCode){
+ const keys=['pts','reb','ast','stl','blk'],seasonTotals=new Map(),careerTotals=new Map(),games=[];
+ const archived=new Set((managerCareer.playerSeasonHistory||[]).map(s=>s.season));
+ const current=seasonState.seasonNumber;
+ const rows=[...(managerCareer.playerGameHistory||[]),...(!archived.has(current)?seasonState.playerGameHistory||[]:[])];
+ const seen=new Set();
+ const add=(target,row)=>{for(const k of keys)target[k]=(target[k]||0)+(Number(row[k])||0);};
+ for(const row of rows){
+  if(row.team!==teamCode||!row.name||!Number.isFinite(row.season))continue;
+  const id=JSON.stringify([row.season,row.game,row.team,row.name]);
+  if(seen.has(id))continue;seen.add(id);
+  games.push(row);
+  const key=JSON.stringify([row.season,row.name]);
+  if(!seasonTotals.has(key))seasonTotals.set(key,{name:row.name,season:row.season,gp:0});
+  const total=seasonTotals.get(key);total.gp++;add(total,row);
+ }
+ const seasonRows=[...(managerCareer.playerSeasonHistory||[]),...(!archived.has(current)?[{season:current,players:Object.values(seasonState.playerStats||{})}]:[])];
+ for(const {season,players} of seasonRows){
+  for(const p of players||[]){
+   if(p.team!==teamCode||!p.name||!(p.gp>0))continue;
+   const key=JSON.stringify([season,p.name]);
+   if(!seasonTotals.has(key))seasonTotals.set(key,{...p,season});
+   else if(p.gp>seasonTotals.get(key).gp)seasonTotals.set(key,{...p,season});
+  }
+ }
+ const seasons=[...seasonTotals.values()].sort((a,b)=>a.season-b.season);
+ for(const row of seasons){
+  if(!careerTotals.has(row.name))careerTotals.set(row.name,{name:row.name,firstSeason:row.season,season:row.season,gp:0});
+  const total=careerTotals.get(row.name);total.season=row.season;total.gp+=row.gp;add(total,row);
+ }
+ const best=(list,k)=>list.reduce((winner,row)=>Number(row[k])>0&&(!winner||Number(row[k])>Number(winner[k]))?row:winner,null);
+ return keys.map(key=>({key,career:best([...careerTotals.values()],key),season:best(seasons,key),game:best(games,key)}));
+}
+function renderFranchiseRecords(){
+ const heading=document.createElement('h3');heading.textContent='FRANCHISE RECORD BOOK';seasonPanel.appendChild(heading);
+ seasonPanel.appendChild(managerCard('ALL-TIME PLAYER RECORDS','Regular-season totals only. Records belong to the franchise where the statistics were earned; current-season records update automatically.'));
+ const selector=managerSelect(TEAMS.map(t=>({value:t.short,label:t.city+' '+t.name})),homeTeam.short);
+ seasonPanel.appendChild(selector);
+ const content=document.createElement('div');seasonPanel.appendChild(content);
+ const labels={pts:'POINTS',reb:'REBOUNDS',ast:'ASSISTS',stl:'STEALS',blk:'BLOCKS'};
+ const draw=()=>{
+  content.replaceChildren();
+  const records=franchiseRecordBook(selector.value);
+  for(const [type,title] of [['career','CAREER TOTALS'],['season','SINGLE-SEASON TOTALS'],['game','SINGLE-GAME RECORDS']]){
+   const h=document.createElement('h3');h.textContent=title;content.appendChild(h);
+   for(const entry of records){
+    const row=entry[type];
+    const detail=!row?'No record yet':row.name+' · '+Number(row[entry.key]).toLocaleString()+' · '+(type==='career'?'Seasons '+row.firstSeason+'–'+row.season:type==='game'?'Season '+row.season+', Game '+row.game:'Season '+row.season);
+    content.appendChild(managerCard(labels[entry.key],detail));
+   }
+  }
+ };
+ selector.addEventListener('change',draw);draw();
+}
 function renderSeasonPanel(){
  seasonPanel.replaceChildren();
  seasonActionBar.classList.add('visible');
@@ -2411,13 +2465,14 @@ function renderSeasonPanel(){
  const teamTitle=homeTeam.city+' '+homeTeam.name;
  const head=document.createElement('h2');head.textContent=teamTitle.toUpperCase()+' · FRONT OFFICE';seasonPanel.appendChild(head);
  const sub=document.createElement('div');sub.className='season-muted';sub.textContent='SEASON '+seasonState.seasonNumber+' · 20 TEAMS';seasonPanel.appendChild(sub);
- const tabs=document.createElement('div');tabs.className='season-tabs';[['overview','MANAGER PROFILE'],['roster','ROSTER'],['schedule','SCHEDULE'],['standings','STANDINGS'],['stats','STATS'],['freeagents','FREE AGENTS'],['trades','TRADES'],['development','PLAYER DEVELOPMENT'],['staff','STAFF'],['playbook','PLAYBOOK'],['finances','FINANCES'],['playoffs','PLAYOFFS'],['draft','DRAFT'],['ceremony','AWARDS'] ].forEach(([v,label])=>{const b=seasonButton(label,()=>{seasonState.view=v;renderSeasonPanel();});if(seasonState.view===v)b.classList.add('active');tabs.appendChild(b);});seasonPanel.appendChild(tabs);
+ const tabs=document.createElement('div');tabs.className='season-tabs';[['overview','MANAGER PROFILE'],['roster','ROSTER'],['schedule','SCHEDULE'],['standings','STANDINGS'],['stats','STATS'],['franchise-records','RECORDS'],['freeagents','FREE AGENTS'],['trades','TRADES'],['development','PLAYER DEVELOPMENT'],['staff','STAFF'],['playbook','PLAYBOOK'],['finances','FINANCES'],['playoffs','PLAYOFFS'],['draft','DRAFT'],['ceremony','AWARDS'] ].forEach(([v,label])=>{const b=seasonButton(label,()=>{seasonState.view=v;renderSeasonPanel();});if(seasonState.view===v)b.classList.add('active');tabs.appendChild(b);});seasonPanel.appendChild(tabs);
  const standing=seasonState.standings[homeTeam.short]||{w:0,l:0};
  const nextGame=seasonState.fixtures.flatMap(r=>r.games.map(g=>({...g,round:r.round}))).find(g=>!g.played&&(g.home===homeTeam.short||g.away===homeTeam.short));
  updateNextActionButton();
  const phase=document.createElement('div');phase.className='season-card';phase.textContent='SEASON PHASE: '+seasonState.phase.toUpperCase()+' · '+Math.min(seasonState.round,19)+' OF 19 ROUNDS'+(seasonState.champion?' · CHAMPION: '+seasonTeamByCode[seasonState.champion].name:'');seasonPanel.appendChild(phase);
  if(seasonState.lastResult){const result=document.createElement('p');result.textContent=seasonState.lastResult;seasonPanel.appendChild(result);}
- if(seasonState.view==='front-office-home'){
+ if(seasonState.view==='franchise-records'){renderFranchiseRecords();
+ }else if(seasonState.view==='front-office-home'){
   const h=document.createElement('h3');h.textContent='FRONT OFFICE';seasonPanel.appendChild(h);const note=document.createElement('p');note.className='season-muted';note.textContent='MANAGE YOUR TEAM, ROSTER AND SEASON.';seasonPanel.appendChild(note);const menu=document.createElement('div');menu.className='front-office-home-grid';[['👥 ROSTER','roster'],['📅 SCHEDULE','schedule'],['🏆 STANDINGS','standings'],['📊 STATS','stats'],['🤝 FREE AGENTS','freeagents'],['🔄 TRADES','trades'],['📈 PLAYER DEVELOPMENT','development'],['🧑‍🏫 STAFF','staff'],['🏀 PLAYBOOK','playbook'],['💰 FINANCES','finances'],['🏀 PLAYOFFS','playoffs'],['🎓 DRAFT','draft']].forEach(([label,view])=>{const button=seasonButton(label,()=>openDashboardView(view));menu.appendChild(button);});seasonPanel.appendChild(menu);
   }else if(seasonState.view==='playbook'){
 const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append(h);const note=document.createElement('p');note.textContent=customPlayLibrary().length+' / '+customPlayLimit()+' saved plays · Coach level determines capacity';seasonPanel.append(note);customPlayLibrary().forEach(p=>{const row=document.createElement('p');row.textContent=p.name;seasonPanel.append(row);});seasonPanel.append(seasonButton('OPEN PLAYBOOK / PRACTICE COURT',()=>openPlayDesigner()));
