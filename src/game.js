@@ -389,8 +389,8 @@ function resetBackcourt(side=null){backcourtState={side,seconds:0,front:false};}
 function advanceBackcourt(state,side,x,dt,controlledBall=true){
  const next=state.side===side?{...state}:{side,seconds:0,front:false};
  if(!next.front)next.seconds+=dt;
- if(!next.front&&next.seconds>=8)return {state:next,violation:'EIGHT SECOND VIOLATION'};
  if(controlledBall){const front=side==='home'?x>=480:x<=480;if(next.front&&!front)return {state:next,violation:'BACKCOURT VIOLATION'};if(front)next.front=true;}
+ if(!next.front&&next.seconds>=8)return {state:next,violation:'EIGHT SECOND VIOLATION'};
  return {state:next,violation:null};
 }
 function enforceBackcourt(dt){
@@ -402,7 +402,7 @@ function enforceBackcourt(dt){
  addGameStat(actor,'tov');beginInbound(opponent(actor.side),clamp(ball.x,58,902),clamp(ball.y,58,482));setMessage(result.violation);return true;
 }
 function foulAward(explicit,teamCount){return explicit>0?explicit:teamCount>=5?2:0;}
-function reboundShotClock(clock){return Math.max(14,Math.min(24,clock));}
+function reboundShotClock(clock){return Math.max(14,clock);}
 function shouldExpireShotClock(clock,shotInFlight,pendingShot){return clock<=0&&!shotInFlight&&!pendingShot;}
 function updateInboundCountdown(){
  const live=running&&inbound&&!inbound.confirmed;
@@ -443,7 +443,7 @@ function givePossession(side,player=null){
     setMessage('YOUR BALL — ATTACK!');
   }else{
     // Preserve the selected defender across changes of possession.
-    if(!home.includes(controlled))controlled=home[0];
+    if(!home.includes(controlled)||!eligibleOnCourt(controlled))controlled=home.find(eligibleOnCourt)||home[0];
     setMessage('DEFEND! TAP SWITCH TO CHANGE DEFENDER.');
   }
 }
@@ -767,7 +767,7 @@ function updateBall(dt){
       const offensiveRebound=reboundSide===ball.lastShotSide;
       if(ball.lastShotSide){gameStat(rebounder).reb++;addGameStat(rebounder,offensiveRebound?'oreb':'dreb');}ball.lastShotSide=null;lastAssistPass=null;
       givePossession(reboundSide,rebounder);
-      if(offensiveRebound){shotClock=reboundShotClock(shotClock);resetBackcourt(reboundSide);shotClockShotInFlight=false;}
+      if(offensiveRebound){shotClock=reboundShotClock(shotClock);shotClockShotInFlight=false;}
       ball.looseTarget=null;
     }
   }
@@ -1166,13 +1166,13 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       aiTimer=(.65+Math.random()*.65)/(aiIntelligence()*opponentIdentity().pace)*(hurry?.55:1);
       const hoop=hoopFor('away'),d=distance(carrier,hoop);
       const value=p=>{const range=distance(p,hoop),gap=distance(nearest(home,p),p),long=range>230,skill=(range<85?p.stats.finishing:long?p.stats.threePoint:p.stats.midrange)??p.stats.shooting??70;const late=currentQuarter>=4&&remaining<30,needThree=late&&homeScore-awayScore>=3;return skill*.65+Math.min(gap,100)*.55*aiIntelligence()-range*.12+(range<85?25:0)+(needThree&&long?20:0)+(playerTendencies(p).shoot-1)*24+(long?(playerTendencies(p).outside-1)*24:0)+(late?(playerTendencies(p).clutch-1)*12:0)-contestPressure(p)*18+(p.stats.stamina??100)*.20+opponentMismatch(p,nearest(home,p),range)*.65+hotBonus(p)*clamp(gap/45,0,1)-(opponentCold.get(p)||0)*4*clamp(contestPressure(p),0,1)*aiIntelligence();};
-      const receiver=away.filter(p=>p!==carrier&&(!backcourtState.front||p.x<=480)).sort((a,b)=>value(b)-value(a))[0];
+      const receiver=away.filter(p=>p!==carrier&&eligibleOnCourt(p)&&(!backcourtState.front||p.x<=480)).sort((a,b)=>value(b)-value(a))[0];
       if(hold&&!carrier.dribblePickedUp&&Math.min(shotClock,remaining)>3)return;
       if(fastBreak&&outlet&&distance(outlet,hoop)+65<d&&value(outlet)>value(carrier)-5&&!carrier.dribblePickedUp&&Math.min(shotClock,remaining)>2){opponentPass(carrier,outlet);return;}
       const now=performance.now(),clock=Math.min(shotClock,remaining);const needThree=plan.needThree;const carrierThree=d>224;
       if(carrier.aiFakeUntil>now&&clock>1.3)return;
-      const defenderJumping=defender.action==='block'&&defender.actionUntil>now;
-      const aggressive=(defender.stats.blocking??defender.stats.defense??70)/100;
+      const defenderJumping=defender?.action==='block'&&defender.actionUntil>now;
+      const aggressive=(defender?.stats.blocking??defender?.stats.defense??70)/100;
       if(!carrier.dribblePickedUp&&!hurry&&clock>3&&d<240&&gap<55&&gap>12&&!defenderJumping&&Math.random()<.22*aggressive*aiIntelligence()){
         carrier.dribblePickedUp=true;carrier.aiFakeUntil=now+350;carrier.action='shoot';carrier.actionUntil=now+240;
         aiTimer=.38;setMessage('OPPONENT PUMP FAKE');return;
@@ -1185,7 +1185,7 @@ else if(scheme==='Trap defense'){const trappers=home.slice().sort((a,b)=>distanc
       }
       if(needThree&&!carrierThree&&clock>2&&receiver&&distance(receiver,hoop)>224&&value(receiver)>=value(carrier)-18){opponentPass(carrier,receiver);return;}
       if(!hold&&clock>4&&receiver&&d<145&&home.filter(p=>distance(p,carrier)<65).length>=2&&distance(receiver,hoop)>180&&distance(nearest(home,receiver),receiver)>48&&value(receiver)>value(carrier)-8){opponentPass(carrier,receiver);return;}
-      if(Math.min(shotClock,remaining)<1.3||(d<310&&(shotClock<2||value(carrier)>(twoForOne?43:hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
+      if(Math.min(shotClock,remaining)<1.3||(twoForOne&&remaining<=32&&d<310)||(d<310&&(shotClock<2||value(carrier)>(twoForOne?43:hurry?49:65)&&(!receiver||value(carrier)>=value(receiver)-(hurry?16:8)))))shoot(.65,carrier);
       else if(receiver&&value(receiver)>value(carrier)+Math.max(2,8-opponentIdentity().pass-6*(1-energy))/playerTendencies(carrier).pass){opponentPass(carrier,receiver);}
       else if(d<100||shotClock<1.5)shoot(.65,carrier);
     }
@@ -1371,7 +1371,7 @@ function update(dt){
   }
   if(forcedSubPlayer){forcedSubPlayer=null;if(benchPanel.classList.contains('open'))renderBenchPanel();}
   home.concat(away).forEach(p=>{p.movingThisFrame=false;p.stats.condition=Math.max(0,p.stats.condition-dt*.08);});
-  if(!inbound)home.concat(away).forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
+  if(!inbound)home.concat(away).filter(eligibleOnCourt).forEach(p=>{p.stats.minutesPlayed=(p.stats.minutesPlayed||0)+dt/60;});
   opponentBench.forEach(p=>{p.stats.stamina=Math.min(100,(p.stats.stamina??100)+dt*.35);});
   if(!inbound)elapsed+=dt;remaining=currentQuarter===7?(homeScore===awayScore?1:0):Math.max(0,(currentQuarter>4?60:gameSettings.quarterLength*60)-elapsed);
   ui.period.textContent=currentQuarter===7?'SD':currentQuarter>4?'OT'+(currentQuarter-4):'Q'+currentQuarter;
@@ -2055,7 +2055,7 @@ function quarterPlayerSnapshot(p){
 }
 function makeQuarterCheckpoint(){
  if(!running||!quarterBreak||!activeSeasonFixture||practiceMode)return null;
- return {version:1,season:seasonState.seasonNumber,fixture:{home:activeSeasonFixture.home,away:activeSeasonFixture.away,playoffKey:activeSeasonFixture.playoffKey},quarter:currentQuarter,remaining,homeScore,awayScore,timeoutsRemaining,teamFouls:{...teamFouls},possession,receiver:ball.owner?.name,controlledName:controlled?.name,home:home.map(quarterPlayerSnapshot),bench:benchPlayers.map(quarterPlayerSnapshot),away:away.map(quarterPlayerSnapshot),opponentBench:opponentBench.map(quarterPlayerSnapshot),quarterLength:gameSettings.quarterLength,difficulty:matchDifficulty,jersey:matchJersey,seriesGameShots:JSON.parse(JSON.stringify(seriesGameShots||[]))};
+ return {version:1,season:seasonState.seasonNumber,fixture:{home:activeSeasonFixture.home,away:activeSeasonFixture.away,playoffKey:activeSeasonFixture.playoffKey},quarter:currentQuarter,remaining,homeScore,awayScore,timeoutsRemaining,teamFouls:{...teamFouls},possession,backcourt:{...backcourtState},receiver:ball.owner?.name,controlledName:controlled?.name,home:home.map(quarterPlayerSnapshot),bench:benchPlayers.map(quarterPlayerSnapshot),away:away.map(quarterPlayerSnapshot),opponentBench:opponentBench.map(quarterPlayerSnapshot),quarterLength:gameSettings.quarterLength,difficulty:matchDifficulty,jersey:matchJersey,seriesGameShots:JSON.parse(JSON.stringify(seriesGameShots||[]))};
 }
 function validQuarterCheckpoint(c,season){
  return !!(c?.version===1&&c.season===season&&Number.isInteger(c.quarter)&&c.quarter>=2&&c.quarter<=7&&Number.isFinite(c.homeScore)&&Number.isFinite(c.awayScore)&&Array.isArray(c.home)&&c.home.length===5&&Array.isArray(c.away)&&c.away.length===5&&Array.isArray(c.bench)&&Array.isArray(c.opponentBench));
@@ -2073,7 +2073,7 @@ function restoreQuarterCheckpoint(){
  matchDifficulty=c.difficulty||gameSettings.difficulty;matchJersey=c.jersey||'home';refreshHomeCourtBonus();applyMatchJerseys();
  gameSettings.quarterLength=[2,3,4,5].includes(c.quarterLength)?c.quarterLength:gameSettings.quarterLength;
  resetBackcourt();currentQuarter=c.quarter;remaining=c.remaining;elapsed=0;aiTimer=1.5;stealCooldown=0;move={x:0,y:0};homeScore=c.homeScore;awayScore=c.awayScore;timeoutsRemaining=c.timeoutsRemaining;teamFouls=c.teamFouls||{home:0,away:0};inbound=null;shotClock=24;shotClockShotInFlight=false;lastClockWarning=24;seriesGameShots=c.seriesGameShots||[];
- resetRecordAlerts();resetMatchPresentation();givePossession(c.possession,teamFor(c.possession).find(p=>p.name===c.receiver)||teamFor(c.possession)[0]);if(c.possession==='away')controlled=home.find(p=>p.name===c.controlledName)||home[0];running=true;paused=true;quarterBreak=true;controls.reset();controls.setActionsVisible(false);setInGameMenu(true);ui.overlay.classList.add('hidden');ui.home.textContent=homeScore;ui.away.textContent=awayScore;ui.period.textContent=currentQuarter===7?'SD':currentQuarter>4?'OT'+(currentQuarter-4):'Q'+currentQuarter;ui.clock.textContent=Math.floor(remaining/60)+':'+String(Math.floor(remaining%60)).padStart(2,'0');ui.shotClock.textContent='24';ui.timeout.textContent='TIMEOUT · '+timeoutsRemaining;
+ resetRecordAlerts();resetMatchPresentation();givePossession(c.possession,teamFor(c.possession).find(p=>p.name===c.receiver)||teamFor(c.possession)[0]);if(c.backcourt?.side===c.possession)backcourtState={...c.backcourt};if(c.possession==='away')controlled=home.find(p=>p.name===c.controlledName&&eligibleOnCourt(p))||home.find(eligibleOnCourt)||home[0];running=true;paused=true;quarterBreak=true;controls.reset();controls.setActionsVisible(false);setInGameMenu(true);ui.overlay.classList.add('hidden');ui.home.textContent=homeScore;ui.away.textContent=awayScore;ui.period.textContent=currentQuarter===7?'SD':currentQuarter>4?'OT'+(currentQuarter-4):'Q'+currentQuarter;ui.clock.textContent=Math.floor(remaining/60)+':'+String(Math.floor(remaining%60)).padStart(2,'0');ui.shotClock.textContent='24';ui.timeout.textContent='TIMEOUT · '+timeoutsRemaining;
  defensePicker.value=managerData.defensiveScheme||'Man-to-man';document.getElementById('timeout-title').textContent='GAME RESTORED';document.getElementById('timeout-message').textContent='Resume from the saved quarter break.';refreshBreakStats();ui.pause.classList.remove('hidden');startMusic();startCrowd();return true;
 }
 function openLoadedCareer(){if(loadedQuarterCheckpoint){try{if(restoreQuarterCheckpoint())return;}catch(e){console.warn('Quarter restore failed',e);running=false;paused=false;quarterBreak=false;activeSeasonFixture=null;rebuildTeams();}}ui.overlay.classList.add('hidden');seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');}
@@ -2571,7 +2571,7 @@ function recordTradeAcquisition(team,name){
 }
 function tradeOfferAssessment(team,ownName,otherName,includePick){
  if(!tradingOpen()||!team||team===homeTeam||!homeTeam.roster.includes(ownName)||otherName&&!team.roster.includes(otherName)||!otherName&&!includePick)return null;
- const pickAvailable=seasonState.phase==='regular'&&!(managerData.acquiredPicks||[]).some(p=>p.team===team.short&&p.season===seasonState.seasonNumber);
+ const pickAvailable=seasonState.phase==='regular'&&!(managerData.acquiredPicks||[]).some(p=>p.team===team.short&&(p.round||1)===1&&p.season===seasonState.seasonNumber);
  if(includePick&&!pickAvailable)return null;
  const outgoing=tradePlayerProfile(homeTeam,ownName),incoming=otherName?tradePlayerProfile(team,otherName):null;
  if(!incoming&&(homeTeam.roster.length<=5||team.roster.length>=rosterLimit()))return null;
@@ -2616,17 +2616,17 @@ function tradeWithPick(teamCode,ownName,otherName,includePick){
  if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}
  const other=seasonTeamByCode[teamCode],p=activePlayerByName(ownName);if(!other||!p||other===homeTeam)return;
  const picks=managerData.acquiredPicks||(managerData.acquiredPicks=[]);
- if(includePick&&(seasonState.phase!=='regular'||picks.some(x=>x.team===teamCode&&x.season===seasonState.seasonNumber))){seasonState.lastResult='That team has no available pick for this draft.';return;}
+ if(includePick&&(seasonState.phase!=='regular'||picks.some(x=>x.team===teamCode&&(x.round||1)===1&&x.season===seasonState.seasonNumber))){seasonState.lastResult='That team has no available pick for this draft.';return;}
  if(otherName&&!other.roster.includes(otherName))return;
  const incoming=otherName?intrinsicTradeValue(tradePlayerProfile(other,otherName)):0;
  const mode=opponentFranchiseStrategy(other),pickPremium=mode==='rebuilding'?1.18:mode==='contending'?.9:1;
  const value=intrinsicTradeValue(tradePlayerProfile(homeTeam,ownName)),received=incoming+(includePick?(otherName?8:70)*pickPremium:0);
  if(Math.abs(value-received)>12){seasonState.lastResult='Trade declined · player and pick values are too far apart.';return;}
- if(otherName){executeTrade(teamCode,ownName,otherName);if(!seasonState.lastResult.startsWith('TRADE COMPLETE'))return;}
+ if(otherName){executeTrade(teamCode,ownName,otherName,false);if(!seasonState.lastResult.startsWith('TRADE COMPLETE'))return;}
  else{if(!includePick||homeTeam.roster.length<=5||other.roster.length>=rosterLimit()){seasonState.lastResult='Trade declined · roster limit.';return;}const stats=new Map(home.concat(benchPlayers).map(q=>[q.name,{...q.stats}]));const outgoing=tradePlayerProfile(homeTeam,ownName);if(franchisePayroll(other)+outgoing.salary>franchiseCap(other)){seasonState.lastResult='Trade declined: opponent salary cap exceeded.';return;}storeTradedPlayer(outgoing);managerData.contracts[ownName]=defaultContract(ownName,outgoing.salary);homeTeam.roster.splice(homeTeam.roster.indexOf(ownName),1);other.roster.push(ownName);rebuildTeams();home.concat(benchPlayers).forEach(q=>{if(stats.has(q.name))q.stats=stats.get(q.name);});const fanPenalty=veteranTradeImpact(homeTeam,ownName).fans,moralePenalty=applyRetradeMorale(homeTeam,ownName);recordTradeAcquisition(other,ownName);seasonState.lastResult='TRADE COMPLETE · '+ownName+' for a draft pick.'+(moralePenalty?' Team morale −'+moralePenalty+' points.':'')+(fanPenalty?' Fan support −'+fanPenalty+' points.':'');(managerData.tradeHistory||(managerData.tradeHistory=[])).unshift({day:coaching.day,season:seasonState.seasonNumber,team:teamCode,outgoing:ownName,incoming:'Draft pick'});}
- if(includePick){picks.push({team:teamCode,round:1,season:seasonState.seasonNumber,owner:homeTeam.short});if(otherName)seasonState.lastResult+=' Plus draft pick.';}saveCareer();
+ if(includePick){picks.push({team:teamCode,round:1,season:seasonState.seasonNumber,owner:homeTeam.short});if(otherName){seasonState.lastResult+=' Plus unconditional first-round draft pick.';const record=managerData.tradeHistory?.[0];if(record)record.incoming+=' + first-round pick';}}saveCareer();
 }
-function executeTrade(teamCode,ownName,otherName){if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}const other=seasonTeamByCode[teamCode];if(!other||other===homeTeam||!ownName||!otherName){seasonState.lastResult='Choose both players for the trade.';return;}const ownIndex=homeTeam.roster.indexOf(ownName),otherIndex=other.roster.indexOf(otherName);if(ownIndex<0||otherIndex<0){seasonState.lastResult='Choose players who are currently on their teams.';return;}const outgoing=tradePlayerProfile(homeTeam,ownName),incoming=tradePlayerProfile(other,otherName),ownSalary=outgoing.salary,otherSalary=incoming.salary;if(other.roster.reduce((sum,name)=>sum+defaultContract(name,leaguePlayerProfile(name,other.roster.indexOf(name)).salary).salary,0)-otherSalary+ownSalary>30000000){seasonState.lastResult='Trade declined: opponent salary cap exceeded.';return;}if(teamPayroll()-ownSalary+otherSalary>(managerData.salaryCap||30000000)){seasonState.lastResult='Trade declined: this would exceed your $'+(managerData.salaryCap||30000000).toLocaleString()+' salary cap.';return;}const statsByName=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));homeTeam.roster[ownIndex]=otherName;other.roster[otherIndex]=ownName;managerData.contracts[ownName]=defaultContract(ownName,ownSalary);managerData.contracts[otherName]=defaultContract(otherName,otherSalary);storeTradedPlayer(outgoing);rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(statsByName.has(p.name))p.stats={...p.stats,...statsByName.get(p.name)};else if(p.name===otherName){for(const k of ['shooting','finishing','strength','defense','passing','rebounding','speed','vertical','height','age','threePoint','midrange','dribbling','stealing','blocking','freeThrow','morale','condition','stamina','injuryDaysRemaining'])if(Number.isFinite(incoming[k]))p.stats[k]=incoming[k];p.stats.injury=incoming.injury||null;p.stats.salary=otherSalary;p.stats.potentialRating=incoming.potential;p.position=incoming.position;}});const fanPenalty=veteranTradeImpact(homeTeam,ownName).fans,homePenalty=applyRetradeMorale(homeTeam,ownName,otherName),otherPenalty=applyRetradeMorale(other,otherName,ownName);recordTradeAcquisition(other,ownName);recordTradeAcquisition(homeTeam,otherName);seasonState.lastResult='TRADE COMPLETE · '+ownName+' exchanged for '+otherName+'.'+(homePenalty?' Team morale −'+homePenalty+' points.':'')+(otherPenalty?' Opponent morale −'+otherPenalty+' points.':'')+(fanPenalty?' Fan support −'+fanPenalty+' points.':'');managerData.tradeHistory=managerData.tradeHistory||[];managerData.tradeHistory.unshift({day:coaching.day,season:seasonState.seasonNumber,team:teamCode,outgoing:ownName,incoming:otherName,outgoingSalary:ownSalary,incomingSalary:otherSalary});managerData.tradeHistory=managerData.tradeHistory.slice(0,50);managerData.transactions.unshift({day:coaching.day,label:'Player trade completed',amount:0});saveCareer();}
+function executeTrade(teamCode,ownName,otherName,autoSave=true){if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}const other=seasonTeamByCode[teamCode];if(!other||other===homeTeam||!ownName||!otherName){seasonState.lastResult='Choose both players for the trade.';return;}const ownIndex=homeTeam.roster.indexOf(ownName),otherIndex=other.roster.indexOf(otherName);if(ownIndex<0||otherIndex<0){seasonState.lastResult='Choose players who are currently on their teams.';return;}const outgoing=tradePlayerProfile(homeTeam,ownName),incoming=tradePlayerProfile(other,otherName),ownSalary=outgoing.salary,otherSalary=incoming.salary;if(other.roster.reduce((sum,name)=>sum+defaultContract(name,leaguePlayerProfile(name,other.roster.indexOf(name)).salary).salary,0)-otherSalary+ownSalary>30000000){seasonState.lastResult='Trade declined: opponent salary cap exceeded.';return;}if(teamPayroll()-ownSalary+otherSalary>(managerData.salaryCap||30000000)){seasonState.lastResult='Trade declined: this would exceed your $'+(managerData.salaryCap||30000000).toLocaleString()+' salary cap.';return;}const statsByName=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));homeTeam.roster[ownIndex]=otherName;other.roster[otherIndex]=ownName;managerData.contracts[ownName]=defaultContract(ownName,ownSalary);managerData.contracts[otherName]=defaultContract(otherName,otherSalary);storeTradedPlayer(outgoing);rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(statsByName.has(p.name))p.stats={...p.stats,...statsByName.get(p.name)};else if(p.name===otherName){for(const k of ['shooting','finishing','strength','defense','passing','rebounding','speed','vertical','height','age','threePoint','midrange','dribbling','stealing','blocking','freeThrow','morale','condition','stamina','injuryDaysRemaining'])if(Number.isFinite(incoming[k]))p.stats[k]=incoming[k];p.stats.injury=incoming.injury||null;p.stats.salary=otherSalary;p.stats.potentialRating=incoming.potential;p.position=incoming.position;}});const fanPenalty=veteranTradeImpact(homeTeam,ownName).fans,homePenalty=applyRetradeMorale(homeTeam,ownName,otherName),otherPenalty=applyRetradeMorale(other,otherName,ownName);recordTradeAcquisition(other,ownName);recordTradeAcquisition(homeTeam,otherName);seasonState.lastResult='TRADE COMPLETE · '+ownName+' exchanged for '+otherName+'.'+(homePenalty?' Team morale −'+homePenalty+' points.':'')+(otherPenalty?' Opponent morale −'+otherPenalty+' points.':'')+(fanPenalty?' Fan support −'+fanPenalty+' points.':'');managerData.tradeHistory=managerData.tradeHistory||[];managerData.tradeHistory.unshift({day:coaching.day,season:seasonState.seasonNumber,team:teamCode,outgoing:ownName,incoming:otherName,outgoingSalary:ownSalary,incomingSalary:otherSalary});managerData.tradeHistory=managerData.tradeHistory.slice(0,50);managerData.transactions.unshift({day:coaching.day,label:'Player trade completed',amount:0});if(autoSave)saveCareer();}
 function trainFranchisePlayer(name,focus){const p=activePlayerByName(name);if(!p&&!homeTeam.roster.includes(name))return;if(p?.stats.injuryDaysRemaining>0&&!['draft','complete'].includes(seasonState.phase)){seasonState.lastResult=name+' cannot train while injured.';return;}if(!['shooting','finishing','passing','defense','rebounding','speed','strength','vertical'].includes(focus)){seasonState.lastResult='Choose a valid training focus.';return;}seasonState.trainingAssignments=seasonState.trainingAssignments||{};seasonState.trainingAssignments[name]=focus;seasonState.lastResult=name+' assigned to '+focus+' training. Progress is applied during individual practice.';saveCareer();}
 
 function upgradeStaff(role){const staff=coaching[role];if(!staff||staff.level>=5){seasonState.lastResult='This staff member is already at the maximum level.';return;}const cost=staff.level*600000;if(managerData.cash<cost){seasonState.lastResult='Not enough cash for this staff upgrade.';return;}const nextSalary=Math.round(staff.salary*1.12);if(teamPayroll()-staff.salary+nextSalary>(managerData.salaryCap||30000000)){seasonState.lastResult='Staff upgrade exceeds salary cap.';return;}managerData.cash-=cost;staff.level++;staff.salary=nextSalary;managerData.transactions.unshift({day:coaching.day,label:staff.name+' upgraded to level '+staff.level,amount:-cost});seasonState.lastResult=staff.name+' upgraded to level '+staff.level+'.';saveCareer();}
