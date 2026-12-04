@@ -1806,12 +1806,20 @@ const CAREER_SAVE_KEY=careerSlotKey(selectedCareerSlot());
 function careerSlotInfo(slot){try{const d=JSON.parse(localStorage.getItem(careerSlotKey(slot))||'null');return d?.version===1&&d.seasonState&&Array.isArray(d.teamRosters)?d:null;}catch{return null;}}
 function switchCareerSlot(slot,erase=false){
  if(running||practiceMode||![1,2,3].includes(slot))return;
- if(careerStarted&&!saveCareer())return alert('Current career could not be saved.');
- if(erase){if(!confirm('Permanently erase career slot '+slot+'?'))return;localStorage.removeItem(careerSlotKey(slot));}
+ if(erase){
+  if(!confirm('Permanently erase career slot '+slot+'?'))return;
+  localStorage.removeItem(careerSlotKey(slot));
+  if(slot===selectedCareerSlot()){careerStarted=false;location.reload();return;}
+  // Deleting an inactive slot can free space for an autosave without leaving this career.
+  if(careerStarted&&!saveCareer())alert('Slot '+slot+' was erased, but the current career still could not be saved.');
+  document.querySelectorAll('[data-career-slots]').forEach(box=>renderCareerSlots(box.parentElement,box));
+  return;
+ }
+ if(careerStarted&&!saveCareer())return alert('Current career could not be saved. You can delete an unused slot to free space.');
  localStorage.setItem(CAREER_SLOT_KEY,String(slot));careerStarted=false;location.reload();
 }
-function renderCareerSlots(container){
- const box=document.createElement('section');box.style.cssText='display:grid;gap:8px;margin:10px 0';
+function renderCareerSlots(container,previous=null){
+ const box=document.createElement('section');box.dataset.careerSlots='';box.style.cssText='display:grid;gap:8px;margin:10px 0';
  const h=document.createElement('strong');h.textContent='CAREER SLOTS · '+selectedCareerSlot()+' ACTIVE';box.appendChild(h);
  for(const slot of [1,2,3]){
   const d=careerSlotInfo(slot),row=document.createElement('div');row.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
@@ -1820,7 +1828,7 @@ function renderCareerSlots(container){
   if(d){const del=document.createElement('button');del.type='button';del.textContent='DELETE';del.onclick=()=>switchCareerSlot(slot,true);row.appendChild(del);}
   box.appendChild(row);
  }
- container.appendChild(box);
+ if(previous)previous.replaceWith(box);else container.appendChild(box);
 }
 let careerStarted=false;
 function saveCareer(){if(!careerStarted||practiceMode)return false;try{home.concat(benchPlayers).forEach(p=>fixedPlayerPotential(p.name,p.stats));const payload={version:1,franchise:homeTeam.short,opponent:awayTeam.short,teamRosters:TEAMS.map(t=>({short:t.short,roster:t.roster.slice()})),homePlayers:home.map(p=>({name:p.name,stats:p.stats})),benchPlayers:benchPlayers.map(p=>({name:p.name,stats:p.stats})),freeAgents,coaching,managerData,managerCareer,seasonState};localStorage.setItem(CAREER_SAVE_KEY,JSON.stringify(payload));ui.status.textContent='SAVED';return true;}catch(e){ui.status.textContent='SAVE ERROR';console.warn('Career save failed',e);return false;}}
@@ -2844,6 +2852,7 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
    if(['playoffs','conferenceFinals','finals'].includes(seasonState.phase)){seasonPanel.appendChild(seasonButton('PLAY GAME',()=>choosePlayoffGame(true)));seasonPanel.appendChild(seasonButton('SIMULATE GAME',()=>choosePlayoffGame(false)));}
    if(seasonState.champion)seasonPanel.appendChild(managerCard('LEAGUE CHAMPION',seasonTeamByCode[seasonState.champion].city+' '+seasonTeamByCode[seasonState.champion].name));
 }else if(seasonState.view==='settings'){
+  seasonActionBar.classList.remove("visible");
   const h=document.createElement('h3');h.textContent='GAME SETTINGS';seasonPanel.appendChild(h);
   const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});const difficultyLabel=document.createElement('label');difficultyLabel.textContent='DIFFICULTY';difficultyLabel.style.display='block';difficultyLabel.style.marginTop='12px';const difficultySelect=managerSelect(['easy','normal','hard'].map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)})),gameSettings.difficulty);difficultySelect.setAttribute('aria-label','Difficulty');difficultySelect.addEventListener('change',()=>{gameSettings.difficulty=difficultySelect.value;saveGameSettings();});matchCard.append(quarterLabel,quarterSelect,difficultyLabel,difficultySelect);seasonPanel.appendChild(matchCard);
   const audioCard=managerCard('AUDIO SETTINGS','Adjust the background music and basketball sound effects independently. Set either slider to 0 to mute it.');
