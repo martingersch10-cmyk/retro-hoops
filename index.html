@@ -7,6 +7,10 @@
   <meta name="description" content="Retro Hoops — a mobile-first arcade basketball game.">
   <title>Retro Hoops</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body class="manager-start">
   <main id="game-shell">
@@ -50,5 +54,10 @@
     <footer class="footer"><span>EXHIBITION GAME</span><span>BUILT FOR THE COURT</span><span id="status">READY</span></footer>
   </main>
   <script type="module" src="src/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed', error)));
+    }
+  </script>
 </body>
 </html>
