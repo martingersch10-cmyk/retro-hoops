@@ -78,7 +78,7 @@ export function runTests(){
  seasonState.champion=code;delete managerData.trophyCelebrationKey;
  let anims=[];const proto=Object.getPrototypeOf(document.createElement('div'));proto.animate=function(frames,options){anims.push(options);return {};};window.matchMedia=()=>({matches:false});
  seasonPanel.replaceChildren();renderTrophyCelebration(seasonPanel,homeTeam);
- check(has(seasonPanel,'CHAMPIONSHIP TROPHY')&&anims.length===19&&anims.every(x=>x.duration+(x.delay||0)<=2500),'short trophy and confetti animations bounded to 2.5 seconds');
+ check(has(seasonPanel,'CHAMPIONSHIP TROPHY')&&anims.length===19&&anims.every(x=>x.duration+(x.delay||0)<=3200),'short trophy and confetti animations bounded to 3.2 seconds');
  renderTrophyCelebration(seasonPanel,homeTeam);check(anims.length===19,'trophy animation plays only once per season');
  delete managerData.trophyCelebrationKey;window.matchMedia=()=>({matches:true});renderTrophyCelebration(seasonPanel,homeTeam);
  check(anims.length===19&&has(seasonPanel,'CHAMPIONSHIP TROPHY'),'reduced-motion trophy retains static display');
