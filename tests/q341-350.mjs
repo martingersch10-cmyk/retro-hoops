@@ -22,9 +22,17 @@ export function runTests(){
  beginNewCareer(TEAMS[0].short);
  const team=homeTeam,code=team.short,other=TEAMS.find(t=>t!==team),starter=home[0].name,reserve=benchPlayers[0].name;
  const original=activePlayerByName(starter).stats;seasonState.playerStats[code+'-0'].pts=71;
+ // Regular-season trades leave the departed player's indexed row and add a name-keyed row
+ // for the replacement when they first play for this franchise.
+ const departed={...seasonState.playerStats[code+'-5'],name:'Previously Traded Player',gp:10,pts:92};
+ const acquired={...seasonState.playerStats[code+'-5'],gp:4,pts:47};
+ seasonState.playerStats[code+'-5']=departed;
+ seasonState.playerStats[code+'-player-'+reserve]=acquired;
  managerData.contracts[starter].years=0;
  check(prepareContractedLineup()&&!home.some(p=>p.name===starter)&&home.some(p=>p.name===reserve),'expired starter automatically replaced');
  check(activePlayerByName(starter).stats===original&&Object.values(seasonState.playerStats).find(p=>p.name===starter).pts===71,'preserves player attributes and season stats after reordering');
+ check(Object.values(seasonState.playerStats).includes(departed),'lineup reordering preserves the departed player’s recorded season stats');
+ check(Object.values(seasonState.playerStats).filter(p=>p.team===code&&p.name===reserve).length===1&&Object.values(seasonState.playerStats).includes(acquired),'lineup reordering never duplicates the acquired player’s stat row');
  const expIndex=benchPlayers.findIndex(p=>p.name===starter),before=home[0].name;
  makeSubstitution(0,expIndex);check(home[0].name===before,'expired reserve cannot sub in');
  renderBenchPanel();check(all(benchPanel,x=>x.textContent==='CONTRACT EXPIRED'&&x.disabled).length===1,'expired reserve disabled in bench UI');

@@ -2101,10 +2101,9 @@ function prepareContractedLineup(){
  const roster=homeTeam.roster,ordered=roster.filter(n=>!contractExpired(n)).concat(roster.filter(contractExpired));
  if(ordered.some((n,i)=>n!==roster[i])||home.concat(benchPlayers).filter(p=>p.name).map(p=>p.name).join('|')!==ordered.join('|')){
   const old=new Map(home.concat(benchPlayers).map(p=>[p.name,p.stats]));
-  const stats=seasonState.playerStats||{},byName=new Map(Object.values(stats).filter(p=>p.team===homeTeam.short).map(p=>[p.name,p]));
+  // Season totals belong to player records, not slots in the current lineup.
   homeTeam.roster=ordered;rebuildTeams();
   for(const p of home.concat(benchPlayers)){if(old.has(p.name))p.stats=old.get(p.name);else if(p.name)initializeDraftedStats(p,managerData.leaguePlayerProfiles?.[p.name]);}
-  ordered.forEach((n,i)=>{const k=homeTeam.short+'-'+i;if(byName.get(n))stats[k]=byName.get(n);else delete stats[k];});
  }
  return contractedCount(homeTeam)>=5;
 }
