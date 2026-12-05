@@ -59,7 +59,7 @@ export function runTests(){
  check(releaseExpiredEmergencyReplacements().length===0,'release idempotent');
  const shortPick={...emptyPackage(opponent.short),givePicks:[pickId(code,seasonState.seasonNumber+1,2)],getPicks:[pickId(opponent.short,seasonState.seasonNumber+1,2)]};
  check(evaluateTradePackage(shortPick).acceptable&&commitTradePackage(shortPick)&&homeTeam.roster.length===3,'short offseason roster can trade picks without changing players');
- check(ensureEmergencyRoster()&&homeTeam.roster.length===5&&emergency.every(n=>!homeTeam.roster.includes(n)),'new replacements only for remaining shortage');
+ const shortage=emergencyRosterPlan().needed;check(ensureEmergencyRoster()&&homeTeam.roster.filter(isEmergencyReplacement).length===shortage&&contractedCount(homeTeam)===5&&emergency.every(n=>!homeTeam.roster.includes(n)),'new replacements only for remaining contracted shortage');
  return results;
 }
 `;

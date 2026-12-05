@@ -27,7 +27,7 @@ export function runTests(){
  seasonState.view='dashboard';renderSeasonPanel();check(visit(seasonPanel,s=>s==='EXPIRING CONTRACTS'),'contract notice on regular dashboard');
  seasonState.view='roster';renderSeasonPanel();check(visit(seasonPanel,s=>s.includes('FINAL CONTRACT SEASON')),'contract notice on roster');
  managerData.contracts[name].years=2;check(!contractExpiryLabel(name),'renewal clears expiry label');
- managerData.contracts[name].years=0;check(contractExpiryLabel(name).includes('EXPIRED'),'expired contract indicator');
+ managerData.contracts[name].years=0;check(contractExpiryLabel(name).includes('EXPIRED'),'expired contract indicator');managerData.contracts[name].years=2;
  const make=(name,scouted)=>({name,position:'PG',age:20,overall:70,potential:93,shooting:70,finishing:68,passing:71,rebounding:62,defense:74,strength:70,height:74,speed:81,scouted});
  seasonState.draft=[make('Avery',false),make('Blake',true)];
  const x=draftComparisonData(seasonState.draft[0]),y=draftComparisonData(seasonState.draft[1]);
