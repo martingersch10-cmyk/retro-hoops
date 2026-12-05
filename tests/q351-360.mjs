@@ -69,6 +69,11 @@ export function runTests(){
  check(!registerUndraftedProspects().includes('Unpicked Gem'),'already signed rookie not offered again');
  gameSettings.sfxVolume=0;check(!playChampionshipSound(),'championship audio respects sound effects mute');
  const proto=Object.getPrototypeOf(document.createElement('div'));Object.defineProperties(proto,{firstElementChild:{get(){return this.children[0]||document.createElement('span');}},lastElementChild:{get(){return this.children.at(-1)||document.createElement('span');}}});seasonState.view='settings';renderSeasonPanel();check(has(seasonPanel,'Championship victory audio'),'audio settings explain championship volume');
+ // A release can leave a vacant roster slot before emergency signings are made.
+ seasonState.phase='complete';team.roster=team.roster.slice(0,5);
+ const expiring=team.roster[0];managerData.contracts[expiring].years=0;releaseReserve(expiring);
+ check(team.roster.length===4&&home.some(p=>!p.name),'releasing an expired starter can leave a vacant lineup slot');
+ render();check(true,'a vacant lineup slot does not stop the game renderer');
  return results;
 }
 `;

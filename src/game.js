@@ -1726,7 +1726,8 @@ function drawPixelBall(){
 }
 function render(){
   ctx.save();ctx.clearRect(0,0,W,H);drawCourt();drawFranchiseCourtBrand();if(!customCourtReady)drawHoops();
-  [...home,...away].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
+  // Offseason releases can leave vacant lineup slots until the roster is filled.
+  [...home,...away].filter(p=>p.name).sort((a,b)=>a.y-b.y).forEach(drawPlayer);
   drawPixelBall();
   ctx.restore();
 }
