@@ -16,18 +16,28 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
-  event.respondWith((async () => {
+  const network = fetch(request);
+  // Caching is best-effort. Do not make a working online load wait for storage.
+  event.waitUntil(network.then(async response => {
+    if (!response.ok) return;
+    const copy = response.clone();
     const cache = await caches.open(CACHE);
+    await cache.put(request, copy);
+  }).catch(() => {}));
+  event.respondWith((async () => {
+    const response = await network.catch(() => null);
+    if (response?.ok) return response;
     try {
-      const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
-      if (response.ok) return response;
-      return await cache.match(request) || response;
-    } catch (error) {
+      const cache = await caches.open(CACHE);
       const cached = await cache.match(request);
       if (cached) return cached;
-      if (request.mode === 'navigate') return await cache.match('./index.html');
-      return Response.error();
+      if (!response && request.mode === 'navigate') {
+        const shell = await cache.match('./index.html');
+        if (shell) return shell;
+      }
+    } catch {
+      // Unavailable storage must not hide a usable network response.
     }
+    return response || Response.error();
   })());
 });
