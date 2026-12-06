@@ -34,7 +34,7 @@ export function runTests(){
  seasonState.phase='complete';seasonState.contractsSettledSeason=seasonState.seasonNumber;
  check(emergencyRosterPlan().needed===1&&emergencyRosterPlan().eligible,'expired starter shortage makes emergency offer eligible');
  seasonPanel.replaceChildren();renderEmergencyRosterOffer();check(has(seasonPanel,'SIGN EMERGENCY REPLACEMENTS'),'replacement offer shown');
- const cap=managerData.salaryCap;managerData.salaryCap=teamPayroll();check(!emergencyRosterPlan().eligible&&!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')),'replacement cannot bypass cap');
+ const cap=managerData.salaryCap;managerData.salaryCap=teamPayroll();check(emergencyRosterPlan().eligible,'necessary replacement may bypass cap');
  managerData.salaryCap=cap;check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&contractedCount(team)===5&&team.roster.filter(isEmergencyReplacement).length===1,'replacement signs at minimum contract and fills shortage');
  const emergency=team.roster.find(isEmergencyReplacement);check(managerData.contracts[emergency].salary===1000000&&managerData.contracts[emergency].years===1,'emergency contract terms unchanged');
  check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&team.roster.filter(isEmergencyReplacement).length===1,'duplicate replacement prevented');

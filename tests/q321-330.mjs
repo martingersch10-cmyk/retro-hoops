@@ -54,9 +54,8 @@ export function runTests(){
  check(seasonOverallChanges(homeTeam,null).every(x=>x.delta===null),'missing baseline prevents invented rating changes');
  player.stats.shooting+=9;captureSeasonOverallChanges();check(tracking.seasonEndOverall.rows.find(x=>x.name===player.name).after===after,'season-end report frozen against later changes');
  seasonState.phase='draft';buildDraft();seasonPanel.replaceChildren();renderSeasonOverallChanges();check(has(seasonPanel,'SEASON PLAYER DEVELOPMENT')&&has(seasonPanel,baseline+' → '+after),'season summary displays overall rating change');
- // Emergency salary budget preserved and no exemption.
- seasonState.phase='complete';const roster=homeTeam.roster.slice();homeTeam.roster=roster.slice(0,3);managerData.salaryCap=teamPayroll()+1000000;check(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')),'emergency replacements still require cap space');
- managerData.salaryCap=100000000;const payroll=teamPayroll();check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&teamPayroll()===payroll+2000000,'emergency minimum salaries count toward payroll');
+ // Q374 supersedes previous emergency cap restriction.
+ seasonState.phase='complete';const roster=homeTeam.roster.slice();homeTeam.roster=roster.slice(0,3);managerData.salaryCap=teamPayroll()+1000000;const payroll=teamPayroll();check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&teamPayroll()===payroll+2000000,'emergency minimum salaries count toward payroll');check(capChargedPayroll()===payroll,'emergency salary exception does not expand normal cap');managerData.salaryCap=100000000;
  // Draft notifications and visible sorting.
  seasonState.phase='draft';buildDraft();seasonState.draftPick=seasonState.draft.findIndex(x=>x.team===code&&x.round===1);
  managerData.incomingTradeOffers=[];delete managerData.lastDraftOfferKey;delete managerData.dismissedDraftOfferKey;
