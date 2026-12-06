@@ -257,7 +257,7 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
   .rb-stars-row { font-size: 14px !important; }
   .rb-tagline { flex: 0 0 auto !important; height: auto !important; min-height: 22px; white-space: normal !important; line-height: 1.6 !important; font-size: 6px !important; }
   .rb-news-strip { flex: 0 0 auto; min-height: 38px !important; margin: 0 2px 8px !important; font-size: 7px !important; }
-  #season-action-bar, #season-action-bar.visible {
+  #season-action-bar.visible {
     position: fixed !important; z-index: 50 !important; left: 8px !important; right: 8px !important;
     bottom: max(8px, env(safe-area-inset-bottom)) !important; display: grid !important;
     grid-template-columns: repeat(3,minmax(0,1fr)) !important; grid-template-rows: repeat(2,48px) !important;
