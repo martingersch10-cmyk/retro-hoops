@@ -29,8 +29,8 @@ export function runTests(){
  for(const [team,score] of [[box.home,box.homeScore],[box.away,box.awayScore]])if(box.rows.filter(r=>r.team===team).reduce((sum,r)=>sum+r.pts,0)!==score)throw Error('box mismatch');
  result.push('regular simulation score and box');
  running=true;paused=false;const oldTimeouts=timeoutsRemaining;document.visibilityState='hidden';globalThis.testVisibility();if(!paused||!manualPausePanel||timeoutsRemaining!==oldTimeouts)throw Error('pause failed');manualPausePanel.children.at(-1).onclick();if(paused)throw Error('resume failed');running=false;document.visibilityState='visible';result.push('visibility pause/resume');
- seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);if(!ensureEmergencyRoster())throw Error('emergency roster failed');if(homeTeam.roster.length!==5||home.filter(p=>playerProfileOverall(p.stats)===40&&playerSalary(p.name)===1000000).length!==2)throw Error('emergency rating or count');result.push('emergency minimum roster');
- if(!ensureEmergencyRoster()||homeTeam.roster.length!==5)throw Error('duplicate emergency players');result.push('emergency idempotence');
+ seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')))throw Error('emergency roster failed');if(homeTeam.roster.length!==5||home.filter(p=>playerProfileOverall(p.stats)===40&&playerSalary(p.name)===1000000).length!==2)throw Error('emergency rating or count');result.push('emergency minimum roster');
+ if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))||homeTeam.roster.length!==5)throw Error('duplicate emergency players');result.push('emergency idempotence');
  return result;
 }
 `;

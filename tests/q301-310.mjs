@@ -52,14 +52,14 @@ export function runTests(){
  check(playoffEliminationData(code,1,{}, {'won':series['East First Round 1']},[])===null,'no elimination notice for winning team');
  seasonState.series=series;managerData.playoffGameArchive=[{season:1,series:'East First Round 1',game:1,home:code,away:opponent.short,homeScore:83,awayScore:75,rows:[]}];seasonPanel.replaceChildren();renderPlayoffEliminationSummary();check(visit(seasonPanel,s=>s.includes('SEASON SUMMARY · PLAYOFF ELIMINATION')),'elimination report renders');
  // Emergency contract expiry, then replenish if still short
- seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);check(ensureEmergencyRoster(),'emergency players still available');
+ seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')),'emergency players still available');
  const emergency=homeTeam.roster.filter(n=>isEmergencyReplacement(n));check(emergency.length===2&&renewPlayerContract(emergency[0],2)===false,'emergency renewal blocked');
  seasonState.seasonNumber++;delete seasonState.contractsSettledSeason;settleExpiringContracts();
  check(homeTeam.roster.length===3&&emergency.every(n=>!homeTeam.roster.includes(n)&&!managerData.contracts[n]),'emergency players automatically released on expiration');
  check(releaseExpiredEmergencyReplacements().length===0,'release idempotent');
  const shortPick={...emptyPackage(opponent.short),givePicks:[pickId(code,seasonState.seasonNumber+1,2)],getPicks:[pickId(opponent.short,seasonState.seasonNumber+1,2)]};
  check(evaluateTradePackage(shortPick).acceptable&&commitTradePackage(shortPick)&&homeTeam.roster.length===3,'short offseason roster can trade picks without changing players');
- const shortage=emergencyRosterPlan().needed;check(ensureEmergencyRoster()&&homeTeam.roster.filter(isEmergencyReplacement).length===shortage&&contractedCount(homeTeam)===5&&emergency.every(n=>!homeTeam.roster.includes(n)),'new replacements only for remaining contracted shortage');
+ const shortage=emergencyRosterPlan().needed;check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&homeTeam.roster.filter(isEmergencyReplacement).length===shortage&&contractedCount(homeTeam)===5&&emergency.every(n=>!homeTeam.roster.includes(n)),'new replacements only for remaining contracted shortage');
  return results;
 }
 `;
