@@ -71,6 +71,37 @@ export function runTests(){
  check(all(seasonPanel,x=>x.className==='rookie-status-badge').length===1&&has(seasonPanel,'CAREER AVERAGES')&&has(seasonPanel,'SEASON STATISTICS'),'rookie marker appears while existing profile stats remain');
  seasonState.phase='complete';check(!isRookieProfile(name),'rookie status ends after first season');
  seasonState.seasonNumber=3;seasonState.phase='regular';renderRosterProfile(rookie,0);check(!all(seasonPanel,x=>x.className==='rookie-status-badge').length&&managerData.rookieSeasons[name]===2,'rookie marker gone next season but award history preserved');
+
+ // A starter injury must never leave a modal with no legal way to resume.
+ beginNewCareer(TEAMS[0].short);
+ const reserves=benchPlayers.slice();
+ check(reserves.length>0,'injury test has reserves');
+ for(const p of reserves)managerData.contracts[p.name]={salary:1000000,years:0};
+ running=true;paused=false;quarterBreak=false;inbound=null;
+ const injured=home[0];injured.stats.injuryDaysRemaining=40;stopForSeriousInjury(injured);
+ let injuryPanel=all(document.body,x=>x.id==='serious-injury-stop')[0];
+ const resumeShort=all(injuryPanel,x=>x.tagName==='BUTTON')[0];
+ check(resumeShort?.textContent==='RESUME SHORT-HANDED','expired reserves must not block resuming after an injury');
+ resumeShort.onclick();
+ check(!paused&&!injuryStopPlayer&&home.includes(injured)&&!eligibleOnCourt(injured),'injured starter remains unavailable when resuming short-handed');
+ if(reserves.length>1){
+  const cleared=reserves.at(-1);managerData.contracts[cleared.name].years=1;
+  const second=home[1];second.stats.injuryDaysRemaining=40;stopForSeriousInjury(second);
+  injuryPanel=all(document.body,x=>x.id==='serious-injury-stop')[0];
+  const picker=all(injuryPanel,x=>x.tagName==='SELECT')[0];
+  check(picker?.children.length===1&&picker.children[0].value===cleared.name,'injury replacement picker excludes expired reserves and retains eligible ones');
+  all(injuryPanel,x=>x.tagName==='BUTTON')[0].onclick();
+  check(!paused&&!injuryStopPlayer&&home.includes(cleared)&&!home.includes(second),'a contracted reserve can replace the injured starter and resume play');
+ }
+
+ // The same contract constraint applies to mandatory foul-out substitutions.
+ for(const p of benchPlayers)managerData.contracts[p.name]={salary:1000000,years:0};
+ const disqualified=home.find(eligibleOnCourt);
+ gameStat(disqualified).fouls=6;
+ benchPanel.classList.remove('open');forcedSubPlayer=null;
+ beginInbound('home',58,270);
+ update(.016);
+ check(!forcedSubPlayer&&inbound.count>0&&!eligibleOnCourt(disqualified),'foul-out with only expired reserves keeps the inbound playable short-handed');
  return results;
 }
 `;

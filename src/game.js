@@ -488,6 +488,7 @@ function updateInboundCountdown(){
 }
 function isSeriouslyInjured(player){return (player?.stats?.injuryDaysRemaining||0)>=25;}
 function eligibleOnCourt(player){return !!player&&(player.side!=='home'||(player.name&&!contractExpired(player.name)))&&!isSeriouslyInjured(player)&&!hasFouledOut(player);}
+function eligibleHomeReserve(p){return !!p?.name&&!contractExpired(p.name)&&!(p.stats.injuryDaysRemaining>0)&&!hasFouledOut(p);}
 function stopForSeriousInjury(player){
  if(!running||injuryStopPlayer)return;
  injuryStopPlayer=player;const owner=ball.owner,side=possession;
@@ -496,7 +497,7 @@ function stopForSeriousInjury(player){
  const panel=document.createElement('section');panel.id='serious-injury-stop';panel.style.cssText='position:fixed;inset:0;z-index:99998;background:#101827ed;color:white;display:grid;place-content:center;gap:12px;text-align:center;padding:20px';
  const title=document.createElement('h2');title.textContent='INJURY STOPPAGE';
  const info=document.createElement('p');info.textContent=player.name+' · '+player.stats.injury+' · '+player.stats.injuryDaysRemaining+' days';
- const select=document.createElement('select');const eligible=benchPlayers.filter(p=>!p.stats.injuryDaysRemaining&&!hasFouledOut(p));for(const p of eligible)select.add(new Option(p.name,p.name));
+ const select=document.createElement('select');const eligible=benchPlayers.filter(eligibleHomeReserve);for(const p of eligible)select.add(new Option(p.name,p.name));
  const resume=document.createElement('button');resume.textContent=eligible.length?'SUBSTITUTE & RESUME':'RESUME SHORT-HANDED';
  resume.onclick=()=>{if(eligible.length){const i=benchPlayers.findIndex(p=>p.name===select.value);if(i<0)return;makeSubstitution(home.indexOf(player),i);if(home.includes(player))return;}else{player.x=30;player.y=20;player.hasBall=false;if(controlled===player)controlled=home.find(eligibleOnCourt)||player;if(inbound?.inbounder===player){const replacement=home.find(eligibleOnCourt);if(replacement){inbound.inbounder=replacement;replacement.x=inbound.outX;replacement.y=inbound.outY;}}}panel.remove();injuryStopPlayer=null;paused=false;controls.setActionsVisible(inbound?.side==='home'||!inbound);};
  panel.append(title,info);if(eligible.length)panel.appendChild(select);panel.appendChild(resume);document.body.appendChild(panel);
@@ -1490,7 +1491,7 @@ function update(dt){
   updateInboundCountdown();if(!running||paused)return;
   checkLiveRecordAlerts();
   const requiredSubSlot=inbound?home.findIndex(hasFouledOut):-1;
-  if(requiredSubSlot>=0&&benchPlayers.some(p=>!hasFouledOut(p)&&!p.stats.injuryDaysRemaining)){
+  if(requiredSubSlot>=0&&benchPlayers.some(eligibleHomeReserve)){
     if(forcedSubPlayer!==home[requiredSubSlot]||!benchPanel.classList.contains('open')){
       forcedSubPlayer=home[requiredSubSlot];
       selectedSubSlot=requiredSubSlot;
