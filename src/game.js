@@ -1027,16 +1027,17 @@ function finishScreenDefense(){
   const {key,score}=screenDefenseTrial,record=screenDefenseMemory[key]||(screenDefenseMemory[key]={count:0,points:0});
   record.count++;record.points+=Math.max(0,homeScore-score);screenDefenseTrial=null;
 }
-function resetOpponentStrategy(){
+function resetOpponentStrategy({restoring=false}={}){
   observedUserMoves=[];
   opponentBreakPlan={plays:{},coverage:{},perimeter:0,scorer:null,focus:0};
   seriesScout=currentPlayoffScout()?.opponentScout||null;regularScout=loadRegularScout();seriesGameShots=[];
   screenDefenseMemory={};screenDefenseTrial=null;defenseRotationEvent=null;opponentSwitchMarks=null;opponentSwitchAt=-Infinity;weakZones=[];weakZoneClock=0;improviseClock=0;opponentStreaks=new Map();opponentCold=new Map();
   if(seriesScout){screenDefenseMemory=Object.fromEntries(Object.entries(seriesScout.screens||{}).map(([key,v])=>[key,{count:v.count*.65,points:v.points*.65}]));weakZones=(seriesScout.zones||[]).map(z=>({...z,score:z.score*.75}));}
   intentionalFoulAt=-Infinity;intentionalFoulCount=0;intentionalFoulPeriod=0;
-  if(!practiceMode)ensureAIEligibleRoster(awayTeam);
+  // A quarter checkpoint owns its rotation. Roster protection only runs before a new game.
+  if(!practiceMode&&!restoring)ensureAIEligibleRoster(awayTeam);
   away=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',awayTeam.roster.slice(0,5));
-  opponentBench=awayTeam.roster.slice(5).filter((n,i)=>practiceMode||aiPlayerEligible(n,i+5)).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=franchiseJerseyNumber(awayTeam,name);return p;});
+  opponentBench=awayTeam.roster.slice(5).filter((n,i)=>practiceMode||restoring||aiPlayerEligible(n,i+5)).map((name,i)=>{const p=makeTeam(awaySpots,awayTeam.primary,awayTeam.secondary,'away',Array(5).fill(name))[i%5];p.number=franchiseJerseyNumber(awayTeam,name);return p;});
   away.concat(opponentBench).forEach((p,i)=>{const profile=leaguePlayerProfile(p.name,i);for(const k of ['strength','height','finishing','shooting','passing','rebounding','defense','speed','vertical','dribbling','stealing','blocking','freeThrow','threePoint','midrange'])if(Number.isFinite(profile[k]))p.stats[k]=profile[k];p.position=profile.position||p.position;p.stats.age=managerData.playerAges?.[p.name]??profile.age;p.stats.salary=managerData.contracts[p.name]?.salary??p.stats.salary;p.stats.stamina=clamp(profile.stamina??100,0,100);p.stats.condition=clamp(profile.condition??100,0,100);p.stats.morale=clamp(profile.morale??75,0,100);});
   opponentPlay=null;opponentPlayClock=0;opponentPlayScore=0;opponentPlayResults={};opponentShotHistory=[];opponentSubClock=-Infinity;
 }
@@ -1677,10 +1678,10 @@ function replayPlayback(clip,elapsed){
 function playHighlightReplay(){
  if(!replayAvailable(running,paused,inbound,replayOffer)||replayPanel||practiceMode)return;
  const clip=replayOffer;replayOffer=null;const previousPause=paused;paused=true;
- const panel=document.createElement('section');replayPanel=panel;panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827ed;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;color:#fff4d9;font:bold 16px monospace';
+ const panel=document.createElement('section');replayPanel=panel;panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827ed;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:8px;box-sizing:border-box;text-align:center;color:#fff4d9;font:bold 16px monospace';
  const title=document.createElement('strong');title.textContent='INSTANT REPLAY · '+clip.label;
- const screen=document.createElement('canvas');screen.width=320;screen.height=180;screen.style.cssText='width:min(94vw,720px);image-rendering:pixelated';
- const g=screen.getContext('2d');const close=document.createElement('button');close.textContent='CLOSE REPLAY';close.setAttribute('aria-label','Skip replay immediately');let raf=0;
+ const screen=document.createElement('canvas');screen.width=320;screen.height=180;screen.style.cssText='width:min(94vw,720px,calc((100vh - 108px)*1.77778));width:min(94vw,720px,calc((100dvh - 108px)*1.77778));height:auto;aspect-ratio:16/9;flex:none;image-rendering:pixelated';
+ const g=screen.getContext('2d');const close=document.createElement('button');close.textContent='CLOSE REPLAY';close.setAttribute('aria-label','Skip replay immediately');close.style.cssText='min-height:44px;padding:0 14px;flex:none;';let raf=0;
  function finish(){cancelAnimationFrame(raf);panel.remove();replayPanel=null;paused=previousPause;}
  close.onclick=finish;panel.append(title,screen,close);document.body.appendChild(panel);
  const start=performance.now();function frame(t){const playback=replayPlayback(clip,t-start);g.drawImage(clip.frames[playback.index],0,0);if(!playback.done)raf=requestAnimationFrame(frame);else finish();}g.drawImage(clip.frames[0],0,0);raf=requestAnimationFrame(frame);
@@ -2357,7 +2358,7 @@ function restoreQuarterCheckpoint(){
  const fixture=c.fixture?.playoffKey?(seasonState.series?.[c.fixture.playoffKey]&&!seasonState.series[c.fixture.playoffKey].done?c.fixture:null):seasonState.fixtures.flatMap(r=>r.games).find(g=>!g.played&&g.home===c.fixture?.home&&g.away===c.fixture?.away);
  if(!fixture||![fixture.home,fixture.away].includes(homeTeam.short))return false;
  activeSeasonFixture=fixture;awayTeam=seasonTeamByCode[fixture.home===homeTeam.short?fixture.away:fixture.home];if(!awayTeam)return false;
- rebuildOpponent();resetOpponentStrategy();
+ rebuildOpponent();resetOpponentStrategy({restoring:true});
  const restore=(saved,pool)=>saved.map(x=>{const p=pool.find(p=>p.name===x.name);if(!p)throw Error('Missing checkpoint player '+x.name);return Object.assign(p,x,{stats:{...x.stats},gameBox:{...x.gameBox},hasBall:false,dribblePickedUp:false});});
  const hp=home.concat(benchPlayers),ap=away.concat(opponentBench);
  home=restore(c.home,hp);benchPlayers=restore(c.bench,hp);away=restore(c.away,ap);opponentBench=restore(c.opponentBench,ap);normalizeEmergencyReplacements();

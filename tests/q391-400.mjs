@@ -47,6 +47,16 @@ export function runTests(){
  check(!other.roster.some(isEmergencyReplacement)&&other.roster.length===originals.length,'simulated pregame removes unnecessary emergency players');
  third.roster.slice(0,6).forEach(n=>leaguePlayerProfile(n).developmentRecoveryGames=3);simulateSeasonScorePair(other,third);
  check(third.roster.filter((n,i)=>aiPlayerEligible(n,i)).length>=5&&third.roster.some(isEmergencyReplacement),'both AI teams in simulation checked before tipoff');
+ // Legacy checkpoints included recovering reserves. Resuming must not recalculate the pregame roster.
+ const fix=seasonState.fixtures.flatMap(r=>r.games).find(g=>!g.played&&[g.home,g.away].includes(code));
+ activeSeasonFixture=fix;awayTeam=seasonTeamByCode[fix.home===code?fix.away:fix.home];
+ const oldReserve=awayTeam.roster.at(-1);leaguePlayerProfile(oldReserve).injuryDaysRemaining=6;
+ resetOpponentStrategy({restoring:true});
+ check(opponentBench.some(p=>p.name===oldReserve),'legacy checkpoint keeps the originally saved bench pool');
+ currentQuarter=2;running=true;quarterBreak=true;homeScore=29;awayScore=25;
+ loadedQuarterCheckpoint=makeQuarterCheckpoint();running=false;
+ check(restoreQuarterCheckpoint()&&running&&quarterBreak&&homeScore===29&&awayScore===25&&opponentBench.some(p=>p.name===oldReserve),'quarter reload restores legacy score and rotation without running pregame protection');
+ running=false;quarterBreak=false;paused=false;activeSeasonFixture=null;
  // Draft report isolates franchise and preserves trades and salary totals.
  seasonState.phase='complete';seasonState.draft=[{name:'Home Rookie',selected:true,draftedBy:code,selectionNumber:1,salary:4000000,draftContractYears:2},{name:'Away Rookie',selected:true,draftedBy:other.short,selectionNumber:2,salary:4000000,draftContractYears:2}];seasonState.draftPick=2;
  managerData.draftPlayerAcquisitions=[{season:1,team:code,name:'Home Acquisition'},{season:1,team:other.short,name:'Away Acquisition'},{season:0,team:code,name:'Old Acquisition'}];
