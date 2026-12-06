@@ -76,6 +76,26 @@ export function runTests(){
  const target=document.createElement('div');renderTrophyCelebration(target,team);check(starts.length===5&&Math.abs(Math.max(...stops)-3.8)<.01,'victory fanfare and bounded brief crowd cheer scheduled');
  renderTrophyCelebration(target,team);check(starts.length===5,'sound plays once per championship');
  gameSettings.sfxVolume=0;check(!playChampionshipSound()&&starts.length===5,'victory sound respects effects mute');
+
+ // A roster slot is not a player identity. A replacement must not reset the
+ // prior occupant's season stats, or the incoming player's stint elsewhere.
+ beginNewCareer(TEAMS[0].short);
+ const released=homeTeam.roster.at(-1),rival=TEAMS.find(t=>t.short==='LA'),replacement=rival.roster.at(-1),recruitIndex=rival.roster.length-1;
+ const credit=(t,name,pts,reb)=>updateSeasonPlayerStats(t,pts,null,0,[{name,pts,reb,min:12}]);
+ const rows=(t,name)=>Object.values(seasonState.playerStats).filter(p=>p.team===t.short&&p.name===name);
+ credit(homeTeam,released,17,4);credit(rival,replacement,13,2);
+ releaseReserve(released);scoutProspect(rival.short,replacement,recruitIndex);recruitProspect(rival.short,replacement,recruitIndex);
+ check(homeTeam.roster.includes(replacement),'scouted reserve replaces released player');
+ credit(homeTeam,replacement,9,1);saveCareer();
+ check(loadCareer()&&rows(homeTeam,released).length===1&&rows(homeTeam,released)[0].pts===17&&rows(homeTeam,released)[0].reb===4,'recruitment preserves released player totals through save and reload');
+ check(rows(homeTeam,replacement).length===1&&rows(homeTeam,replacement)[0].pts===9&&rows(rival,replacement).length===1&&rows(rival,replacement)[0].pts===13,'recruited player keeps separate franchise stints');
+ releaseReserve(replacement);
+ seasonState.phase='draft';
+ seasonState.draft=[{name:'Drafted Replacement',team:homeTeam.short,originalTeam:homeTeam.short,round:3,overall:66,age:19,potential:79,position:'C'}];
+ seasonState.draftPick=0;
+ draftPlayer(0);
+ check(homeTeam.roster.includes('Drafted Replacement')&&rows(homeTeam,released).length===1&&rows(homeTeam,released)[0].pts===17,'draft selection reuses vacant roster slot without erasing previous player totals');
+ check(rows(homeTeam,replacement)[0].pts===9,'draft selection leaves recruited stint untouched');
  return results;
 }
 `;
