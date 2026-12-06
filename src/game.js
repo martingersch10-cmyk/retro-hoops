@@ -2943,7 +2943,9 @@ function canReleaseEmergency(name){
 function releaseReserve(name){const index=homeTeam.roster.indexOf(name);
  if(isEmergencyReplacement(name)&&!canReleaseExpired(name)){
   if(!canReleaseEmergency(name)){seasonState.lastResult='Keep at least five healthy contracted players before releasing an emergency replacement.';return false;}
-  homeTeam.roster=homeTeam.roster.filter(n=>n!==name);delete managerData.contracts[name];prepareContractedLineup();seasonState.lastResult=name+' released. No contract buyout is charged.';saveCareer();return true;
+  const roster=homeTeam.roster.slice(),reserve=index<5?roster.findIndex((n,i)=>i>=5&&!contractExpired(n)&&activePlayerByName(n)?.stats?.injuryDaysRemaining===0):-1;
+  if(reserve>=0){roster[index]=roster[reserve];roster.splice(reserve,1);}else roster.splice(index,1);
+  homeTeam.roster=roster;delete managerData.contracts[name];prepareContractedLineup();seasonState.lastResult=name+' released. No contract buyout is charged.';saveCareer();return true;
  }
 const expired=canReleaseExpired(name);if(index<0||(!expired&&(index<5||homeTeam.roster.length<=5))){seasonState.lastResult='Only reserve players can be released. Keep at least five players.';return;}homeTeam.roster.splice(index,1);benchPlayers=benchPlayers.filter(p=>p.name!==name);delete managerData.contracts[name];if(expired)prepareContractedLineup();seasonState.lastResult=name+' released. No contract buyout is charged.';saveCareer();}
 function tradeDeadlineRound(){return Math.ceil((seasonState.fixtures?.length||19)/2);}
@@ -3374,7 +3376,7 @@ function openOffDayChoice(){
  const panel=document.createElement('section');panel.id='off-day-choice';panel.style.cssText='position:fixed;inset:10%;z-index:9999;background:#142323;color:#fff4d9;padding:20px;overflow:auto;border:2px solid #e8c77b;border-radius:10px';
  const title=document.createElement('h3');title.textContent='DAY '+coaching.day+' · CHOOSE ACTIVITY';panel.append(title);
  const intensity=document.createElement('select');['Light','Normal','Intensive'].forEach(v=>intensity.add(new Option(v,v)));intensity.value='Normal';panel.append(intensity);
- function choice(label,description,mode){const p=document.createElement('p');p.textContent=description;const b=document.createElement('button');b.textContent=label;b.onclick=()=>{const next=nextFranchiseGame();if(running||!next||coaching.day>=nextGameDay(next)){panel.remove();return;}const before=trainingSnapshot();if(mode==='rest'){takeRestDay();seasonState.lastResult='REST DAY · TEAM RECOVERED';}else{const n=intensity.value==='Light'?1:intensity.value==='Intensive'?3:2;coaching.day++;if(mode==='team'){managerData.teamChemistry=Math.min(100,(managerData.teamChemistry??50)+n*personalityChemistry(homeTeam));managerData.playExecution=Math.min(100,(managerData.playExecution??50)+n);practicePlayProficiency(n);}home.concat(benchPlayers).forEach(p=>{if(p.stats.injuryDaysRemaining>0){p.stats.injuryDaysRemaining=Math.max(0,p.stats.injuryDaysRemaining-1);if(!p.stats.injuryDaysRemaining)p.stats.injury=null;return;}p.stats.condition=Math.max(20,p.stats.condition-n*(mode==='team'?2:3));p.stats.stamina=Math.max(0,p.stats.stamina-n*4);if(mode==='individual')trainPositionProgress(positionRecord(p),n*5);if(mode==='individual'&&p.stats.xpLevel<p.stats.potential){['shooting','strength',seasonState.trainingAssignments?.[p.name]].filter((v,i,a)=>v&&a.indexOf(v)===i).forEach(k=>{if(Number.isFinite(p.stats[k]))improveHomeAttribute(p,k,n*.25*youthDevelopmentFactor(managerData.playerAges?.[p.name]??p.stats.age??25));});addPlayerXP(p,n*6);}if(Math.random()<n*.005*(1+(100-p.stats.condition)/30))injurePlayer(p);});seasonState.lastResult=label+' COMPLETE · '+intensity.value.toUpperCase();}panel.remove();renderSeasonPanel();saveCareer();if(mode!=='rest')showTrainingSummary(before,label);};panel.append(b,p);}
+ function choice(label,description,mode){const p=document.createElement('p');p.textContent=description;const b=document.createElement('button');b.textContent=label;b.onclick=()=>{const next=nextFranchiseGame();if(running||!next||coaching.day>=nextGameDay(next)){panel.remove();return;}const before=trainingSnapshot();if(mode==='rest'){takeRestDay();seasonState.lastResult='REST DAY · TEAM RECOVERED';}else{const n=intensity.value==='Light'?1:intensity.value==='Intensive'?3:2;coaching.day++;if(mode==='team'){managerData.teamChemistry=Math.min(100,(managerData.teamChemistry??50)+n*personalityChemistry(homeTeam));managerData.playExecution=Math.min(100,(managerData.playExecution??50)+n);practicePlayProficiency(n);}home.concat(benchPlayers).forEach(p=>{if(p.stats.injuryDaysRemaining>0){p.stats.injuryDaysRemaining=Math.max(0,p.stats.injuryDaysRemaining-1);if(!p.stats.injuryDaysRemaining)p.stats.injury=null;return;}p.stats.condition=Math.max(20,p.stats.condition-n*(mode==='team'?2:3));p.stats.stamina=Math.max(0,p.stats.stamina-n*4);if(mode==='individual')trainPlayerPosition(p,n*5);if(mode==='individual'&&p.stats.xpLevel<p.stats.potential){['shooting','strength',seasonState.trainingAssignments?.[p.name]].filter((v,i,a)=>v&&a.indexOf(v)===i).forEach(k=>{if(Number.isFinite(p.stats[k]))improveHomeAttribute(p,k,n*.25*youthDevelopmentFactor(managerData.playerAges?.[p.name]??p.stats.age??25));});addPlayerXP(p,n*6);}if(Math.random()<n*.005*(1+(100-p.stats.condition)/30))injurePlayer(p);});seasonState.lastResult=label+' COMPLETE · '+intensity.value.toUpperCase();}panel.remove();renderSeasonPanel();saveCareer();if(mode!=='rest')showTrainingSummary(before,label);};panel.append(b,p);}
  choice('TEAM PRACTICE','Improve chemistry and play execution. Costs condition and stamina.','team');choice('INDIVIDUAL PRACTICE','Improve shooting, strength and assigned focus. Higher fatigue and injury risk.','individual');choice('REST DAY','Recover condition and stamina, and heal injuries.','rest');const close=document.createElement('button');close.textContent='CANCEL';close.onclick=()=>panel.remove();panel.append(close);document.body.append(panel);
 }
 function advanceDashboardDay(){if(running||managerCareer.retired)return;const game=nextFranchiseGame();if(game&&coaching.day>=nextGameDay(game)){playNextFranchiseFixture();return;}if(game&&coaching.day<nextGameDay(game)){openOffDayChoice();return;}if(seasonState.phase!=='regular'){simulatePlayoffStage();if(pendingPlayoffSeries()){openDashboardView('playoffs');return;}coaching.day++;seasonState.lastResult='DAY ADVANCED';renderSeasonPanel();saveCareer();}}
@@ -3977,6 +3979,7 @@ function positionRecord(player){
 }
 function positionProficiency(record,position){return record.primary===position?100:Math.max(0,Math.min(100,record.progress?.[position]||0));}
 function trainPositionProgress(record,amount){if(record.focus&&record.focus!==record.primary){record.progress[record.focus]=Math.min(100,(record.progress[record.focus]||0)+amount);if(record.progress[record.focus]>=100)record.focus=null;}return record;}
+function trainPlayerPosition(player,amount){if(!isEmergencyReplacement(player.name))trainPositionProgress(positionRecord(player),amount);}
 function positionPenalty(player){if(player.side!=='home'||!lineupPositions.includes(player.position))return 0;return (100-positionProficiency(positionRecord(player),player.position))/100*.06;}
 function captainName(){const n=managerData.teamCaptains?.[homeTeam.short];return homeTeam.roster.includes(n)?n:null;}
 function playerRoleCard(player,index){
@@ -3984,7 +3987,10 @@ function playerRoleCard(player,index){
  const card=managerCard('PERSONALITY · '+traits.label,'Loyalty '+Math.round(traits.loyalty*100)+' · Morale sensitivity '+Math.round(traits.sensitivity*100));
  const role=managerCard('POSITION PROFICIENCY','Primary '+rec.primary+' · '+lineupPositions.filter(p=>p!==rec.primary).map(p=>p+' '+Math.round(positionProficiency(rec,p))+'%').join(' · '));
  const select=managerSelect([{value:'',label:'No secondary-position focus'},...lineupPositions.filter(p=>p!==rec.primary&&positionProficiency(rec,p)<100).map(p=>({value:p,label:p}))],rec.focus||'');
- role.appendChild(select);role.appendChild(seasonButton('SET POSITION TRAINING',()=>{rec.focus=select.value||null;renderRosterProfile(player,index);},running));
+ const emergency=isEmergencyReplacement(player.name);
+ select.disabled=emergency;
+ role.appendChild(select);role.appendChild(seasonButton('SET POSITION TRAINING',()=>{if(emergency)return;rec.focus=select.value||null;renderRosterProfile(player,index);},running||emergency));
+ if(emergency)role.appendChild(document.createTextNode('Emergency replacements do not develop secondary positions.'));
  const captain=captainName(),btn=seasonButton(captain===player.name?'REMOVE CAPTAIN':'APPOINT CAPTAIN',()=>{const all=managerData.teamCaptains||(managerData.teamCaptains={});all[homeTeam.short]=captain===player.name?null:player.name;renderRosterProfile(player,index);},running);
  card.appendChild(managerCard('CAPTAIN',captain||'Not appointed'));card.appendChild(btn);card.appendChild(role);return card;
 }
@@ -4222,7 +4228,7 @@ function applyOffseasonTraining(){
  for(const player of home.concat(benchPlayers)){
   if(!homeTeam.roster.includes(player.name)||isEmergencyReplacement(player.name))continue;
   const p=player.stats,age=managerData.playerAges?.[player.name]??p.age??25;
-  trainPositionProgress(positionRecord(player),35);const focus=seasonState.trainingAssignments?.[player.name]||weakest(p,keys);
+  trainPlayerPosition(player,35);const focus=seasonState.trainingAssignments?.[player.name]||weakest(p,keys);
   if(!options.includes(focus))continue;
   const ceiling=fixedPlayerPotential(player.name,p),headroom=Math.max(0,ceiling-keys.reduce((s,k)=>s+(p[k]??70),0)/6);
   const health=p.injuryDaysRemaining>0?.5:1;
@@ -4319,6 +4325,7 @@ function normalizeEmergencyReplacements(){
   for(const key of trainingSummaryAttributes)profile[key]=40;
   Object.assign(profile,{overall:40,potential:40,potentialRating:40,salary:0,emergencyReplacement:true});
   (managerData.fixedPlayerPotentials||(managerData.fixedPlayerPotentials={}))[name]=40;
+  const position=managerData.positionTraining?.[name];if(position){position.progress={};position.focus=null;}
  }
  for(const p of home.concat(benchPlayers,away,opponentBench)){
   if(!isEmergencyReplacement(p.name))continue;

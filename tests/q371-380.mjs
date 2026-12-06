@@ -34,17 +34,27 @@ export function runTests(){
  check(replacements.every(n=>trainingSummaryAttributes.every(k=>activePlayerByName(n).stats[k]===40)&&playerProfileOverall(activePlayerByName(n).stats)===40&&fixedPlayerPotential(n,activePlayerByName(n).stats)===40&&playerSalary(n)===0),'all emergency skill ratings and potential exactly 40 with zero salary');
  const emergencyPlayer=activePlayerByName(a);
  improveHomeAttribute(emergencyPlayer,'shooting',20);check(addPlayerXP(emergencyPlayer,10000)===0&&emergencyPlayer.stats.shooting===40,'emergency players cannot develop beyond 40');
+ const position=positionRecord(emergencyPlayer);position.focus='SG';
+ trainPlayerPosition(emergencyPlayer,15);
+ check(positionProficiency(position,'SG')===0,'emergency players cannot develop secondary positions');
+ const role=playerRoleCard(emergencyPlayer,team.roster.indexOf(a));
+ check(all(role,x=>x.textContent==='SET POSITION TRAINING')[0].disabled,'emergency player position training control disabled');
+ const regular=activePlayerByName(initial[0]),regularPosition=positionRecord(regular);regularPosition.focus='C';
+ trainPlayerPosition(regular,15);check(positionProficiency(regularPosition,'C')===15,'regular players still develop secondary positions');
  // Simulate an old save containing a paid emergency player and boosted attributes.
+ position.progress.SG=15;
  managerData.contracts[a].salary=1000000;emergencyPlayer.stats.salary=1000000;emergencyPlayer.stats.shooting=65;managerData.leaguePlayerProfiles[a].shooting=65;managerData.fixedPlayerPotentials[a]=80;emergencyPlayer.stats.condition=63;
  check(saveCareer()&&loadCareer(),'legacy paid replacement save reloads');
  check(playerSalary(a)===0&&activePlayerByName(a).stats.salary===0&&activePlayerByName(a).stats.condition===63&&trainingSummaryAttributes.every(k=>activePlayerByName(a).stats[k]===40)&&fixedPlayerPotential(a,activePlayerByName(a).stats)===40&&managerData.leaguePlayerProfiles[a].shooting===40,'legacy replacement converted without resetting condition or changing term');
+ check(positionRecord(activePlayerByName(a)).focus===null&&positionProficiency(positionRecord(activePlayerByName(a)),'SG')===0,'old emergency secondary training is cleared on reload');
  check(!canReleaseEmergency(a)&&!releaseReserve(a)&&team.roster.includes(a),'cannot release a replacement while still needed');
  check(!renewPlayerContract(initial[0],3),'emergency cap exception cannot fund normal contract extension');
- activePlayerByName(initial[0]).stats.injuryDaysRemaining=0;
+ activePlayerByName(initial[2]).stats.injuryDaysRemaining=0;
  check(canReleaseEmergency(a)&&canReleaseEmergency(b),'manager may release either replacement after recovery');
  check(team.roster.includes(a)&&team.roster.includes(b),'recovery does not automatically release replacements');
  const stat=activePlayerByName(initial[0]).stats;stat.shooting=92;
  check(releaseReserve(a)&&!team.roster.includes(a)&&!managerData.contracts[a]&&team.roster.includes(b),'release selected starter while retaining other replacement');
+ check(home.some(p=>p.name===initial[2])&&home.every(p=>p.stats.injuryDaysRemaining===0),'releasing a starter promotes the recovered reserve instead of an earlier injured reserve');
  check(activePlayerByName(initial[0]).stats.shooting===92&&emergencySalaryException()===0,'release preserves remaining player stats and payroll');
  // Full regular-season roster permits no more than 8; draft offseason permits up to 10.
  for(const p of home.concat(benchPlayers))if(p.name)p.stats.injuryDaysRemaining=60;
