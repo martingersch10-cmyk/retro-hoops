@@ -102,6 +102,18 @@ export function runTests(){
  beginInbound('home',58,270);
  update(.016);
  check(!forcedSubPlayer&&inbound.count>0&&!eligibleOnCourt(disqualified),'foul-out with only expired reserves keeps the inbound playable short-handed');
+
+ // Tip Off can fill just the injured starter slots without touching career totals.
+ running=false;paused=false;inbound=null;activeSeasonFixture=null;
+ for(const p of home.concat(benchPlayers)){p.stats.injuryDaysRemaining=0;managerData.contracts[p.name]={salary:1000000,years:1};}
+ const unavailableStarter=home[0],expiredReserve=benchPlayers[0],healthyReserve=benchPlayers[1],untouched=home.slice(1).map(p=>p.name);
+ unavailableStarter.stats.injuryDaysRemaining=15;managerData.contracts[expiredReserve.name].years=0;healthyReserve.stats.passing=93;
+ const seasonTotals=JSON.stringify(seasonState.playerStats);
+ check(prepareHealthyLineup()&&home[0].name===healthyReserve.name&&home[0].stats.passing===93&&home.slice(1).map(p=>p.name).join('|')===untouched.join('|'),'Tip Off promotes a healthy contracted reserve while preserving the other starters and their stats');
+ check(benchPlayers.some(p=>p.name===unavailableStarter.name&&p.stats.injuryDaysRemaining===15)&&JSON.stringify(seasonState.playerStats)===seasonTotals,'Tip Off preserves the injured player and accumulated season stats');
+ home[0].stats.injuryDaysRemaining=20;benchPlayers.forEach(p=>p.stats.injuryDaysRemaining=20);
+ const rosterBefore=homeTeam.roster.slice();
+ check(!prepareHealthyLineup()&&homeTeam.roster.join('|')===rosterBefore.join('|'),'Tip Off rejects a genuine shortage without changing the roster');
  return results;
 }
 `;
