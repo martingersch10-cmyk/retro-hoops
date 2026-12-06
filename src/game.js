@@ -188,6 +188,7 @@ const coaching = {
 function xpNeeded(level){ return level * 100; }
 function fixedPlayerPotential(name,stats){
  const registry=managerData.fixedPlayerPotentials||(managerData.fixedPlayerPotentials={});
+ if(isEmergencyReplacement(name))return registry[name]=40;
  if(!Number.isFinite(registry[name])){
   const stored=managerData.leaguePlayerProfiles?.[name]?.potential;
   const value=Number.isFinite(stored)&&stored>=40?stored:Number.isFinite(stats?.potentialRating)?stats.potentialRating:(stats?.potential??3)>=40?stats.potential:80+2*(stats?.potential??3);
@@ -196,6 +197,7 @@ function fixedPlayerPotential(name,stats){
  return registry[name];
 }
 function improveHomeAttribute(player,key,amount){
+ if(isEmergencyReplacement(player.name))return;
  const a=player.stats,ceiling=fixedPlayerPotential(player.name,a),keys=['shooting','finishing','strength'];
  const headroom=Math.max(0,ceiling*3-keys.reduce((sum,k)=>sum+(a[k]??70),0));
  const gain=keys.includes(key)?Math.min(amount,headroom):headroom>0?amount:0;
@@ -203,6 +205,7 @@ function improveHomeAttribute(player,key,amount){
 }
 function youthDevelopmentFactor(age){return age<=21?1.3:age<=24?1.15:age<=27?1:age<=30?.75:.45;}
 function addPlayerXP(player, amount){
+  if(isEmergencyReplacement(player.name))return 0;
   const a=player.stats;
   if(a.xpLevel>=a.potential)return 0;
   a.xp+=Math.max(0,Math.round(amount*youthDevelopmentFactor(managerData.playerAges?.[player.name]??a.age??25)));
@@ -2156,7 +2159,7 @@ function managerCareerGiveCoachAward(){const ranked=TEAMS.slice().sort((a,b)=>{c
 
 
 const freeAgents=[{name:'Darius Vaughn',position:'PG',overall:76,salary:1250000},{name:'Malik Rivers',position:'SG',overall:74,salary:1100000},{name:'Trey Coleman',position:'SF',overall:78,salary:1450000},{name:'Andre Bishop',position:'PF',overall:75,salary:1200000},{name:'Cameron Stone',position:'C',overall:77,salary:1350000},{name:'Jalen Price',position:'SG',overall:72,salary:850000}];
-function defaultContract(name,salary){return managerData.contracts[name]||{salary:salary||650000,years:2,bonus:0};}
+function defaultContract(name,salary){return managerData.contracts[name]||{salary:isEmergencyReplacement(name)?0:(salary||650000),years:isEmergencyReplacement(name)?1:2,bonus:0};}
 function activePlayerByName(name){return home.concat(benchPlayers).find(p=>p.name===name)||null;}
 function playerSalary(name){const p=activePlayerByName(name);return defaultContract(name,p?.stats?.salary).salary;}
 
@@ -2305,7 +2308,7 @@ function restoreQuarterCheckpoint(){
  rebuildOpponent();resetOpponentStrategy();
  const restore=(saved,pool)=>saved.map(x=>{const p=pool.find(p=>p.name===x.name);if(!p)throw Error('Missing checkpoint player '+x.name);return Object.assign(p,x,{stats:{...x.stats},gameBox:{...x.gameBox},hasBall:false,dribblePickedUp:false});});
  const hp=home.concat(benchPlayers),ap=away.concat(opponentBench);
- home=restore(c.home,hp);benchPlayers=restore(c.bench,hp);away=restore(c.away,ap);opponentBench=restore(c.opponentBench,ap);
+ home=restore(c.home,hp);benchPlayers=restore(c.bench,hp);away=restore(c.away,ap);opponentBench=restore(c.opponentBench,ap);normalizeEmergencyReplacements();
  matchDifficulty=c.difficulty||gameSettings.difficulty;matchJersey=c.jersey||'home';refreshHomeCourtBonus();applyMatchJerseys();
  gameSettings.quarterLength=[2,3,4,5].includes(c.quarterLength)?c.quarterLength:gameSettings.quarterLength;
  resetBackcourt();currentQuarter=c.quarter;remaining=c.remaining;elapsed=0;aiTimer=1.5;stealCooldown=0;move={x:0,y:0};homeScore=c.homeScore;awayScore=c.awayScore;timeoutsRemaining=c.timeoutsRemaining;teamFouls=c.teamFouls||{home:0,away:0};inbound=null;shotClock=24;shotClockShotInFlight=false;lastClockWarning=24;seriesGameShots=c.seriesGameShots||[];
@@ -2334,7 +2337,7 @@ if(Array.isArray(seasonState.fixtures)&&seasonState.fixtures.length===19){
  seasonState.fixtures.forEach(round=>round.games.forEach(game=>{if(!game.played)return;const h=seasonState.standings[game.home],a=seasonState.standings[game.away];if(!h||!a)return;h.pf+=game.homeScore;h.pa+=game.awayScore;a.pf+=game.awayScore;a.pa+=game.homeScore;if(game.homeScore>game.awayScore){h.w++;a.l++;}else{a.w++;h.l++;}}));
  if(seasonState.round>=19&&seasonState.phase==='regular')startPlayoffs();
 }
-seasonState.hallOfFame=seasonState.hallOfFame||[];if(['scouting','contracts','freeagents'].includes(seasonState.view))seasonState.view='roster';seasonState.dashboardConference=seasonState.dashboardConference||homeTeam.conference;activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');rememberDraftOrigins();recoverChampionshipMvpHistory();if(!d.quarterCheckpoint)prepareContractedLineup();refreshFranchiseJerseys();loadedQuarterCheckpoint=d.quarterCheckpoint||null;ui.status.textContent='CAREER LOADED';return true;}catch(e){console.warn('Career load failed',e);return false;}}
+seasonState.hallOfFame=seasonState.hallOfFame||[];if(['scouting','contracts','freeagents'].includes(seasonState.view))seasonState.view='roster';seasonState.dashboardConference=seasonState.dashboardConference||homeTeam.conference;activeSeasonFixture=null;careerStarted=true;document.body.classList.remove('manager-start');rememberDraftOrigins();recoverChampionshipMvpHistory();normalizeEmergencyReplacements();if(!d.quarterCheckpoint)prepareContractedLineup();refreshFranchiseJerseys();loadedQuarterCheckpoint=d.quarterCheckpoint||null;ui.status.textContent='CAREER LOADED';return true;}catch(e){console.warn('Career load failed',e);return false;}}
 const seasonTeamByCode=Object.fromEntries(TEAMS.map(t=>[t.short,t]));
 function makeRoundRobin(list){
  const rotation=list.slice();if(rotation.length%2)rotation.push(null);const rounds=[];const n=rotation.length;const homeCount=Object.fromEntries(list.map(t=>[t.short,0]));
@@ -2780,7 +2783,7 @@ function advanceAIPlayerDevelopment(){
   const coach=opponentCoach(team),experience=managerData.opponentCoachCareers?.[coach.id]?.seasons??0;
   const coachingQuality=clamp(.85+coach.adaptability*.22+Math.min(15,experience)*.012,.85,1.35);
   team.roster.forEach((name,i)=>{
-   if(managerData.rookieSeasons?.[name]===season+1)return;
+   if(isEmergencyReplacement(name)||managerData.rookieSeasons?.[name]===season+1)return;
    const p=leaguePlayerProfile(name,i),age=managerData.playerAges?.[name]??p.age??25,old=p.overall??70;
    const row=Object.values(seasonState.playerStats||{}).find(r=>r.name===name&&r.team===team.short);
    const rec=ledger[name]?.season===season?ledger[name]:null;
@@ -2873,7 +2876,7 @@ function constructOpponentRosters(){
  const candidates=[...new Set([...pool,...available,...currentUndrafted])].filter(name=>undraftedRecruitmentEligible(name,season)&&!isEmergencyReplacement(name)&&!TEAMS.some(t=>t.roster.includes(name))&&!(seasonState.retiredPlayers||[]).some(p=>p.name===name));
  for(const team of teams){
   while(team.roster.length<8){
-   const payroll=team.roster.reduce((s,name)=>s+(managerData.contracts[name]?.salary||1000000),0);
+   const payroll=team.roster.reduce((s,name)=>s+(managerData.contracts[name]?.salary??1000000),0);
    const ranked=candidates.map(name=>{const p=leaguePlayerProfile(name);return {name,p,salary:contractSalaryDemand({...p,age:managerData.playerAges?.[name]??p.age,potential:fixedPlayerPotential(name,p)})};}).filter(x=>payroll+x.salary+Math.max(0,4-team.roster.length)*1000000<=30000000).sort((a,b)=>opponentRosterValue(team,{...b.p,name:b.name,salary:b.salary},team.roster)-opponentRosterValue(team,{...a.p,name:a.name,salary:a.salary},team.roster));
    if(!ranked.length&&team.roster.length>=5)break;
    let name=ranked[0]?.name;
@@ -3466,7 +3469,7 @@ function renderRosterProfile(player,index,contractFeedback=null,goBack=null){
  const season=Object.values(seasonState.playerStats||{}).find(p=>p.team===homeTeam.short&&p.name===player.name)||{};const avg=k=>season.gp?((season[k]||0)/season.gp).toFixed(1):'—';const pct=(m,a)=>season[a]?((season[m]||0)*100/season[a]).toFixed(1)+'%':'—';
  const careerAvg=playerCareerAverages(player.name),highs=playerCareerHighs(player.name,homeTeam.short);const groups=[['CAREER HIGHS · RECORDED GAMES',[['POINTS',highs?.pts??'—'],['REBOUNDS',highs?.reb??'—'],['ASSISTS',highs?.ast??'—'],['STEALS',highs?.stl??'—'],['BLOCKS',highs?.blk??'—']]],['CAREER AVERAGES',[['GP',String(careerAvg.gp)],['PPG',careerAvg.pts],['RPG',careerAvg.reb],['APG',careerAvg.ast],['SPG',careerAvg.stl],['BPG',careerAvg.blk],['MPG',careerAvg.min],['FG%',careerAvg.fg],['3PT%',careerAvg.three],['FT%',careerAvg.ft]]],['SEASON STATISTICS',[['PPG',avg('pts')],['RPG',avg('reb')],['APG',avg('ast')],['SPG',avg('stl')],['BPG',avg('blk')],['MPG',avg('min')],['FG%',pct('fgm','fga')],['3PT%',pct('tpm','tpa')],['FT%',pct('ftm','fta')]]],['BASKETBALL SKILLS',[['SHOOTING',a.shooting],['FINISHING',a.finishing],['PASSING',a.passing],['REBOUNDING',a.rebounding],['DEFENSE',a.defense]]],['PHYSICAL ATTRIBUTES',[['HEIGHT',Math.floor(a.height/12)+"' "+(a.height%12)+'"'],['STRENGTH',a.strength],['SPEED',a.speed],['VERTICAL',a.vertical],['STAMINA',Math.round(a.stamina)+'%'],['CONDITION',Math.round(a.condition)+'%']]]];
  groups.forEach(([title,items])=>{const group=document.createElement('div');group.className='roster-stat-group';const h=document.createElement('h3');h.textContent=title;group.appendChild(h);const grid=document.createElement('div');grid.className='roster-stat-grid';items.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='roster-stat';const name=document.createElement('span');name.textContent=label;const val=document.createElement('b');val.textContent=value;cell.append(name,val);if(typeof value==='number'){const meter=document.createElement('i');meter.style.width=Math.max(0,Math.min(100,value))+'%';cell.appendChild(meter);}grid.appendChild(cell);});group.appendChild(grid);profile.appendChild(group);});
- const extra=document.createElement('p');extra.className='roster-profile-extra';extra.textContent='MORALE '+Math.round(a.morale)+'% · XP LEVEL '+a.xpLevel+' · '+rosterAvailabilityText(player)+injuryReturnLabel(a);profile.appendChild(extra);const contractInfo=document.createElement('section');contractInfo.className='season-card';const expiration=seasonState.seasonNumber+Math.max(0,contract.years);contractInfo.appendChild(document.createTextNode('CONTRACT DETAILS · $'+contract.salary.toLocaleString()+'/YEAR · '+contract.years+' YEARS REMAINING · $'+(contract.salary*contract.years).toLocaleString()+' REMAINING VALUE · EXPIRES AFTER SEASON '+expiration));contractInfo.appendChild(document.createTextNode(' · EXTENSION DEMAND $'+contractSalaryDemand(tradePlayerProfile(homeTeam,player.name)).toLocaleString()+'/YEAR'));const duration=contractDurationSelect(contract.years);duration.disabled=contract.years>=4||isEmergencyReplacement(player.name);contractInfo.appendChild(duration);contractInfo.appendChild(seasonButton('EXTEND CONTRACT',()=>{const success=renewPlayerContract(player.name,duration.value);renderRosterProfile(player,index,{success,message:seasonState.lastResult},goBack);},contract.years>=4||isEmergencyReplacement(player.name)));if(isEmergencyReplacement(player.name))contractInfo.appendChild(managerCard('EMERGENCY CONTRACT','Automatically released at the end of this season. Cannot be traded.'));contractInfo.appendChild(seasonButton('OPEN TRADE MENU',()=>{seasonState.view='trades';seasonState.lastResult='Select a trade partner for '+player.name+'.';renderSeasonPanel();},isEmergencyReplacement(player.name)));if(isEmergencyReplacement(player.name)&&!canReleaseExpired(player.name))contractInfo.appendChild(seasonButton('RELEASE EMERGENCY PLAYER',()=>{if(confirm('Release '+player.name+'?')&&releaseReserve(player.name))(goBack||renderSeasonPanel)();},!canReleaseEmergency(player.name)));else if(index>=5||canReleaseExpired(player.name))contractInfo.appendChild(seasonButton('CUT PLAYER',()=>{if(confirm('Cut '+player.name+' from the roster? This action cannot be undone.')){releaseReserve(player.name);renderSeasonPanel();}},homeTeam.roster.length<=5&&!canReleaseExpired(player.name)));else contractInfo.appendChild(document.createTextNode('Starting players cannot currently be cut from this roster.'));profile.appendChild(contractInfo);seasonPanel.appendChild(profile);
+ const extra=document.createElement('p');extra.className='roster-profile-extra';extra.textContent='MORALE '+Math.round(a.morale)+'% · XP LEVEL '+a.xpLevel+' · '+rosterAvailabilityText(player)+injuryReturnLabel(a);profile.appendChild(extra);const contractInfo=document.createElement('section');contractInfo.className='season-card';const expiration=seasonState.seasonNumber+Math.max(0,contract.years);contractInfo.appendChild(document.createTextNode('CONTRACT DETAILS · $'+contract.salary.toLocaleString()+'/YEAR · '+contract.years+' YEARS REMAINING · $'+(contract.salary*contract.years).toLocaleString()+' REMAINING VALUE · EXPIRES AFTER SEASON '+expiration));if(!isEmergencyReplacement(player.name))contractInfo.appendChild(document.createTextNode(' · EXTENSION DEMAND $'+contractSalaryDemand(tradePlayerProfile(homeTeam,player.name)).toLocaleString()+'/YEAR'));const duration=contractDurationSelect(contract.years);duration.disabled=contract.years>=4||isEmergencyReplacement(player.name);contractInfo.appendChild(duration);contractInfo.appendChild(seasonButton('EXTEND CONTRACT',()=>{const success=renewPlayerContract(player.name,duration.value);renderRosterProfile(player,index,{success,message:seasonState.lastResult},goBack);},contract.years>=4||isEmergencyReplacement(player.name)));if(isEmergencyReplacement(player.name))contractInfo.appendChild(managerCard('EMERGENCY CONTRACT','Automatically released at the end of this season. Cannot be traded.'));contractInfo.appendChild(seasonButton('OPEN TRADE MENU',()=>{seasonState.view='trades';seasonState.lastResult='Select a trade partner for '+player.name+'.';renderSeasonPanel();},isEmergencyReplacement(player.name)));if(isEmergencyReplacement(player.name)&&!canReleaseExpired(player.name))contractInfo.appendChild(seasonButton('RELEASE EMERGENCY PLAYER',()=>{if(confirm('Release '+player.name+'?')&&releaseReserve(player.name))(goBack||renderSeasonPanel)();},!canReleaseEmergency(player.name)));else if(index>=5||canReleaseExpired(player.name))contractInfo.appendChild(seasonButton('CUT PLAYER',()=>{if(confirm('Cut '+player.name+' from the roster? This action cannot be undone.')){releaseReserve(player.name);renderSeasonPanel();}},homeTeam.roster.length<=5&&!canReleaseExpired(player.name)));else contractInfo.appendChild(document.createTextNode('Starting players cannot currently be cut from this roster.'));profile.appendChild(contractInfo);seasonPanel.appendChild(profile);
 }
 function injuryReturnLabel(stats){
  if(!(stats.injuryDaysRemaining>0))return '';
@@ -4123,7 +4126,7 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
 }else if(seasonState.view==='stats'){
    const h=document.createElement('h3');h.textContent='TRADITIONAL PLAYER STATISTICS';seasonPanel.appendChild(h);const players=Object.values(seasonState.playerStats).filter(p=>p.gp).sort((a,b)=>b.pts-a.pts);const table=document.createElement('div');table.innerHTML='<table><thead><tr><th>PLAYER</th><th>TEAM</th><th>GP</th><th>MIN</th><th>PTS</th><th>OREB</th><th>DREB</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th><th>FG%</th><th>3P%</th><th>FT%</th></tr></thead><tbody>'+players.map(p=>{const pct=(a,b)=>b?((a/b)*100).toFixed(1)+'%':'—';return '<tr><td>'+p.name+'</td><td>'+p.team+'</td><td>'+p.gp+'</td><td>'+p.min+'</td><td>'+p.pts+'</td><td>'+p.oreb+'</td><td>'+p.dreb+'</td><td>'+p.reb+'</td><td>'+p.ast+'</td><td>'+p.stl+'</td><td>'+p.blk+'</td><td>'+p.tov+'</td><td>'+p.pf+'</td><td>'+pct(p.fgm,p.fga)+'</td><td>'+pct(p.tpm,p.tpa)+'</td><td>'+pct(p.ftm,p.fta)+'</td></tr>';}).join('')+'</tbody></table>';seasonPanel.appendChild(table);const leaders=document.createElement('h3');leaders.textContent='LEAGUE LEADERS';seasonPanel.appendChild(leaders);const scheduled=seasonState.fixtures.length||19;seasonPanel.appendChild(managerCard('LEADER ELIGIBILITY','Minimum '+seasonLeaderMinimum(scheduled)+' appearances ('+scheduled+' scheduled games). Shooting percentages require at least one attempt.'));const nameCounts=new Map();for(const t of TEAMS)for(const name of t.roster)nameCounts.set(name,(nameCounts.get(name)||0)+1);const duplicateNames=new Set([...nameCounts].filter(([,n])=>n>1).map(([name])=>name));for(const {label,percent,leader} of seasonLeaderRows(combinedLeaderRows(players,duplicateNames),scheduled))seasonPanel.appendChild(managerCard(label,leader?leader.player.name+' · '+leader.player.team+' · '+leader.value.toFixed(1)+(percent?'%':'')+' · '+leader.player.gp+' GP':'No eligible player yet'));
 }else if(seasonState.view==='freeagents'){
- seasonPanel.appendChild(managerCard('FREE AGENCY CLOSED','Use trades and the draft. Emergency minimum-rated players are assigned only if necessary to field five players at the start of a new season.'));
+ seasonPanel.appendChild(managerCard('FREE AGENCY CLOSED','Use trades and the draft. Emergency 40 OVR players can be signed for $0 only when fewer than five healthy contracted players remain.'));
  seasonPanel.appendChild(seasonButton('ROSTER',()=>openDashboardView('roster')));
 }else if(seasonState.view==='scouting'){
    const h=document.createElement('h3');h.textContent='LEAGUE SCOUTING & RECRUITMENT';seasonPanel.appendChild(h);const note=document.createElement('p');note.className='season-muted';note.textContent='Browse reserve players across the league. Scouting costs $50,000 per player and reveals overall, attributes and potential. Recruits sign for a fixed annual salary.';seasonPanel.appendChild(note);const teamSelect=managerSelect(TEAMS.filter(t=>t!==homeTeam).map(t=>({value:t.short,label:t.city+' '+t.name})));const teamBar=managerCard('SELECT A FRANCHISE','Choose a team to inspect its available reserve players.');teamBar.appendChild(teamSelect);seasonPanel.appendChild(teamBar);const list=document.createElement('div');const drawPlayers=()=>{list.replaceChildren();const team=seasonTeamByCode[teamSelect.value];if(!team)return;team.roster.slice(5).filter(n=>!isEmergencyReplacement(n)).forEach((name,i)=>{const profile=prospectProfile(team.short,name,i+5),scouted=managerData.scoutedPlayers[profile.key]?.scouted;const card=managerCard(name+' · '+team.city,scouted?'OVR '+profile.overall+' · SHO '+profile.shooting+' · FIN '+profile.finishing+' · STR '+profile.strength+' · POT '+profile.potential+' · $'+profile.salary.toLocaleString()+'/year':'UNSCOUTED · Scouting reveals ratings and potential.');if(scouted){const details=['age','height','passing','rebounding','defense','speed','vertical','threePoint','midrange','dribbling','stealing','blocking','freeThrow'].filter(k=>Number.isFinite(profile[k])).map(k=>k.toUpperCase()+' '+profile[k]);card.appendChild(managerCard('EXACT SCOUTING REPORT',details.join(' · ')));}if(!scouted){card.appendChild(seasonButton('SCOUT PLAYER · $50K',()=>{scoutProspect(team.short,name,i+5);renderSeasonPanel();},managerData.cash<50000));}else{const years=managerSelect([{value:'1',label:'1 year'},{value:'2',label:'2 years'},{value:'3',label:'3 years'},{value:'4',label:'4 years'}],'2');card.append('CONTRACT LENGTH',years);card.appendChild(seasonButton('MAKE RECRUITMENT OFFER',()=>{recruitProspect(team.short,name,i+5,years.value);renderSeasonPanel();},!tradingOpen()||homeTeam.roster.length>=rosterLimit()||team.roster.length<=5||capChargedPayroll()+profile.salary>(managerData.salaryCap||30000000)));}list.appendChild(card);});if(!team.roster.slice(5).some(n=>!isEmergencyReplacement(n)))list.appendChild(managerCard('NO AVAILABLE RESERVES','This franchise has no reserve players currently available.'));};teamSelect.addEventListener('change',drawPlayers);seasonPanel.appendChild(list);drawPlayers();
@@ -4217,7 +4220,7 @@ function applyOffseasonTraining(){
   });
  }
  for(const player of home.concat(benchPlayers)){
-  if(!homeTeam.roster.includes(player.name))continue;
+  if(!homeTeam.roster.includes(player.name)||isEmergencyReplacement(player.name))continue;
   const p=player.stats,age=managerData.playerAges?.[player.name]??p.age??25;
   trainPositionProgress(positionRecord(player),35);const focus=seasonState.trainingAssignments?.[player.name]||weakest(p,keys);
   if(!options.includes(focus))continue;
@@ -4234,6 +4237,7 @@ function applyOffseasonTraining(){
  for(const team of TEAMS.filter(t=>t!==homeTeam)){
   const coach=opponentCoach(team),quality=.8+coach.adaptability*.25;
   team.roster.forEach((name,i)=>{
+   if(isEmergencyReplacement(name))return;
    const p=leaguePlayerProfile(name,i),age=managerData.playerAges?.[name]??p.age??25;
    const emphasis=coach.perimeter>coach.post?['shooting','passing','speed']:['finishing','strength','rebounding'];
    const focus=weakest(p,coach.defense>5?['defense',...emphasis]:[...emphasis,'defense']);
@@ -4303,7 +4307,24 @@ function emergencyReplacementCount(roster,statsByName,recoveryDays=0){
 function emergencyReplacementStats(index){
  const stats=createPlayerStats(index%5);
  for(const key of trainingSummaryAttributes)stats[key]=40;
- return {...stats,age:24,stamina:100,condition:100,salary:1000000,potential:3,potentialRating:40,naturalPosition:positions[index%5]};
+ return {...stats,age:24,stamina:100,condition:100,salary:0,potential:1,potentialRating:40,naturalPosition:positions[index%5]};
+}
+// Convert active replacements in legacy saves without changing contract duration,
+ // injuries, condition, stamina, position or historical game records.
+function normalizeEmergencyReplacements(){
+ for(const team of TEAMS)for(const name of team.roster){
+  if(!isEmergencyReplacement(name))continue;
+  const contract=managerData.contracts[name]||{years:1,bonus:0};contract.salary=0;contract.bonus=0;managerData.contracts[name]=contract;
+  const profile=leaguePlayerProfile(name,team.roster.indexOf(name));
+  for(const key of trainingSummaryAttributes)profile[key]=40;
+  Object.assign(profile,{overall:40,potential:40,potentialRating:40,salary:0,emergencyReplacement:true});
+  (managerData.fixedPlayerPotentials||(managerData.fixedPlayerPotentials={}))[name]=40;
+ }
+ for(const p of home.concat(benchPlayers,away,opponentBench)){
+  if(!isEmergencyReplacement(p.name))continue;
+  for(const key of trainingSummaryAttributes)p.stats[key]=40;
+  Object.assign(p.stats,{salary:0,potential:1,potentialRating:40,xp:0,xpLevel:1});
+ }
 }
 function emergencyRosterPlan(recoveryDays=0){
  const roster=homeTeam.roster,stats=new Map(home.concat(benchPlayers).filter(p=>p.name).map(p=>[p.name,p.stats]));
@@ -4314,7 +4335,7 @@ function emergencyRosterPlan(recoveryDays=0){
 }
 function renderEmergencyRosterOffer(container=seasonPanel){
  const plan=emergencyRosterPlan();if(!plan.needed||running||practiceMode||managerCareer.retired)return;
- const card=managerCard('EMERGENCY REPLACEMENTS',plan.needed+' minimum-rated player'+(plan.needed===1?'':'s')+' needed · 1m each for one season (emergency salary-cap exception). '+(plan.eligible?'Choose a position for each of '+plan.signable+' available roster slots.':'Free roster slots first.'));
+ const card=managerCard('EMERGENCY REPLACEMENTS',plan.needed+' minimum-rated player'+(plan.needed===1?'':'s')+' needed · 40 OVR · $0 salary for one season. '+(plan.eligible?'Choose a position for each of '+plan.signable+' available roster slots.':'Free roster slots first.'));
  const selectors=[];
  for(let i=0;i<plan.signable;i++){
   const label=document.createElement('label');label.textContent='REPLACEMENT '+(i+1)+' POSITION';
@@ -4340,7 +4361,7 @@ function ensureEmergencyRoster(chosenPositions){
   do{name='Emergency '+homeTeam.short+' S'+nextSeason+'-'+serial++;}while(TEAMS.some(t=>t.roster.includes(name))||managerData.contracts[name]||managerData.playerAges?.[name]);
   const stats=emergencyReplacementStats(positions.indexOf(chosenPositions[i]));
   old.set(name,stats);available.push(name);
-  managerData.contracts[name]={salary:1000000,years:1,bonus:0};(managerData.playerAges||(managerData.playerAges={}))[name]=stats.age;
+  managerData.contracts[name]={salary:0,years:1,bonus:0};(managerData.playerAges||(managerData.playerAges={}))[name]=stats.age;
   (managerData.leaguePlayerProfiles||(managerData.leaguePlayerProfiles={}))[name]={...stats,position:stats.naturalPosition,overall:40,potential:40,emergencyReplacement:true};
   recordFranchiseArrival(homeTeam,name);
  }

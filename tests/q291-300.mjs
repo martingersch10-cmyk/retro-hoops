@@ -50,7 +50,7 @@ export function runTests(){
  const settings=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY));check(settings.sfxVolume===30&&Object.keys(settings.buttonPositions).length===0,'layout reset persisted');
  saveCareer();const saved=decodeCareerSave(localStorage.getItem(CAREER_SAVE_KEY));check(saved.managerCareer.awardCandidates.some(x=>x.type==='MVP'),'award candidate rankings persisted');
  seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')),'emergency replacements available');
- const emergencies=homeTeam.roster.filter(n=>n.startsWith('Emergency '));check(emergencies.length===2&&emergencies.every(n=>managerData.contracts[n].salary===1000000&&managerData.contracts[n].years===1),'emergency contract exactly one season at 1m');
+ const emergencies=homeTeam.roster.filter(n=>n.startsWith('Emergency '));check(emergencies.length===2&&emergencies.every(n=>managerData.contracts[n].salary===0&&managerData.contracts[n].years===1),'emergency contract exactly one season at zero salary');
  return results;
 }
 `;

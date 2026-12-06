@@ -36,7 +36,7 @@ export function runTests(){
  seasonPanel.replaceChildren();renderEmergencyRosterOffer();check(has(seasonPanel,'SIGN EMERGENCY REPLACEMENTS'),'replacement offer shown');
  const cap=managerData.salaryCap;managerData.salaryCap=teamPayroll();check(emergencyRosterPlan().eligible,'necessary replacement may bypass cap');
  managerData.salaryCap=cap;check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&contractedCount(team)===5&&team.roster.filter(isEmergencyReplacement).length===1,'replacement signs at minimum contract and fills shortage');
- const emergency=team.roster.find(isEmergencyReplacement);check(managerData.contracts[emergency].salary===1000000&&managerData.contracts[emergency].years===1,'emergency contract terms unchanged');
+ const emergency=team.roster.find(isEmergencyReplacement);check(managerData.contracts[emergency].salary===0&&managerData.contracts[emergency].years===1,'emergency contract lasts one season at zero salary');
  check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))&&team.roster.filter(isEmergencyReplacement).length===1,'duplicate replacement prevented');
  check(canReleaseExpired(name),'expired player can be released during offseason');releaseReserve(name);check(!team.roster.includes(name),'expired player released explicitly');
  // Draft summary scoped to actual acquired players and current draft.

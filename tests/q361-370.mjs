@@ -34,7 +34,7 @@ export function runTests(){
  const payroll=teamPayroll();sign.listeners.click[0]();
  const replacement=team.roster.find(isEmergencyReplacement);
  check(replacement&&managerData.leaguePlayerProfiles[replacement].naturalPosition==='C'&&activePlayerByName(replacement).stats.naturalPosition==='C','selected position persisted on replacement');
- check(teamPayroll()===payroll+1000000&&managerData.contracts[replacement].years===1,'emergency contract and cap accounting unchanged');
+ check(teamPayroll()===payroll&&managerData.contracts[replacement].years===1,'emergency contract adds no payroll');
  check(emergencyRosterPlan().needed===0&&ensureEmergencyRoster([])&&team.roster.filter(isEmergencyReplacement).length===1,'no duplicate or unnecessary emergency signing');
  check(managerData.franchiseTenureStarts[replacement].season===seasonState.seasonNumber,'midseason replacement belongs to current season');
  // Contract expires at current season end, not the following offseason.

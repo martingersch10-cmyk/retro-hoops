@@ -30,7 +30,14 @@ export function runTests(){
  check(selects.length===2&&selects.every(s=>s.children.map(x=>x.value).join('|')==='|PG|SG|SF|PF|C'),'each position menu contains all five positions');
  check(ensureEmergencyRoster(['PG','C'])&&team.roster.length===8,'regular-season replacements fill normal eight-player roster');
  const replacements=team.roster.filter(isEmergencyReplacement),a=replacements[0],b=replacements[1];
- check(teamPayroll()===originalPayroll+2000000&&capChargedPayroll()===originalPayroll&&emergencySalaryException()===2000000,'both necessary salaries exempt but recorded in actual payroll');
+ check(teamPayroll()===originalPayroll&&capChargedPayroll()===originalPayroll&&emergencySalaryException()===0,'both emergency salaries are zero');
+ check(replacements.every(n=>trainingSummaryAttributes.every(k=>activePlayerByName(n).stats[k]===40)&&playerProfileOverall(activePlayerByName(n).stats)===40&&fixedPlayerPotential(n,activePlayerByName(n).stats)===40&&playerSalary(n)===0),'all emergency skill ratings and potential exactly 40 with zero salary');
+ const emergencyPlayer=activePlayerByName(a);
+ improveHomeAttribute(emergencyPlayer,'shooting',20);check(addPlayerXP(emergencyPlayer,10000)===0&&emergencyPlayer.stats.shooting===40,'emergency players cannot develop beyond 40');
+ // Simulate an old save containing a paid emergency player and boosted attributes.
+ managerData.contracts[a].salary=1000000;emergencyPlayer.stats.salary=1000000;emergencyPlayer.stats.shooting=65;managerData.leaguePlayerProfiles[a].shooting=65;managerData.fixedPlayerPotentials[a]=80;emergencyPlayer.stats.condition=63;
+ check(saveCareer()&&loadCareer(),'legacy paid replacement save reloads');
+ check(playerSalary(a)===0&&activePlayerByName(a).stats.salary===0&&activePlayerByName(a).stats.condition===63&&trainingSummaryAttributes.every(k=>activePlayerByName(a).stats[k]===40)&&fixedPlayerPotential(a,activePlayerByName(a).stats)===40&&managerData.leaguePlayerProfiles[a].shooting===40,'legacy replacement converted without resetting condition or changing term');
  check(!canReleaseEmergency(a)&&!releaseReserve(a)&&team.roster.includes(a),'cannot release a replacement while still needed');
  check(!renewPlayerContract(initial[0],3),'emergency cap exception cannot fund normal contract extension');
  activePlayerByName(initial[0]).stats.injuryDaysRemaining=0;
@@ -38,7 +45,7 @@ export function runTests(){
  check(team.roster.includes(a)&&team.roster.includes(b),'recovery does not automatically release replacements');
  const stat=activePlayerByName(initial[0]).stats;stat.shooting=92;
  check(releaseReserve(a)&&!team.roster.includes(a)&&!managerData.contracts[a]&&team.roster.includes(b),'release selected starter while retaining other replacement');
- check(activePlayerByName(initial[0]).stats.shooting===92&&emergencySalaryException()===1000000,'release preserves remaining player stats and removes salary exception');
+ check(activePlayerByName(initial[0]).stats.shooting===92&&emergencySalaryException()===0,'release preserves remaining player stats and payroll');
  // Full regular-season roster permits no more than 8; draft offseason permits up to 10.
  for(const p of home.concat(benchPlayers))if(p.name)p.stats.injuryDaysRemaining=60;
  check(emergencyRosterPlan().needed===5&&emergencyRosterPlan().signable===1,'regular season caps partial signings at available roster slots');
