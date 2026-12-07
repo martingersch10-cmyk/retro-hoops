@@ -114,6 +114,16 @@ export function runTests(){
  home[0].stats.injuryDaysRemaining=20;benchPlayers.forEach(p=>p.stats.injuryDaysRemaining=20);
  const rosterBefore=homeTeam.roster.slice();
  check(!prepareHealthyLineup()&&homeTeam.roster.join('|')===rosterBefore.join('|'),'Tip Off rejects a genuine shortage without changing the roster');
+
+ // Neither simulation may create a result or advance a date without five eligible players.
+ seasonState.phase='regular';seasonState.round=0;seasonState.lastMatchBox=null;coaching.day=1;
+ buildSeasonSchedule();
+ const simDay=coaching.day,playedBefore=seasonState.fixtures.flatMap(r=>r.games).filter(g=>g.played).length;
+ check(simulateNextUserGame()===false&&seasonState.view==='roster'&&coaching.day===simDay&&seasonState.round===0&&!seasonState.lastMatchBox&&seasonState.fixtures.flatMap(r=>r.games).filter(g=>g.played).length===playedBefore,'regular simulation routes a short roster away before recording a result');
+ seasonState.standings[homeTeam.short].w=40;startPlayoffs();simulatePlayoffStage();
+ const seriesBefore=JSON.stringify(seasonState.series);
+ choosePlayoffGame(false);
+ check(seasonState.phase==='playoffs'&&seasonState.view==='roster'&&coaching.day===simDay&&!seasonState.lastMatchBox&&JSON.stringify(seasonState.series)===seriesBefore,'playoff simulation cannot record a game or advance a series with a short roster');
  return results;
 }
 `;
