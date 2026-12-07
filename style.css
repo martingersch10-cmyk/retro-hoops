@@ -381,3 +381,7 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
 .timeout-panel h2 { margin:0 0 8px; letter-spacing:2px; }
 .timeout-panel p { margin:0 0 16px; color:#f4d9a4; font-weight:800; }
 @media (orientation:landscape) and (max-height:600px) { .timeout-btn { min-width:64px; padding:5px 7px; font-size:9px; } .timeout-panel { width:min(300px,55vw); padding:14px 18px; } }
+
+/* Possession marker reserves its width so the scoreboard does not jump. */
+.possession-dot{flex:0 0 8px;width:8px;font-size:11px;line-height:1;color:#ffe29a;visibility:hidden}.possession-dot[data-active="true"]{visibility:visible}
+
