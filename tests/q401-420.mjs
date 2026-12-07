@@ -60,6 +60,13 @@ export function runTests(){
  const block=pixelSprite(p,'block',0).canvas,jump=pixelSprite(p,'jump',0).canvas;check(block!==jump,'block uses distinct sprite from ordinary jump');
  const spots=benchSpriteLayout(3,'home');check(spots.every(s=>s.y>482&&s.y<540)&&spots[0].x<spots[1].x,'bench reserves positioned outside court boundary');
  reactBench('home',100);check(benchPlayers.every(q=>q.benchReactUntil===1000)&&opponentBench.every(q=>q.benchReactUntil!==1000),'only appropriate team bench reacts');
+ running=true;inbound=null;currentQuarter=4;homeScore=60;awayScore=62;remaining=1.1;ball.points=3;
+ benchPlayers.forEach(p=>{p.benchReactUntil=0;});opponentBench.forEach(p=>{p.benchReactUntil=0;});
+ celebrateScoring(home[0],null,false,false);
+ check(benchPlayers.every(p=>p.benchReactUntil>performance.now())&&opponentBench.every(p=>p.benchReactUntil===0),'bench reacts to the clutch go-ahead basket captured in a winning replay, even before the buzzer');
+ benchPlayers.forEach(p=>{p.benchReactUntil=0;});remaining=30;
+ celebrateScoring(home[0],null,false,false);
+ check(benchPlayers.every(p=>p.benchReactUntil===0),'ordinary shots do not trigger a bench celebration');
  check(freeThrowReleaseFeedback(.5,.2).good&&freeThrowReleaseFeedback(.5,.2).probability===100,'on-target free throw correctly reports guaranteed success');
  check(!freeThrowReleaseFeedback(.2,.2).good&&freeThrowReleaseFeedback(.2,.2).probability===0&&freeThrowReleaseFeedback(.8,.2).label.startsWith('LATE'),'off-target release reports timing and actual chance');
  check(freeThrowReleaseFeedback(.5,.28).randomTimingProbability===28,'random-release probability matches actual meter width');

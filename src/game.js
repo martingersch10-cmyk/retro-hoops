@@ -1773,8 +1773,9 @@ function celebrateScoring(shooter,move,buzzer,impressive){
  if(!shooter)return;
  reactCrowd(shooter.side,'score',ball.points||2);
  if(practiceMode)return;
+ const clutchLead=isLateWinningShot(shooter.side,ball.points||2,currentQuarter,remaining,homeScore,awayScore);
+ if(buzzer||move==='dunk'||clutchLead)reactBench(shooter.side);
  if(buzzer||move==='dunk'){
-  reactBench(shooter.side);
   shooter.celebrationKind=buzzer?'buzzer':'dunk';shooter.celebrationUntil=performance.now()+1200;
   showMoment('play-celebration',buzzer?'★ BUZZER-BEATER! · '+shooter.name:'⚡ DUNK! · '+shooter.name,1800);
  }
