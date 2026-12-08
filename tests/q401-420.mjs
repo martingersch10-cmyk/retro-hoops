@@ -70,6 +70,38 @@ export function runTests(){
  check(freeThrowReleaseFeedback(.5,.2).good&&freeThrowReleaseFeedback(.5,.2).probability===100,'on-target free throw correctly reports guaranteed success');
  check(!freeThrowReleaseFeedback(.2,.2).good&&freeThrowReleaseFeedback(.2,.2).probability===0&&freeThrowReleaseFeedback(.8,.2).label.startsWith('LATE'),'off-target release reports timing and actual chance');
  check(freeThrowReleaseFeedback(.5,.28).randomTimingProbability===28,'random-release probability matches actual meter width');
+ function lateLead(side='home'){
+  resetMatchPresentation();running=true;currentQuarter=4;inbound=null;homeScore=side==='home'?60:61;awayScore=side==='away'?60:61;
+  remaining=5.5;captureReplayFrame(performance.now()-100,true);
+  rememberWinningShot(side==='home'?home[0]:away[0],2);
+  if(side==='home')homeScore+=2;else awayScore+=2;
+ }
+ function cpuThrows(outcomes){
+  inbound=null;const random=Math.random;Math.random=()=>outcomes.shift()??.99;
+  try{callPersonalFoul(home[1],away[0],'QA SHOOTING FOUL',2);}finally{Math.random=random;}
+ }
+ function userThrows(positions){
+  inbound=null;const raf=requestAnimationFrame,no=cancelAnimationFrame;let callback;
+  globalThis.requestAnimationFrame=fn=>{callback=fn;return 1;};globalThis.cancelAnimationFrame=()=>{};
+  try{
+   callPersonalFoul(away[1],home[0],'QA SHOOTING FOUL',2);
+   const button=all(document.body,x=>x.textContent==='RELEASE SHOT').at(-1);
+   for(const pos of positions){const now=performance.now();callback(now+pos*650);button.onclick();}
+  }finally{globalThis.requestAnimationFrame=raf;globalThis.cancelAnimationFrame=no;}
+ }
+ lateLead();remaining=3.5;cpuThrows([0,.99]);
+ check(awayScore===62&&!winningReplay&&!replayOffer,'CPU free throw that ties the game clears both winning replay paths');
+ remaining=1.5;userThrows([.5,.95]);
+ check(homeScore===63&&!playWinningReplay(),'winning free throw does not replay the earlier field goal');
+ lateLead();const held=winningReplay;cpuThrows([.99,.99]);
+ check(awayScore===61&&winningReplay===held,'two missed CPU free throws preserve an unbroken winning lead');
+ lateLead();cpuThrows([0,0]);
+ check(awayScore===63&&!winningReplay,'CPU free throws that take the lead clear the stale clip');
+ lateLead('away');remaining=3.5;userThrows([.5,.95]);
+ check(homeScore===62&&!winningReplay&&!replayOffer,'user free throw that ties the game clears the away winning replay');
+ remaining=1.5;rememberWinningShot(home[0],2);
+ check(winningReplay?.side==='home'&&winningReplay.scores.at(-1).home===64,'later genuine winning field goal can record a fresh replay');
+ resetMatchPresentation();
  return results;
 }
 `;
