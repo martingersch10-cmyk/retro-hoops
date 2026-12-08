@@ -16,12 +16,29 @@ const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null
 const path=process.cwd()+'/src/game.js';
 const code=fs.readFileSync(path,'utf8');
 const hook=`
+import assert from "node:assert/strict";
 export {trainingChanges,emergencyReplacementCount,emergencyReplacementStats,injuryReturnLabel};
 export function runTests(){
  let result=[];
  beginNewCareer(TEAMS[0].short);renderSeasonPanel();renderBenchPanel();
  const visit=(el,p)=>!!el&&((typeof el.textContent==='string'&&p(el.textContent))||(el.children||[]).some(x=>visit(x,p)));
  if(!visit(seasonPanel,s=>s==='NEXT OPPONENT'))throw Error('missing next opponent'); result.push('dashboard next opponent');
+ const findClass=(el,name)=>el&&(el.className===name?el:(el.children||[]).map(x=>findClass(x,name)).find(Boolean));
+ assert.ok(findClass(seasonPanel,'dashboard-heading'),'classic franchise heading');
+ assert.ok(findClass(seasonPanel,'team-metrics'),'classic metric cards');
+ assert.equal(findClass(seasonPanel,'timeline-days').children.length,6,'six calendar days');
+ assert.ok(findClass(seasonPanel,'dashboard-standings'),'classic standings');
+ assert.ok(!findClass(seasonPanel,'rb-header'),'no redesigned first screen');
+ assert.ok(visit(seasonPanel,s=>s==='SIMULATE NEXT GAME'),'simulation accessible');
+ const oldConference=seasonState.dashboardConference;
+ findClass(seasonPanel,'conference-switch').listeners.click[0]();
+ assert.notEqual(seasonState.dashboardConference,oldConference,'conference navigation works');
+ assert.ok(findClass(seasonPanel,'dashboard-heading'),'conference switch preserves classic view');
+ openDashboardView('schedule');assert.equal(seasonState.view,'schedule');
+ assert.ok(!document.body.classList.contains('dashboard-active'),'no dashboard overlay in submenus');
+ openDashboardView('dashboard');assert.ok(findClass(seasonPanel,'dashboard-heading'),'return to classic dashboard');
+ result.push('classic dashboard layout and navigation');
+
  if(!visit(benchPanel,s=>s.includes('OVR')&&s.includes('STA')))throw Error('substitution preview missing');result.push('substitution preview');
  const h=home[0];h.stats.injuryDaysRemaining=1; if(!injuryReturnLabel(h.stats).includes('DAY'))throw Error('injury date');h.stats.injuryDaysRemaining=0;result.push('injury return estimate');
  if(!simulateNextUserGame()||seasonState.view!=='last-game')throw Error('simulation result missing');

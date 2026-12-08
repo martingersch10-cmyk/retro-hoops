@@ -64,7 +64,7 @@ body.manager-start #franchise-toggle,body.manager-start #coach-toggle,body.manag
 
 /* Franchise home dashboard */
 body.dashboard-active #season-toggle,body.dashboard-active #manage-toggle{display:none!important}
-body.dashboard-active #season-panel{inset:0;z-index:32;border:0;border-radius:0;padding:clamp(12px,2.5vw,26px) clamp(12px,3vw,30px) 112px;background:linear-gradient(145deg,#0c1b2c,#142c37 55%,#10243a);box-shadow:none;font-family:Arial,sans-serif}
+body.dashboard-active #season-panel{position:fixed;inset:0;z-index:32;display:none;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;border:0;border-radius:0;padding:clamp(12px,2.5vw,26px) clamp(12px,3vw,30px) 112px;background:linear-gradient(145deg,#0c1b2c,#142c37 55%,#10243a);box-shadow:none;font-family:Arial,sans-serif}
 .dashboard-heading{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px}.dashboard-heading h2{font:900 clamp(20px,4vw,32px) 'Barlow Condensed',Arial,sans-serif;letter-spacing:1.2px;margin:3px 0;color:#fff3d8}.dashboard-kicker{font:900 10px Arial,sans-serif;letter-spacing:2px;color:#e6ad58}.dashboard-sub{font:700 10px Arial,sans-serif;color:#aabcc4;letter-spacing:1px}
 .team-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0 14px}.team-metric{background:#1b3442;border:1px solid #46606a;border-radius:9px;padding:10px}.team-metric span{display:block;color:#b9cbd0;font:800 9px Arial,sans-serif;letter-spacing:1px}.team-metric strong{display:block;color:#fff3d8;font:900 clamp(18px,3vw,26px) 'Barlow Condensed',Arial,sans-serif;margin:3px 0}.metric-track{height:5px;background:#0b1924;border-radius:5px;overflow:hidden}.metric-track i{display:block;height:100%;background:#e7a74b;border-radius:5px}
 .dashboard-timeline{margin:10px 0 14px}.dashboard-section-title{font:900 10px Arial,sans-serif;letter-spacing:2px;color:#e6ad58;margin-bottom:7px}.timeline-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.timeline-day{min-height:65px;border:1px solid #3d5661;border-radius:7px;background:#172d3a;padding:7px 4px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:3px}.timeline-day span{font:800 8px Arial,sans-serif;color:#aabcc4;letter-spacing:.5px}.timeline-day strong{font:900 17px 'Barlow Condensed',Arial,sans-serif;color:#fff3d8}.timeline-day small{font:900 8px Arial,sans-serif;color:#f3b35d}.timeline-day.today{border:2px solid #e7a74b;background:#243c46}.timeline-day.yesterday{opacity:.68}
@@ -72,19 +72,6 @@ body.dashboard-active #season-panel{inset:0;z-index:32;border:0;border-radius:0;
 #season-action-bar{left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));gap:7px;justify-content:stretch}#season-action-bar button{flex:1;min-width:0;padding:10px 5px;min-height:54px;font-size:clamp(10px,1.4vw,14px);white-space:normal}#season-action-bar #dashboard-settings-btn{flex:.65;max-width:78px;font-size:9px}#season-action-bar #play-next-game-btn{flex:1;min-width:0;margin:0;font-size:clamp(11px,1.6vw,17px)!important}
 body:not(.dashboard-active) #season-action-bar #dashboard-settings-btn,body:not(.dashboard-active) #season-action-bar #dashboard-front-office-btn,body:not(.dashboard-active) #season-action-bar #dashboard-roster-btn,body:not(.dashboard-active) #season-action-bar #dashboard-hall-btn,body:not(.dashboard-active) #season-action-bar #dashboard-profile-btn{display:none}
 @media(max-width:600px){body.dashboard-active #season-panel{padding:10px 9px 92px}.team-metrics{gap:5px}.team-metric{padding:7px 5px}.team-metric span{font-size:8px}.timeline-days{gap:3px}.timeline-day{min-height:58px;padding:5px 1px}.timeline-day span{font-size:7px}.timeline-day strong{font-size:15px}.dashboard-table-wrap table{font-size:10px!important}.dashboard-table-wrap td,.dashboard-table-wrap th{padding:4px 3px!important}#season-action-bar{gap:4px;left:6px;right:6px}#season-action-bar button{min-height:48px;padding:7px 3px;font-size:10px}#season-action-bar #dashboard-settings-btn{max-width:55px;font-size:8px}#season-action-bar #play-next-game-btn{font-size:11px!important}}
-
-/* RETRO BOWL-INSPIRED FRANCHISE DASHBOARD */
-body.dashboard-active{background:#2864f6!important;color:#fff!important}
-body.dashboard-active #season-panel{position:fixed;inset:0!important;z-index:32;display:none;overflow:hidden;background:#2864f6!important;color:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:clamp(12px,2.1vh,26px) clamp(14px,3.2vw,58px) 105px!important;font-family:'Press Start 2P',monospace!important;flex-direction:column;gap:clamp(10px,1.7vh,20px)}
-body.dashboard-active #season-panel.open{display:flex}
-body.dashboard-active #season-panel h2,body.dashboard-active #season-panel h3{font-family:'Press Start 2P',monospace!important;color:#fff!important}
-.rb-header{height:7.5vh;min-height:46px;max-height:78px;display:grid;grid-template-columns:minmax(74px,1fr) minmax(220px,2.2fr) minmax(74px,1fr);align-items:center;gap:clamp(8px,2vw,26px);flex:0 0 auto}
-.rb-chip{justify-self:start;min-width:72px;padding:9px 12px;border:4px solid #fff;outline:2px solid #fff;border-radius:2px;display:flex;justify-content:center;align-items:center;gap:7px;font-size:clamp(10px,1.5vw,17px);line-height:1.2;color:#fff;background:#2864f6}.rb-chip strong{font-size:inherit}.rb-season-chip{justify-self:end;min-width:78px}.rb-brand{display:flex;justify-content:center;align-items:center;gap:clamp(8px,2vw,24px);white-space:nowrap;font-size:clamp(13px,3vw,36px);letter-spacing:1px}.rb-brand>strong{font-weight:normal}.rb-stars{color:#e32332;font-size:1em;letter-spacing:0}.rb-stars b{color:#fff}.rb-stars.left,.rb-stars.right{color:#b51c2d}.rb-stars.right{color:#b51c2d}
-.rb-timeline{position:relative;flex:0 0 26vh;min-height:142px;max-height:255px;background:#e1df00;color:#080808;padding:clamp(12px,2vh,24px) 8px;display:flex;align-items:stretch;overflow:hidden}.rb-timeline-line{position:absolute;left:0;right:0;top:53%;height:7px;background:#858585;box-shadow:0 4px 0 #333}.rb-timeline-days{position:relative;z-index:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;height:100%;align-items:stretch}.rb-day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:clamp(5px,1.2vh,13px);text-align:center;min-width:0;padding:0 3px}.rb-day:after{content:'';position:absolute;top:calc(53% - 11px);left:50%;transform:translateX(-50%);width:clamp(25px,4vw,54px);height:22px;border-radius:50%;background:#aaa;box-shadow:0 5px 0 #555}.rb-day.current:after{background:#00e51b;box-shadow:0 5px 0 #087b18}.rb-day.past:after{background:#fff;box-shadow:0 5px 0 #777}.rb-day span{font-size:clamp(7px,.95vw,11px);line-height:1.6;white-space:nowrap}.rb-day strong{font-size:clamp(11px,1.55vw,18px);font-weight:normal;line-height:1.5}.rb-day small{position:absolute;top:73%;font-size:clamp(6px,.8vw,9px);line-height:1.6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rb-main-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,54px);padding:clamp(8px,1.5vh,18px) clamp(8px,4vw,65px) 0}.rb-panel{position:relative;border:4px solid #fff;outline:2px solid #fff;border-radius:2px;background:transparent;color:#fff;padding:clamp(9px,1.4vw,18px);min-width:0}.rb-standings{align-self:stretch;min-height:0;overflow:hidden}.rb-standings h2{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-29px 0 10px!important;padding:0 5px;background:#2864f6;font-size:clamp(8px,1.2vw,14px)!important;line-height:1.7;white-space:nowrap}.rb-table-label{font-size:clamp(7px,.9vw,10px);letter-spacing:3px}.rb-conference-switch{position:absolute;right:7px;top:-24px;background:#2864f6!important;color:#fff!important;border:0!important;box-shadow:none!important;font:inherit!important;font-size:clamp(6px,.7vw,9px)!important;padding:3px 5px!important;margin:0!important;z-index:2}.rb-table{width:100%;border-collapse:collapse;table-layout:auto;font-family:'Press Start 2P',monospace!important;font-size:clamp(7px,.95vw,11px)!important}.rb-table th{display:none}.rb-table td{border:0!important;padding:clamp(6px,1.2vh,13px) 4px!important;white-space:nowrap;text-align:left!important}.rb-table td:first-child{color:#a9c6ff;width:28px}.rb-table td:nth-child(2){overflow:hidden;text-overflow:ellipsis;max-width:230px}.rb-table td:nth-last-child(-n+3){text-align:center!important;width:32px}.rb-table tr.my-team td{color:#e1df00;font-weight:normal}.rb-right-column{display:flex;flex-direction:column;gap:clamp(24px,4vh,48px);min-width:0;min-height:0}.rb-fans{height:clamp(72px,12vh,118px);flex:0 0 auto;display:grid;grid-template-columns:34px 1fr;grid-template-rows:20px 1fr;align-items:center;gap:6px 10px;padding:10px 12px}.rb-fans h2{grid-column:1/-1;margin:-24px auto 0!important;padding:0 8px;background:#2864f6;font-size:clamp(9px,1.3vw,15px)!important;line-height:1.5}.rb-fan-meter{display:contents}.rb-fan-meter>span{font-size:clamp(20px,2.2vw,28px);grid-column:1;grid-row:2}.rb-fan-bar{grid-column:2;grid-row:2;height:clamp(27px,5vh,48px);background:#050505;border:4px solid #050505;display:flex;overflow:hidden}.rb-fan-bar i{display:block;background:#e1df00;border-right:4px solid #050505;height:100%}.rb-attributes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vw,20px);min-height:0}.rb-attribute{min-height:clamp(74px,12vh,112px);padding:8px 5px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px}.rb-attribute h2{position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;margin:0!important;padding:0 5px;background:#2864f6;font-size:clamp(7px,1.1vw,12px)!important;line-height:1.5}.rb-attribute strong{font-size:clamp(10px,1.35vw,16px);font-weight:normal}.rb-stars-row{font-family:Arial,sans-serif;font-size:clamp(16px,2vw,25px);letter-spacing:-2px;white-space:nowrap;color:#38c9ed;text-shadow:1px 1px #111,-1px -1px #111}.rb-attribute.defense .rb-stars-row{color:#ed2839}.rb-attribute.morale .rb-stars-row{font-family:Arial,sans-serif;color:#e1df00;font-size:clamp(20px,2.5vw,30px)}.rb-tagline{height:22px;flex:0 0 22px;text-align:center;font-size:clamp(7px,.9vw,10px);letter-spacing:1px;line-height:22px;color:#fff;white-space:nowrap}
-#season-action-bar{left:clamp(14px,3.2vw,58px)!important;right:clamp(14px,3.2vw,58px)!important;bottom:max(12px,env(safe-area-inset-bottom))!important;display:none;gap:clamp(8px,1.5vw,20px)!important;align-items:stretch!important}#season-action-bar.visible{display:flex!important}#season-action-bar button{flex:1 1 0!important;min-width:0!important;max-width:none!important;height:clamp(56px,12vh,104px)!important;min-height:54px!important;margin:0!important;padding:7px clamp(5px,1.5vw,20px)!important;background:#2864f6!important;color:#fff!important;border:4px solid #fff!important;outline:2px solid #fff!important;border-radius:2px!important;box-shadow:-5px 5px 0 #555!important;font-family:'Press Start 2P',monospace!important;font-size:clamp(7px,1.1vw,13px)!important;line-height:1.8!important;letter-spacing:0!important;white-space:normal!important}#season-action-bar #dashboard-settings-btn{flex:0 0 clamp(54px,7vw,90px)!important;font-size:clamp(20px,2.3vw,30px)!important}#season-action-bar #play-next-game-btn{flex:1 1 0!important;font-size:clamp(7px,1.1vw,13px)!important}#season-action-bar button:active{transform:translateY(3px);box-shadow:-2px 2px 0 #555!important}body:not(.dashboard-active) #season-action-bar #dashboard-settings-btn,body:not(.dashboard-active) #season-action-bar #dashboard-front-office-btn,body:not(.dashboard-active) #season-action-bar #dashboard-roster-btn,body:not(.dashboard-active) #season-action-bar #dashboard-hall-btn,body:not(.dashboard-active) #season-action-bar #dashboard-profile-btn{display:none}
-@media(max-width:760px){body.dashboard-active #season-panel{padding:8px 9px 76px!important;gap:8px}.rb-header{height:6vh;min-height:36px;grid-template-columns:64px 1fr 64px;gap:5px}.rb-chip{min-width:55px;padding:5px 6px;border-width:3px;font-size:8px}.rb-brand{font-size:clamp(9px,2.3vw,17px);gap:5px}.rb-timeline{flex-basis:23vh;min-height:116px;padding:8px 2px}.rb-day span{font-size:6px}.rb-day strong{font-size:9px}.rb-day small{font-size:5px}.rb-main-grid{gap:14px;padding:9px 4px 0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rb-panel{border-width:3px;padding:8px 5px}.rb-standings h2{margin-top:-22px!important;font-size:7px!important}.rb-table{font-size:6px!important}.rb-table td{padding:5px 2px!important}.rb-table td:first-child{width:18px}.rb-right-column{gap:20px}.rb-fans{height:65px;padding:6px}.rb-fans h2{font-size:8px!important;margin-top:-18px!important}.rb-attributes{gap:6px}.rb-attribute{min-height:65px}.rb-attribute h2{top:-17px;font-size:6px!important}.rb-stars-row{font-size:13px}.rb-attribute strong{font-size:8px}.rb-tagline{font-size:6px}#season-action-bar{left:9px!important;right:9px!important;gap:6px!important}#season-action-bar button{height:62px!important;min-height:48px!important;font-size:6px!important;padding:4px!important;border-width:3px!important}#season-action-bar #dashboard-settings-btn{flex-basis:48px!important;font-size:18px!important}}
-@media(max-width:520px){.rb-main-grid{grid-template-columns:1fr 1fr;gap:8px}.rb-table{font-size:5px!important}.rb-table td{padding:4px 1px!important}.rb-table td:nth-child(2){max-width:92px}.rb-right-column{gap:17px}.rb-attribute h2{font-size:5px!important}.rb-attributes{gap:4px}.rb-attribute{padding:4px 1px}.rb-stars-row{font-size:10px}.rb-fan-bar{height:23px}.rb-tagline{font-size:5px}}
 
 /* PLAYER ROSTER AND PLAYER PROFILE */
 .roster-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,1.5vw,18px);margin:14px 0 20px}.roster-player-card{display:flex;flex-direction:column;align-items:stretch;min-width:0;overflow:hidden;padding:0!important;background:#1b3c70!important;color:#fff!important;border:3px solid #fff!important;outline:1px solid #fff;box-shadow:-4px 4px 0 #25354d!important;border-radius:2px!important;text-align:left!important;cursor:pointer}.roster-portrait{display:block;width:100%;height:clamp(90px,15vw,170px);object-fit:cover;image-rendering:pixelated;background:#17304c}.roster-card-info{display:flex;flex-direction:column;gap:8px;padding:10px;min-width:0}.roster-card-info strong{font-family:'Press Start 2P',monospace;font-size:clamp(7px,.85vw,10px);line-height:1.8;overflow-wrap:anywhere}.roster-card-info small{font-family:'Press Start 2P',monospace;font-size:clamp(6px,.7vw,8px);color:#e1df00;line-height:1.6}.roster-profile{display:flex;flex-direction:column;gap:15px;max-width:980px;margin:12px auto 30px;color:#fff}.roster-profile-hero{display:flex;align-items:center;gap:18px;padding:14px;border:3px solid #fff;background:#1b3c70;box-shadow:-4px 4px 0 #25354d}.roster-profile-hero img{width:clamp(110px,18vw,170px);height:clamp(110px,18vw,170px);object-fit:cover;image-rendering:pixelated;border:3px solid #fff}.roster-profile-identity{display:flex;flex-direction:column;gap:12px;min-width:0}.roster-profile-identity span,.roster-profile-summary small{font-family:'Press Start 2P',monospace;font-size:9px;color:#e1df00}.roster-profile-identity h2{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2vw,20px);line-height:1.7;margin:0;color:#fff}.roster-profile-identity strong{font-family:'Press Start 2P',monospace;font-size:clamp(9px,1.3vw,13px);color:#e1df00}.roster-profile-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.roster-profile-summary>div{display:flex;flex-direction:column;gap:9px;padding:12px 8px;border:2px solid #fff;background:#1b3c70;min-width:0}.roster-profile-summary small{font-size:7px}.roster-profile-summary b{font-family:'Press Start 2P',monospace;font-size:clamp(8px,1vw,12px);line-height:1.7;overflow-wrap:anywhere}.roster-stat-group{padding:14px;border:3px solid #fff;background:#17365f}.roster-stat-group h3{font-family:'Press Start 2P',monospace!important;color:#e1df00!important;font-size:clamp(9px,1.1vw,13px)!important;margin:0 0 14px}.roster-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.roster-stat{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px 13px;background:#244b7d;min-width:0;font-family:'Press Start 2P',monospace;font-size:clamp(7px,.8vw,9px)}.roster-stat span{overflow-wrap:anywhere}.roster-stat b{color:#e1df00;white-space:nowrap}.roster-stat i{position:absolute;left:0;bottom:0;height:4px;background:#e1df00}.roster-profile-extra{font-family:'Press Start 2P',monospace;font-size:8px;line-height:1.8;color:#e1df00}.roster-profile>button{align-self:flex-start}
@@ -215,69 +202,6 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
 @media(max-width:640px){body:not(.dashboard-active) #season-panel{inset:8px 7px!important;max-height:calc(100dvh - 16px)!important;padding:12px!important;border-radius:14px!important}body:not(.dashboard-active) #season-panel table{display:block!important;overflow-x:auto!important;white-space:nowrap!important}body:not(.dashboard-active) #season-panel .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#season-action-bar{left:10px!important;right:10px!important;bottom:max(10px,env(safe-area-inset-bottom))!important}#play-next-game-btn{min-width:132px!important;min-height:50px!important;font-size:15px!important}}
 
 
-/* iPhone dashboard layout: scrollable content and a compact two-row navigation dock */
-@media (max-width: 520px) {
-  html, body { height: 100%; min-height: 100%; overflow: hidden; }
-  body.dashboard-active #season-panel {
-    position: fixed !important; inset: 0 !important; height: 100dvh !important;
-    max-height: 100dvh !important; overflow-x: hidden !important; overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
-    display: none; flex-direction: column; align-items: stretch;
-    gap: 10px !important; padding: max(10px, env(safe-area-inset-top)) 10px 132px !important;
-  }
-  body.dashboard-active #season-panel.open { display: flex !important; }
-  .rb-header { flex: 0 0 48px !important; height: 48px !important; min-height: 48px !important;
-    grid-template-columns: 58px minmax(0,1fr) 58px !important; gap: 5px !important; }
-  .rb-chip { min-width: 0 !important; width: 100%; padding: 6px 3px !important; font-size: 8px !important; border-width: 3px !important; }
-  .rb-brand { min-width: 0; gap: 3px !important; font-size: clamp(8px, 2.7vw, 11px) !important; letter-spacing: 0 !important; }
-  .rb-brand .rb-stars { font-size: 8px !important; }
-  .rb-timeline { flex: 0 0 142px !important; min-height: 142px !important; max-height: 142px !important; padding: 9px 2px !important; }
-  .rb-timeline-line { top: 53% !important; height: 6px !important; }
-  .rb-day { padding: 0 1px !important; }
-  .rb-day span { font-size: clamp(6px, 1.65vw, 8px) !important; white-space: nowrap; }
-  .rb-day:after { width: 23px !important; height: 18px !important; top: calc(53% - 9px) !important; }
-  .rb-day small { top: 72% !important; font: 6px/1.5 'Press Start 2P', monospace !important; white-space: normal !important; overflow-wrap: anywhere; }
-  .rb-main-grid { flex: 0 0 auto !important; min-height: 0 !important; display: grid !important;
-    grid-template-columns: minmax(0,1fr) !important; gap: 14px !important; padding: 4px 2px 0 !important; }
-  .rb-standings { min-height: 0 !important; overflow: visible !important; padding: 12px 8px !important; }
-  .rb-standings h2 { margin: -22px 0 8px !important; font-size: 8px !important; }
-  .rb-table { width: 100% !important; table-layout: fixed !important; font-size: 7px !important; }
-  .rb-table td { padding: 7px 3px !important; font-size: inherit !important; }
-  .rb-table td:first-child { width: 25px !important; }
-  .rb-table td:nth-child(2) { max-width: none !important; overflow: hidden; text-overflow: ellipsis; }
-  .rb-table td:nth-last-child(-n+3) { width: 34px !important; }
-  .rb-right-column { display: flex !important; flex-direction: column !important; gap: 18px !important; }
-  .rb-fans { height: 76px !important; min-height: 76px !important; padding: 8px 12px !important; }
-  .rb-fans h2 { font-size: 9px !important; margin-top: -18px !important; }
-  .rb-fan-bar { height: 28px !important; }
-  .rb-attributes { grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 6px !important; }
-  .rb-attribute { min-height: 82px !important; padding: 8px 3px !important; }
-  .rb-attribute h2 { font-size: 6px !important; top: -17px !important; }
-  .rb-attribute strong { font-size: 10px !important; }
-  .rb-stars-row { font-size: 14px !important; }
-  .rb-tagline { flex: 0 0 auto !important; height: auto !important; min-height: 22px; white-space: normal !important; line-height: 1.6 !important; font-size: 6px !important; }
-  .rb-news-strip { flex: 0 0 auto; min-height: 38px !important; margin: 0 2px 8px !important; font-size: 7px !important; }
-  #season-action-bar.visible {
-    position: fixed !important; z-index: 50 !important; left: 8px !important; right: 8px !important;
-    bottom: max(8px, env(safe-area-inset-bottom)) !important; display: grid !important;
-    grid-template-columns: repeat(3,minmax(0,1fr)) !important; grid-template-rows: repeat(2,48px) !important;
-    gap: 6px !important; align-items: stretch !important; padding: 0 !important;
-  }
-  #season-action-bar button { width: 100% !important; min-width: 0 !important; max-width: none !important;
-    height: 48px !important; min-height: 48px !important; padding: 4px 3px !important;
-    font-size: 7px !important; line-height: 1.5 !important; border-width: 3px !important;
-    outline-width: 1px !important; box-shadow: -3px 3px 0 #555 !important; }
-  #season-action-bar #dashboard-settings-btn { flex: initial !important; font-size: 17px !important; }
-  #season-action-bar #play-next-game-btn { flex: initial !important; min-width: 0 !important; margin: 0 !important; font-size: 7px !important; }
-}
-@media (max-width: 380px) {
-  .rb-brand .rb-stars { display: none; }
-  .rb-brand { font-size: 8px !important; }
-  .rb-day small { font-size: 5px !important; }
-  #season-action-bar button { font-size: 6px !important; }
-}
-
-
 /* Landscape-first iPhone gameplay layout */
 @media (orientation: landscape) and (max-height: 600px) {
   html, body { width:100%; height:100%; min-height:0; overflow:hidden; }
@@ -309,8 +233,7 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
   .manager-start-panel { width:min(430px, 86vw); }
 }
 @media (orientation: portrait) and (max-width: 900px) {
-  body.dashboard-active #game-shell::before { display:none !important; }
-  #game-shell::before { content:'ROTATE YOUR IPHONE TO LANDSCAPE'; position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:24px; background:#101b2a; color:#f7e9c9; font:900 16px 'Barlow Condensed',Arial,sans-serif; letter-spacing:1.5px; text-align:center; }
+  body.in-game #game-shell::before { content:'ROTATE YOUR IPHONE TO LANDSCAPE'; position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:24px; background:#101b2a; color:#f7e9c9; font:900 16px 'Barlow Condensed',Arial,sans-serif; letter-spacing:1.5px; text-align:center; }
 }
 @media (orientation: landscape) and (max-height: 390px) {
   #game-shell { gap:3px; padding-top:3px; padding-bottom:2px; }
@@ -385,3 +308,23 @@ body:not(.dashboard-active) #season-panel .manager-actions button{flex:1 1 145px
 /* Possession marker reserves its width so the scoreboard does not jump. */
 .possession-dot{flex:0 0 8px;width:8px;font-size:11px;line-height:1;color:#ffe29a;visibility:hidden}.possession-dot[data-active="true"]{visibility:visible}
 
+
+/* Classic franchise home: the panel and action dock must never cover a live game. */
+body.dashboard-active #season-panel{inset:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:linear-gradient(145deg,#0c1b2c,#142c37 55%,#10243a)!important;padding:clamp(12px,2.5vw,26px) clamp(12px,3vw,30px) 88px!important;display:none;overflow-y:auto!important;touch-action:pan-y}
+body.dashboard-active #season-panel.open{display:block}
+body.dashboard-active:not(.in-game){touch-action:pan-y}
+.dashboard-table-wrap{touch-action:pan-y;max-height:none}
+.dashboard-table-wrap .my-team{background:#274650;color:#fff3d8}
+.dashboard-table-wrap th{z-index:1}
+.team-metrics{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+body.dashboard-active #season-action-bar button{background:#20365f;color:#fff4d9}
+body.dashboard-active #season-action-bar #play-next-game-btn{background:#f2a33c;color:#172331}
+body.in-game #season-panel,body.in-game #season-action-bar{display:none!important}
+@media(max-width:520px){
+ body.dashboard-active #season-panel{padding:12px 10px calc(122px + env(safe-area-inset-bottom))!important}
+ body.dashboard-active:not(.in-game) #season-action-bar.visible{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,48px);gap:5px!important}
+ body.dashboard-active #season-action-bar button{width:100%;min-width:0;max-width:none;min-height:48px;font-size:12px}
+ body.dashboard-active #season-action-bar #dashboard-settings-btn{max-width:none;font-size:18px}
+ .team-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .timeline-day small{overflow-wrap:anywhere;font-size:7px}
+}
