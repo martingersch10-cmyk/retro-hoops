@@ -328,3 +328,8 @@ body.in-game #season-panel,body.in-game #season-action-bar{display:none!importan
  .team-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
  .timeline-day small{overflow-wrap:anywhere;font-size:7px}
 }
+
+/* Keep submenu actions clear of the fixed Tip Off button. */
+body:not(.dashboard-active):has(#season-action-bar.visible) #season-panel.open{
+  bottom:max(88px,calc(76px + env(safe-area-inset-bottom)))!important;
+}

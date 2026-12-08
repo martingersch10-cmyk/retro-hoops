@@ -1,5 +1,5 @@
 // Bump on shell changes. All paths are relative to the GitHub Pages project.
-const CACHE = 'retro-hoops-shell-classic-dashboard-v1';
+const CACHE = 'retro-hoops-shell-classic-dashboard-v2';
 const SHELL = ['./','./index.html','./style.css','./src/game.js','./src/controls.js','./src/teams.js','./assets/courts/custom-court.webp','./assets/hoops/retro-hoop.png','./manifest.webmanifest','./assets/icons/icon-192.png','./assets/icons/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
