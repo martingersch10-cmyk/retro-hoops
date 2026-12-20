@@ -333,3 +333,113 @@ body.in-game #season-panel,body.in-game #season-action-bar{display:none!importan
 body:not(.dashboard-active):has(#season-action-bar.visible) #season-panel.open{
   bottom:max(88px,calc(76px + env(safe-area-inset-bottom)))!important;
 }
+
+/* Compact career UI. Scope to the menu overlay, leaving the court/players alone. */
+body #season-panel.rh-menu.open {position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;display:flex!important;flex-direction:column!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 25% 0,#24394e,#101b2a 65%)!important;color:#f7e9c9!important;touch-action:auto!important;font:14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif!important}
+body.in-game #season-panel.rh-menu.open{display:none!important}
+body:has(#season-panel.rh-menu.open) #season-action-bar{display:none!important}
+#season-panel.rh-menu .rh-menu-header{display:flex;align-items:center;gap:9px;min-height:48px;padding:5px max(16px,env(safe-area-inset-right)) 5px max(16px,env(safe-area-inset-left));background:#101b2a;border-bottom:1px solid #3c5268;flex:none}
+#season-panel.rh-menu .rh-menu-header strong{font:900 18px/1.1 Arial!important;color:#f28b36;letter-spacing:1px;white-space:nowrap}
+#season-panel.rh-menu .rh-menu-header small{margin-left:auto;color:#aabacd;font-size:12px}
+#season-panel.rh-menu .rh-menu-title{margin:8px max(16px,calc((100vw - 1180px)/2)) 4px!important;font:900 27px/1.1 Arial!important;color:#f7e9c9!important}
+#season-panel.rh-menu .rh-menu-stage{flex:1 1 0;min-height:0;overflow:hidden;width:min(1220px,100%);align-self:center;padding:5px 16px;box-sizing:border-box}
+#season-panel.rh-menu .rh-menu-page{display:flow-root;transform-origin:top center;width:100%;min-width:0}
+#season-panel.rh-menu [hidden]{display:none!important}
+#season-panel.rh-menu .rh-menu-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:52px;padding:5px max(16px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-top:1px solid #3c5268;background:#101b2a;flex:none}
+#season-panel.rh-menu .rh-pager{display:flex;align-items:center;justify-content:center;gap:9px}
+#season-panel.rh-menu .rh-menu-tabs{display:flex;gap:5px;justify-content:center;margin:3px auto 5px;width:min(1188px,calc(100% - 32px));flex:none}
+body #season-panel.rh-menu button{font:750 13px/1.2 Arial,sans-serif!important;letter-spacing:0!important;min-height:38px!important;padding:5px 10px!important;margin:0!important;box-shadow:none!important;background:#203248!important;color:#f7e9c9!important;border:1px solid #3c5268!important;border-radius:7px!important;text-shadow:none!important}
+body #season-panel.rh-menu button:hover,body #season-panel.rh-menu button.active{border-color:#f28b36!important;background:#344a60!important}
+body #season-panel.rh-menu button.rh-primary{background:#f28b36!important;color:#101b2a!important;border-color:#f28b36!important;font-weight:900!important;min-width:155px}
+#season-panel.rh-menu .rh-menu-tabs button{flex:1;min-width:0;white-space:normal}
+body #season-panel.rh-menu .season-card,body #season-panel.rh-menu .manager-profile-row{padding:8px!important;margin:5px 0!important;border-radius:8px!important;background:#203248!important;border:1px solid #3c5268!important;box-shadow:none!important}
+body #season-panel.rh-menu .season-card p{font:13px/1.25 Arial!important;margin:4px 0!important;color:#c6d1df!important}
+body #season-panel.rh-menu .season-card>strong{font:800 14px/1.15 Arial!important;letter-spacing:0!important;color:#f7e9c9!important;margin:0 0 3px!important}
+body #season-panel.rh-menu h3{font:850 16px/1.15 Arial!important;color:#f7e9c9!important;margin:7px 0 4px!important}
+body #season-panel.rh-menu .season-tabs{overflow:visible!important;display:flex!important;gap:5px!important;margin:5px 0!important;flex-wrap:wrap!important}
+body #season-panel.rh-menu table{min-width:0!important;width:100%!important;border-collapse:collapse!important;font:12px/1.25 Arial!important;white-space:normal!important;display:table!important;overflow:hidden!important}
+body #season-panel.rh-menu td,body #season-panel.rh-menu th{padding:6px 7px!important;font-size:12px!important;white-space:normal!important}
+body #season-panel.rh-menu select,body #season-panel.rh-menu input:not([type=checkbox]):not([type=range]){min-height:34px!important;padding:5px 8px!important;font-size:13px!important;margin:4px 0!important}
+body #season-panel.rh-menu input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important}
+#season-panel.rh-menu .rh-dashboard-tiles,#season-panel.rh-menu .front-office-home-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:8px 0!important}
+body #season-panel.rh-menu .rh-dashboard-tiles>button,body #season-panel.rh-menu .front-office-home-grid>button{min-height:64px!important;text-align:left!important;font-size:18px!important;padding:12px!important}
+#season-panel.rh-menu .dashboard-heading{display:flex!important;justify-content:space-between;align-items:center;gap:10px;margin:5px 0!important}
+#season-panel.rh-menu .dashboard-heading h2{font:900 30px/1.1 Arial!important;margin:3px 0!important}
+#season-panel.rh-menu .dashboard-record{font:800 15px Arial!important;color:#f28b36!important}
+#season-panel.rh-menu .timeline-days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px!important}
+#season-panel.rh-menu .dashboard-timeline{margin:5px 0!important;padding:6px!important}
+#season-panel.rh-menu .timeline-day{min-height:67px!important;padding:6px!important;gap:2px!important}
+#season-panel.rh-menu .timeline-day.today{background:#f28b36!important;color:#101b2a!important;border-color:#ffc68d!important}
+#season-panel.rh-menu .team-metrics{gap:6px!important;margin:8px 0!important}
+#season-panel.rh-menu .team-metric{padding:8px!important}
+#season-panel.rh-menu .roster-grid,#season-panel.rh-menu .rh-draft-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:7px!important;margin:4px 0!important}
+body #season-panel.rh-menu .rh-player-card{display:grid!important;grid-template-columns:1fr!important;gap:4px!important;align-content:start!important;text-align:center!important;padding:6px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:hidden!important;background:#203248!important;border-radius:8px!important;transform:none!important;box-shadow:none!important}
+#season-panel.rh-menu .rh-player-card>strong{font:850 13px/1.2 Arial!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#season-panel.rh-menu .rh-player-card>small{color:#aabacd;font-size:11px;line-height:1.12}
+#season-panel.rh-menu .rh-player-middle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;height:88px}
+body #season-panel.rh-menu .rh-player-middle .roster-portrait{height:88px!important;max-height:88px!important;width:100%!important;object-fit:contain!important;border-radius:4px!important;background:#172b41!important}
+#season-panel.rh-menu .rh-player-stats{display:grid;gap:2px;text-align:left}
+#season-panel.rh-menu .rh-player-stats>div{display:grid;line-height:1}
+#season-panel.rh-menu .rh-player-stats b{font-size:15px;color:#f7e9c9}
+#season-panel.rh-menu .rh-player-stats small{font-size:10px;color:#aabacd}
+#season-panel.rh-menu .rh-player-bottom{display:flex;justify-content:space-around;gap:4px;border-top:1px solid #3c5268;padding-top:3px;font-weight:850;color:#a9d7bd}
+#season-panel.rh-menu .rh-player-status{white-space:normal;min-height:12px;font-size:10px!important}
+#season-panel.rh-menu .rh-training-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#season-panel.rh-menu .rh-training-grid .season-card{margin:0!important}
+#season-panel.rh-menu .roster-profile-hero{max-height:88px;padding:5px!important;gap:8px}
+#season-panel.rh-menu .roster-profile-hero img{width:72px!important;height:72px!important;object-fit:contain}
+#season-panel.rh-menu .roster-profile-summary{gap:6px!important;margin:4px 0}
+#season-panel.rh-menu .roster-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px!important}
+#season-panel.rh-menu .roster-stat{padding:5px!important;min-height:36px!important}
+#season-panel.rh-menu .roster-stat-group{margin:4px 0!important}
+#season-panel.rh-menu .roster-stat b{font-size:15px!important}
+.overlay:not(.pregame-ready) .manager-start-panel{width:min(750px,92vw)!important;max-height:100%!important;overflow:hidden!important;padding:12px!important;background:#17283b!important;border:1px solid #3c5268!important}
+.overlay:not(.pregame-ready) .manager-start-panel h1{font-size:clamp(26px,6vw,51px)!important;margin:5px 0!important}
+.overlay:not(.pregame-ready) #career-home>button{display:none!important}
+.rh-career-slots{display:grid;gap:6px;width:100%;margin:4px 0}
+.rh-career-slot{display:flex;align-items:center;gap:6px;padding:4px;background:#203248;border:1px solid #3c5268;border-radius:7px}
+.rh-career-slot .rh-career-pick{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;flex:1;gap:2px 10px;text-align:left;border:0;background:transparent;color:#f7e9c9;padding:6px 9px;min-height:54px}
+.rh-career-pick small,.rh-career-pick span{color:#aabacd;font:12px Arial}
+.rh-career-pick strong{font:850 17px Arial}
+.rh-career-pick b{grid-column:2;grid-row:1/4;align-self:center;color:#f28b36;font:850 13px Arial}
+.rh-career-slot>button:not(.rh-career-pick){background:#17283b;color:#ed8181;border:1px solid #3c5268;border-radius:5px;padding:7px}
+@media(max-width:700px){#season-panel.rh-menu .rh-menu-header small{display:none}#season-panel.rh-menu .rh-menu-header strong{margin-right:auto}#season-panel.rh-menu .rh-menu-header{padding:4px 8px}#season-panel.rh-menu .rh-menu-footer{padding:4px 8px}#season-panel.rh-menu .rh-menu-tabs{flex-wrap:wrap}#season-panel.rh-menu .rh-menu-tabs button{flex-basis:22%}#season-panel.rh-menu .rh-training-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#season-panel.rh-menu .roster-grid,#season-panel.rh-menu .rh-draft-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}#season-panel.rh-menu .rh-player-middle{grid-template-columns:1fr;height:auto}body #season-panel.rh-menu .rh-player-middle .roster-portrait{height:45px!important}#season-panel.rh-menu .rh-player-stats{grid-template-columns:repeat(3,minmax(0,1fr))}#season-panel.rh-menu .rh-player-stats b{font-size:10px}#season-panel.rh-menu .rh-player-stats small{font-size:8px}#season-panel.rh-menu .rh-player-card>strong{font-size:9px!important}#season-panel.rh-menu .rh-player-bottom{font-size:9px}#season-panel.rh-menu .rh-player-status{font-size:8px!important}}
+body:has(#season-panel.rh-menu.open) :is(#franchise-toggle,#coach-toggle,#manage-toggle,#season-toggle,#sound-toggle,#bench-toggle,#player-stats){display:none!important}
+body:not(.dashboard-active) #season-panel.rh-menu .roster-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:7px!important}
+body:not(.dashboard-active) #season-panel.rh-menu button.active{color:#f7e9c9!important}
+#season-panel.rh-menu .timeline-day span{font:800 12px/1.1 Arial!important;color:#aabacd!important}
+#season-panel.rh-menu .timeline-day strong{font:900 22px/1.1 Arial!important}
+#season-panel.rh-menu .timeline-day small{font:800 13px/1.15 Arial!important;color:#f7e9c9!important}
+#season-panel.rh-menu .timeline-day.today span,#season-panel.rh-menu .timeline-day.today small{color:#101b2a!important}
+body #season-panel.rh-menu .roster-stat-group{padding:7px!important;border:1px solid #3c5268!important;border-radius:8px!important;background:#17283b!important}
+body #season-panel.rh-menu .roster-stat{background:#203248!important;border-radius:5px!important}
+body #season-panel.rh-menu .roster-stat span{font:700 12px/1.15 Arial!important;color:#aabacd!important}
+body #season-panel.rh-menu .roster-stat b{font:850 16px/1.1 Arial!important;color:#f7e9c9!important}
+body #season-panel.rh-menu .roster-stat i{background:#f28b36!important}
+body #season-panel.rh-menu .roster-profile-identity h2{font:850 23px/1.1 Arial!important}
+body #season-panel.rh-menu .roster-profile-identity span,body #season-panel.rh-menu .roster-profile-identity strong,body #season-panel.rh-menu .roster-profile-extra{font:750 12px/1.25 Arial!important;color:#aabacd!important}
+#season-panel.rh-menu .rh-subnav{width:min(1188px,calc(100% - 32px));margin:0 auto}
+#season-panel.rh-menu .rh-subnav .rh-menu-tabs{width:100%}
+body #bench-panel.open{inset:4vh 4vw!important;max-height:92dvh!important;overflow:hidden!important;background:#17283b!important;color:#f7e9c9!important;border:1px solid #3c5268!important;padding:10px!important}
+#bench-panel .rh-sub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#bench-panel .rh-sub-column{display:grid;gap:5px;align-content:start}
+#bench-panel .rh-sub-column .sub-row{padding:5px!important;margin:0!important;min-height:0!important}
+#bench-panel .rh-sub-column .sub-row strong{font-size:14px!important}
+#bench-panel .rh-sub-column .sub-row small{font-size:11px!important}
+#bench-panel .rh-sub-column button{font-size:12px!important;padding:5px!important;min-height:32px!important}
+.rh-play-designer{inset:3vh 3vw!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:6px!important;overflow:hidden!important;background:#17283b!important;border:1px solid #3c5268!important}
+.rh-play-designer h3,.rh-play-designer p{grid-column:1/-1;margin:3px 0!important}
+.rh-play-designer canvas{grid-column:1/-1;max-height:37vh!important;object-fit:contain;margin:auto!important;width:auto!important;max-width:100%!important}
+.rh-play-designer button,.rh-play-designer select,.rh-play-designer input{min-height:32px!important;font-size:12px!important;padding:4px!important;margin:0!important}
+.rh-compact-dialog{background:#17283b!important;border:1px solid #3c5268!important;padding:12px!important;overflow:hidden!important;inset:5vh 8vw!important}
+.overlay.pregame-ready .manager-start-panel{width:min(720px,94vw)!important;max-width:720px!important;max-height:95%!important;overflow:hidden!important;background:#17283b!important;border:1px solid #3c5268!important}
+.overlay.pregame-ready #pregame-jersey{display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;width:100%;align-items:center}
+.rh-pregame-matchup{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:9px;text-align:center}
+.rh-pregame-matchup>div{display:grid;justify-items:center;gap:4px;padding:6px;background:#203248;border:1px solid #3c5268;border-radius:7px}
+.rh-pregame-matchup strong{font:850 16px Arial;color:#f7e9c9}.rh-pregame-matchup small{font:750 13px Arial;color:#aabacd}
+.rh-team-badge{display:grid;place-items:center;width:48px;height:48px;border:2px solid;border-radius:50%;font:900 16px Arial;color:white}
+#pregame-jersey h3{grid-column:1/-1;font:850 14px Arial;margin:3px 0!important}
+.rh-pregame-lineup{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.rh-pregame-lineup>div{background:#203248;border:1px solid #3c5268;border-radius:5px;padding:5px;font:700 11px/1.25 Arial;color:#f7e9c9}
+#pregame-jersey button{grid-column:1/-1}
+.overlay.pregame-ready #start-btn{width:100%!important;min-height:40px!important;padding:6px!important}
