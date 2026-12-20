@@ -24,6 +24,16 @@ export function runTests(){
 
 
  beginNewCareer(TEAMS[0].short);const team=homeTeam,other=TEAMS.find(t=>t!==team),code=team.short;
+ home.concat(benchPlayers,away,opponentBench).forEach(q=>{q.gameBox={pts:0,reb:6,ast:2};});
+ home[0].gameBox.pts=7;benchPlayers[0].gameBox.pts=12;away[0].gameBox.pts=9;
+ quarterBreak=true;refreshBreakStats();
+ check(breakStats.children.length===4&&has(breakStats,benchPlayers[0].name+' · 12 PTS')&&has(breakStats,away[0].name+' · 9 PTS'),'quarter break shows only each team scoring leader, including reserves');
+ check(!has(breakStats,'REB')&&!has(breakStats,'AST')&&!has(breakStats,home[0].name+' · 7 PTS'),'quarter break omits full statistics and other scorers');
+ away[0].gameBox.pts=0;refreshBreakStats();
+ check(has(breakStats,'No points yet'),'scoreless team has no artificial leader');
+ quarterBreak=false;refreshBreakStats();
+ check(has(breakStats,'REB')&&has(breakStats,'AST'),'normal timeout statistics remain unchanged');
+ home.concat(benchPlayers,away,opponentBench).forEach(q=>{q.gameBox={pts:0,reb:0,ast:0};});
  const p=home[0];delete p.visualGait;
  check(updateVisualGait(p,false,true,0).blend===0,'walk starts at zero sprint blend');
  const quarter=updateVisualGait(p,true,true,50);check(quarter.blend===.25&&quarter.phase>0,'transition smoothly reaches one quarter after 50ms');
