@@ -973,7 +973,7 @@ function openPlayDesigner(){
  button('NEW PLAY',()=>{editing=-1;name.value='';screenSlot.value='';screenTarget.value='1';paths=Array.from({length:5},()=>[]);refresh();});
  button('PRACTICE / PREVIEW',()=>{cancelAnimationFrame(previewFrame);const routes=JSON.parse(JSON.stringify(paths));const start=performance.now();const lengths=routes.map(a=>a.reduce((sum,p,i)=>sum+(i?distance(p,a[i-1]):0),0));function animate(now){if(!panel.isConnected)return;draw();let done=true;routes.forEach((a,i)=>{if(!a.length)return;let d=(now-start)*.15; if(d<lengths[i])done=false;let p=a[0];for(let j=1;j<a.length;j++){const len=distance(a[j-1],a[j]);if(d<=len){const f=len?d/len:0;p={x:a[j-1].x+(a[j].x-a[j-1].x)*f,y:a[j-1].y+(a[j].y-a[j-1].y)*f};break;}d-=len;p=a[j];}g.fillStyle=['#fff','#ffe05b','#69e6ff','#ff9bce','#aaff90'][i];g.beginPath();g.arc(p.x/2,p.y/2,8,0,Math.PI*2);g.fill();g.fillStyle='#142323';g.fillText(['PG','SG','SF','PF','C'][i],p.x/2-6,p.y/2+3);});if(!done)previewFrame=requestAnimationFrame(animate);}previewFrame=requestAnimationFrame(animate);});
  if(running)button('RUN NEXT POSSESSION',()=>{if(!paths.some(p=>p.length))return;queuedCustomPlay=current();panel.remove();});
- button('CLOSE',()=>{cancelAnimationFrame(previewFrame);panel.remove();if(!running&&seasonState.view==='playbook')renderSeasonPanel();});document.body.append(panel);refresh();
+ button('CLOSE',()=>{cancelAnimationFrame(previewFrame);panel.remove();if(!running&&seasonState.view==='playbook')renderSeasonPanel();}).className='rh-designer-close';document.body.append(panel);refresh();
 }
 function designedScreenActive(play,slot,ownerSlot){
  return !!play?.offBallScreen&&play.offBallScreen.slot===slot&&slot!==ownerSlot&&play.offBallScreen.target!==ownerSlot&&play.progress[slot]>=(play.paths[slot]?.length||0)&&!play.screenDone;
@@ -3577,10 +3577,21 @@ function trainingChanges(before,after){
 }
 function showTrainingSummary(before,label){
  const result=trainingChanges(before,trainingSnapshot()),panel=document.createElement('section');panel.id='training-summary';panel.className='rh-compact-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.style.cssText='position:fixed;inset:10%;z-index:9999;background:#142323;color:#fff4d9;padding:20px;overflow:auto;border:2px solid #e8c77b;border-radius:10px';
- panel.appendChild(managerCard(label+' COMPLETE','TEAM CHEMISTRY '+(result.chemistry>=0?'+':'')+result.chemistry.toFixed(2)+' · NOW '+(managerData.teamChemistry??50).toFixed(2)));
- for(const p of result.players)panel.appendChild(managerCard(p.name,p.changes.join(' · ')));
- if(!result.players.length)panel.appendChild(managerCard('INDIVIDUAL IMPROVEMENTS','No attribute increases this session.'));
- panel.appendChild(seasonButton('CONTINUE',()=>panel.remove()));document.body.append(panel);
+ const heading=managerCard(label+' COMPLETE','TEAM CHEMISTRY '+(result.chemistry>=0?'+':'')+result.chemistry.toFixed(2)+' · NOW '+(managerData.teamChemistry??50).toFixed(2));
+ heading.id='training-summary-title';panel.setAttribute('aria-labelledby',heading.id);
+ const rows=document.createElement('div');rows.className='rh-training-summary-rows';
+ const footer=document.createElement('footer');footer.className='rh-training-summary-footer';
+ const count=document.createElement('small');count.setAttribute('aria-live','polite');
+ function control(text,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',action);return b;}
+ let page=0;const size=2,pages=Math.max(1,Math.ceil(result.players.length/size));
+ const prev=control('Previous',()=>show(page-1)),next=control('Next',()=>show(page+1)),done=control('CONTINUE',()=>{panel.remove();seasonPanel.querySelector('.rh-menu-footer .rh-primary')?.focus();});
+ prev.hidden=next.hidden=count.hidden=pages<2;
+ function show(index){
+  page=Math.max(0,Math.min(pages-1,index));
+  rows.replaceChildren(...(result.players.length?result.players.slice(page*size,(page+1)*size).map(p=>managerCard(p.name,p.changes.join(' · '))):[managerCard('INDIVIDUAL IMPROVEMENTS','No attribute increases this session.')]));
+  prev.disabled=page===0;next.disabled=page===pages-1;count.textContent=(page+1)+' / '+pages;
+ }
+ footer.append(prev,count,next,done);panel.append(heading,rows,footer);show(0);document.body.append(panel);done.focus({preventScroll:true});
 }
 function openOffDayChoice(){
  if(running||document.getElementById('off-day-choice'))return;
@@ -4087,9 +4098,17 @@ function updatePracticeDrill(){
  const status=document.getElementById('practice-status');if(status){const shots=home.concat(benchPlayers).reduce((n,p)=>n+(p.gameBox?.fga||0),0),made=home.concat(benchPlayers).reduce((n,p)=>n+(p.gameBox?.fgm||0),0);status.textContent=practiceMode==='shooting'?'SHOOTING · '+made+'/'+shots:practiceMode==='passing'?'PASSES · '+practicePasses:practiceMode==='defense'?'STOPS · '+practiceStops:'SCRIMMAGE';}
 }
 function endPractice(){if(!practiceMode)return;running=false;paused=true;stopMusic();stopCrowd();location.reload();}
-function renderPracticeMenu(){
+function renderPracticeMenu(team=false){
  const grid=document.createElement('div');grid.className='rh-dashboard-tiles';
- for(const [label,desc,action] of [['INDIVIDUAL PRACTICE','View individual training assignments',()=>openDashboardView('development')],['TEAM PRACTICE','Play a 5v5 practice match',()=>beginPractice('scrimmage')],['CREATE NEW PLAY','Design and rehearse a team play',()=>openPlayDesigner()],['PLAYBOOK','Review and rehearse saved team plays',()=>openDashboardView('playbook')]]){const card=managerCard(label,desc);card.appendChild(seasonButton(label,action));grid.appendChild(card);}seasonPanel.appendChild(grid);
+ const actions=team?[
+  ['5V5 SCRIMMAGE','Play a full team practice match',()=>beginPractice('scrimmage')],
+  ['CREATE NEW PLAY','Design and rehearse a team play',()=>openPlayDesigner()],
+  ['PLAYBOOK','Review and rehearse saved team plays',()=>openDashboardView('playbook')]
+ ]:[
+  ['INDIVIDUAL PRACTICE','View individual training assignments',()=>openDashboardView('development')],
+  ['TEAM PRACTICE','Scrimmage, design plays or open the playbook',()=>openDashboardView('practice-team')]
+ ];
+ for(const [label,desc,action] of actions){const card=managerCard(label,desc);card.appendChild(seasonButton(label,action));grid.appendChild(card);}seasonPanel.appendChild(grid);
 }
 function canSimulateFixture(game,day,gameDay,phase,busy){
  return !busy&&phase==='regular'&&!!game&&!game.played&&day>=gameDay;
@@ -4263,11 +4282,11 @@ function renderRetiredManager(){
 }
 /* Menu presentation lives above the existing career/game engine. No sample saves or
    simulated UI-only results: every action uses the existing career functions. */
-const RH_MENU_NAMES={dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
+const RH_MENU_NAMES={dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE','practice-team':'TEAM PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
 function menuTitle(view){return RH_MENU_NAMES[view]||view.replaceAll('-',' ').toUpperCase();}
 function realMenuDOM(){return typeof document.createElement('div').getClientRects==='function';}
 let compactMenuPage=0,compactMenuKey='',compactProfileTab='Attributes',compactDraftPane='Prospects',compactTradeTab='New trade';
-function menuBack(){const v=seasonState.view;openDashboardView(['trades','draft','finances','staff','jobs','overview','contracts','player-search','comparison','playbook'].includes(v)?'front-office-home':v==='practice'?'development':'dashboard');}
+function menuBack(){const v=seasonState.view;openDashboardView(['trades','draft','finances','staff','jobs','overview','contracts','player-search','comparison','playbook'].includes(v)?'front-office-home':v==='practice-team'?'practice':v==='practice'?'development':'dashboard');}
 function menuNav(items,active){const nav=document.createElement('div');nav.className='rh-menu-tabs';for(const [label,fn] of items){const b=seasonButton(label,fn);if(label===active)b.classList.add('active');nav.appendChild(b);}return nav;}
 function menuTablePages(node,size=8){
  const table=node.matches('table')?node:node.querySelector('table');
@@ -4394,7 +4413,7 @@ function renderSeasonPanelLegacy(searchQuery=''){
  }else if(seasonState.view==='franchise-records'){renderFranchiseRecords();
  }else if(seasonState.view==='player-search'){renderLeaguePlayerSearch(typeof searchQuery==='string'?searchQuery:'');
  }else if(seasonState.view==='comparison'){renderPlayerComparison();
- }else if(seasonState.view==='practice'){renderPracticeMenu();
+ }else if(['practice','practice-team'].includes(seasonState.view)){renderPracticeMenu(seasonState.view==='practice-team');
  }else if(seasonState.view==='tutorial'){renderTutorial();
  }else if(seasonState.view==='last-game'){renderLastMatchBox();
  }else if(seasonState.view==='championship-history'){renderChampionshipHistory();

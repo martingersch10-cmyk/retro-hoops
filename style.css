@@ -443,3 +443,16 @@ body #bench-panel.open{inset:4vh 4vw!important;max-height:92dvh!important;overfl
 .rh-pregame-lineup>div{background:#203248;border:1px solid #3c5268;border-radius:5px;padding:5px;font:700 11px/1.25 Arial;color:#f7e9c9}
 #pregame-jersey button{grid-column:1/-1}
 .overlay.pregame-ready #start-btn{width:100%!important;min-height:40px!important;padding:6px!important}
+
+/* Keep progression and paging controls visible on short landscape screens. */
+#training-summary{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+#training-summary .season-card{margin:0;padding:8px;min-width:0}
+#training-summary .season-card p{margin:4px 0 0;font-size:clamp(12px,2vh,16px);overflow-wrap:anywhere}
+.rh-training-summary-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.rh-training-summary-footer{display:flex;align-items:center;gap:6px}
+.rh-training-summary-footer button{min-height:40px;margin:0;padding:5px 8px}
+.rh-training-summary-footer button:last-child{margin-left:auto}
+@media(max-width:500px) and (orientation:portrait){.rh-training-summary-rows{grid-template-columns:1fr}}
+.rh-play-designer h3{grid-area:1 / 1 / 2 / 3;align-self:center}
+.rh-play-designer .rh-designer-close{grid-area:1 / 3 / 2 / 4;justify-self:end}
+@media(max-height:475px){.rh-play-designer canvas{max-height:clamp(64px,calc(100dvh - 275px),150px)!important}}
