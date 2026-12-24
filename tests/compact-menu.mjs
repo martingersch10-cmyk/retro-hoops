@@ -26,6 +26,23 @@ export function runTests(){
  setTradeStatus(name,'shopping');check(player.stats.morale===morale-2,'repeat selection has no extra penalty');
  setTradeStatus(name,'untouchable');check(!saleEligible(name)&&stableSaleQuote(name)===null,'locked player cannot be sold');setTradeStatus(name,'available');
  const quote=stableSaleQuote(name);check(quote&&validPlayerSale(quote)&&evaluateTradePackage(quote).acceptable,'one accepted player-for-picks offer');check(packageKey(quote)===packageKey(stableSaleQuote(name)),'offer remains stable');
+ // Dashboard notifications must represent actual reviewable player-sale offers.
+ Math.random=()=>.5;managerData.lastTradeInboxDay=seasonState.seasonNumber+':'+coaching.day;
+ managerData.tradeRequests=[{name,season:seasonState.seasonNumber,day:coaching.day}];
+ managerData.incomingTradeOffers=[];
+ const button=(root,label)=>{if(root?.tagName==='BUTTON'&&root.textContent===label)return root;for(const child of root?.children||[]){const hit=button(child,label);if(hit)return hit;}};
+ seasonState.view='dashboard';renderSeasonPanel();
+ check(!button(seasonPanel,'TRADE INBOX · 1'),'request alone is not an incoming offer');
+ managerData.incomingTradeOffers=[{package:quote,mode:'player sale',day:coaching.day,season:seasonState.seasonNumber}];
+ renderSeasonPanel();
+ const news=seasonPanel.children.find(card=>card.children?.[0]?.textContent==='LEAGUE NEWS');
+ const notification=button(news,'TRADE INBOX · 1');
+ check(!!notification,'incoming offer lives in first-page League News card');
+ compactTradeTab='History';notification.listeners.click[0]();
+ check(seasonState.view==='trades'&&compactTradeTab==='Offers'&&!!button(seasonPanel,'REVIEW OFFER'),'dashboard notification opens reviewable offer from History');
+ setTradeStatus(name,'untouchable');openDashboardView('dashboard');
+ check(!button(seasonPanel,'TRADE INBOX · 1')&&reviewableSaleOffers().length===0,'protected player clears notification');
+ setTradeStatus(name,'available');
  const buyer=seasonTeamByCode[quote.team],old=homeTeam.roster.length,oldPicks=tradablePicks(homeTeam.short).length;check(commitTradePackage(quote),'trade commits through existing career ledger');check(homeTeam.roster.length===old-1&&buyer.roster.includes(name)&&buyer.roster.length<=rosterLimit(),'both rosters valid after sale');check(tradablePicks(homeTeam.short).length===oldPicks+quote.getPicks.length,'picks transferred to seller');
  const other=activePlayerByName(homeTeam.roster[0]);home.concat(benchPlayers).filter(p=>p.name!==other.name).slice(0,3).forEach(p=>p.stats.injuryDaysRemaining=10);
  check(!saleEligible(other.name),'no voluntary sale below five eligible players');
