@@ -43,6 +43,24 @@ export function runTests(){
  setTradeStatus(name,'untouchable');openDashboardView('dashboard');
  check(!button(seasonPanel,'TRADE INBOX · 1')&&reviewableSaleOffers().length===0,'protected player clears notification');
  setTradeStatus(name,'available');
+ // Declining one stable package must not suppress offers for unrelated players.
+ managerData.incomingTradeOffers=[];managerData.declinedPlayerSales=[];managerData.lastTradeInboxDay=null;
+ Math.random=()=>.1;openDashboardView('dashboard');
+ const first=reviewableSaleOffers()[0];check(!!first,'daily chance generates an offer');
+ const firstName=first.package.givePlayers[0],firstKey=packageKey(first.package);
+ // The real compact-frame decline flow is covered by the browser test.
+ managerData.declinedPlayerSales.push(firstKey);managerData.incomingTradeOffers=[];
+ check(reviewableSaleOffers().length===0&&managerData.declinedPlayerSales.includes(firstKey),'declined package fixture');
+ openDashboardView('dashboard');check(reviewableSaleOffers().length===0,'same day does not generate another offer');
+ coaching.day++;Math.random=()=>.5;refreshTradeInbox();
+ check(reviewableSaleOffers().length===0,'daily chance is unchanged');
+ Math.random=()=>.1;coaching.day++;refreshTradeInbox();
+ check(reviewableSaleOffers().length===1&&reviewableSaleOffers()[0].package.givePlayers[0]!==firstName,'declining a package does not block other players on future days');
+ check(packageKey(stableSaleQuote(firstName))===firstKey,'declined player retains the same direct quote');
+ for(let i=0;i<4;i++){coaching.day++;refreshTradeInbox();}
+ const nextOffers=reviewableSaleOffers();
+ check(nextOffers.length===3&&new Set(nextOffers.map(o=>o.package.givePlayers[0])).size===3&&!nextOffers.some(o=>packageKey(o.package)===firstKey),'three distinct incoming offers max, declined package not reposted');
+ managerData.incomingTradeOffers=[];Math.random=()=>.5;
  const buyer=seasonTeamByCode[quote.team],old=homeTeam.roster.length,oldPicks=tradablePicks(homeTeam.short).length;check(commitTradePackage(quote),'trade commits through existing career ledger');check(homeTeam.roster.length===old-1&&buyer.roster.includes(name)&&buyer.roster.length<=rosterLimit(),'both rosters valid after sale');check(tradablePicks(homeTeam.short).length===oldPicks+quote.getPicks.length,'picks transferred to seller');
  const other=activePlayerByName(homeTeam.roster[0]);home.concat(benchPlayers).filter(p=>p.name!==other.name).slice(0,3).forEach(p=>p.stats.injuryDaysRemaining=10);
  check(!saleEligible(other.name),'no voluntary sale below five eligible players');

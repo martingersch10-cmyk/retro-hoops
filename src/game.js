@@ -3401,7 +3401,7 @@ function refreshTradeInbox(){
  for(const p of home.concat(benchPlayers))if(!isEmergencyReplacement(p.name)&&!requests.some(x=>x.name===p.name)&&Math.random()<tradeRequestChance(p.stats.morale??75)/personalityFor(p.name).loyalty)requests.push({name:p.name,season:seasonState.seasonNumber,day:coaching.day});
  managerData.tradeRequests=requests;
  const offers=(managerData.incomingTradeOffers||[]).filter(x=>validPlayerSale(x.package)&&!packageProtected(x.package)&&!evaluateTradePackage(x.package).error);
- if(tradingOpen()&&offers.length<3&&Math.random()<.25){const names=tradablePlayers(homeTeam).filter(n=>saleEligible(n)&&!offers.some(x=>x.package.givePlayers[0]===n));names.sort((a,b)=>Number(tradeStatus(b)==='shopping')-Number(tradeStatus(a)==='shopping')||a.localeCompare(b));const chosen=names.length?stableSaleQuote(names[0]):null;if(chosen&&!(managerData.declinedPlayerSales||[]).includes(packageKey(chosen)))offers.push({package:chosen,mode:'player sale',day:coaching.day,season:seasonState.seasonNumber});}
+ if(tradingOpen()&&offers.length<3&&Math.random()<.25){const names=tradablePlayers(homeTeam).filter(n=>saleEligible(n)&&!offers.some(x=>x.package.givePlayers[0]===n));names.sort((a,b)=>Number(tradeStatus(b)==='shopping')-Number(tradeStatus(a)==='shopping')||a.localeCompare(b));const declined=new Set(managerData.declinedPlayerSales||[]);for(const name of names){const chosen=stableSaleQuote(name);if(!chosen||declined.has(packageKey(chosen)))continue;offers.push({package:chosen,mode:'player sale',day:coaching.day,season:seasonState.seasonNumber});break;}}
 
  managerData.incomingTradeOffers=offers;
 }
