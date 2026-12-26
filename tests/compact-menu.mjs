@@ -4,6 +4,7 @@ const ids=new Map(),handlers=new Map();
 const context=new Proxy({measureText:()=>({width:10}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8ClampedArray(4)})},{get:(o,k)=>o[k]??(()=>{})});
 class Element {
  constructor(tag='div'){this.tagName=tag.toUpperCase();this.style={setProperty(){},removeProperty(){}};this.dataset={};this.children=[];this.hidden=false;this.value='';this.textContent='';this._classes=new Set();this.classList={add:(...a)=>a.forEach(x=>this._classes.add(x)),remove:(...a)=>a.forEach(x=>this._classes.delete(x)),contains:x=>this._classes.has(x),toggle:(x,b)=>{let yes=b??!this._classes.has(x);yes?this._classes.add(x):this._classes.delete(x);return yes}};this.listeners={};}
+ set className(v){this._classes=new Set(String(v).split(/\s+/).filter(Boolean))} get className(){return [...this._classes].join(' ')} get firstChild(){return this.children[0]} click(){for(const fn of this.listeners.click||[])fn();this.onclick?.();}
  set id(v){this._id=v;ids.set(v,this)} get id(){return this._id}
  append(...a){for(const x of a){if(typeof x==='object'){x.parentElement=this;}this.children.push(x)}} appendChild(x){this.append(x);return x} prepend(...a){this.children.unshift(...a)} before(){} after(){} insertBefore(x){this.append(x)} replaceChildren(...a){this.children=[];this.append(...a)} remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(x=>x!==this);if(this.id)ids.delete(this.id)}
  addEventListener(n,f){(this.listeners[n]??=[]).push(f)} setAttribute(){} removeAttribute(){} getAttribute(){return null} add(x){this.append(x);if(!this.value)this.value=x.value}
@@ -61,6 +62,24 @@ export function runTests(){
  const nextOffers=reviewableSaleOffers();
  check(nextOffers.length===3&&new Set(nextOffers.map(o=>o.package.givePlayers[0])).size===3&&!nextOffers.some(o=>packageKey(o.package)===firstKey),'three distinct incoming offers max, declined package not reposted');
  managerData.incomingTradeOffers=[];Math.random=()=>.5;
+ // Exercise the actual compact profile tab and Back callbacks, using the
+ // stub DOM for search rendering and capturing only the frame layout.
+ const originalRealDOM=realMenuDOM,originalFrame=compactFrame;let profileFrame;
+ const findInput=root=>{if(root?.tagName==='INPUT'&&root.type==='search')return root;for(const child of root?.children||[]){const found=findInput(child);if(found)return found;}};
+ try{
+  realMenuDOM=()=>seasonPanel.children.some(n=>n.className==='roster-profile');
+  compactFrame=(nodes,options)=>{profileFrame=options;};
+  for(const tabs of [[],['Statistics'],['Contract'],['History'],['Statistics','Contract','History','Attributes']]){
+   seasonState.view='player-search';renderSeasonPanel('Eddie');button(seasonPanel,'VIEW PLAYER PROFILE').click();
+   for(const tab of tabs)button(profileFrame.nav,tab).click();
+   profileFrame.back();
+   check(seasonState.view==='player-search'&&findInput(seasonPanel)?.value==='Eddie'&&!!button(seasonPanel,'VIEW PLAYER PROFILE'),'profile Back preserves search after '+(tabs.join(' / ')||'direct opening'));
+  }
+  seasonState.view='roster';renderRosterProfile(player,homeTeam.roster.indexOf(name));button(profileFrame.nav,'Statistics').click();profileFrame.back();
+  check(seasonState.view==='roster','profile Back retains roster origin after tab change');
+  seasonState.view='roster-stats';renderRosterProfile(player,homeTeam.roster.indexOf(name));button(profileFrame.nav,'Contract').click();profileFrame.back();
+  check(seasonState.view==='roster-stats','profile Back retains statistics origin after tab change');
+ }finally{realMenuDOM=originalRealDOM;compactFrame=originalFrame;}
  const buyer=seasonTeamByCode[quote.team],old=homeTeam.roster.length,oldPicks=tradablePicks(homeTeam.short).length;check(commitTradePackage(quote),'trade commits through existing career ledger');check(homeTeam.roster.length===old-1&&buyer.roster.includes(name)&&buyer.roster.length<=rosterLimit(),'both rosters valid after sale');check(tradablePicks(homeTeam.short).length===oldPicks+quote.getPicks.length,'picks transferred to seller');
  const other=activePlayerByName(homeTeam.roster[0]);home.concat(benchPlayers).filter(p=>p.name!==other.name).slice(0,3).forEach(p=>p.stats.injuryDaysRemaining=10);
  check(!saleEligible(other.name),'no voluntary sale below five eligible players');
