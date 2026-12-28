@@ -1,0 +1,21 @@
+# Optional browser regressions
+
+For the Settings → Interactive Tutorial → Back flow, install `playwright-core` and `@sparticuz/chromium` in a disposable Node project (Linux), then run this script with NODE_PATH pointing at that project's node_modules. No real career data is loaded or modified.
+
+```sh
+RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/tutorial.cjs
+```
+
+The script uses exact local repository bytes, fresh Chromium contexts and real touch taps at desktop and phone-sized viewports. It does not certify physical Safari devices. The dependency-free rules and shell suites run in CI separately.
+
+The court hit-test regression selects a displayed defender with a real pointer/tap on desktop and a 2× DPR phone viewport. It injects a deterministic fixture into a local browser route (not the production build).
+
+```sh
+RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/court-tap.cjs
+```
+
+The timeout regression checks that manual Pause and dead-ball Timeout remain separately reachable and exercise their actual buttons, including phone-sized viewports.
+
+```sh
+RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/timeout.cjs
+```

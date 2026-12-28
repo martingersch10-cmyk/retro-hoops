@@ -22,6 +22,9 @@ export function runTests(){
  const checks=[],check=(v,m)=>{if(!v)throw Error(m);checks.push(m)};
  beginNewCareer('BOS');const name=home[0].name,player=activePlayerByName(name);
  check(homeTeam.roster.length===8,'eight-player initial roster');
+ check(TEAMS.every(team=>team.roster.every(name=>managerData.contracts[name].salary>=1000000)),'all new career contracts meet the one-million minimum');
+ check(home.concat(benchPlayers).every(p=>p.stats.salary>=1000000),'all initial active player salaries meet minimum');
+ check(defaultContract('Missing Player',550000).salary===1000000,'fallback new normal contract meets minimum');
  const morale=player.stats.morale;setTradeStatus(name,'shopping');
  check(player.stats.morale===morale-2&&tradeStatus(name)==='shopping','shopping lowers morale once');
  setTradeStatus(name,'shopping');check(player.stats.morale===morale-2,'repeat selection has no extra penalty');

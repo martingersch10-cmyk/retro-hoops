@@ -1,0 +1,31 @@
+name: Retro Hoops checks
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify JavaScript syntax
+        run: |
+          for file in src/*.js sw.js; do
+            node --check "$file"
+          done
+      - name: Run regression and shell checks
+        run: |
+          set -e
+          for suite in tests/*.mjs; do
+            echo "::group::$suite"
+            node "$suite"
+            echo "::endgroup::"
+          done

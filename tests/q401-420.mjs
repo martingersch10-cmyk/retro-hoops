@@ -112,6 +112,21 @@ export function runTests(){
  remaining=1.5;rememberWinningShot(home[0],2);
  check(winningReplay?.side==='home'&&winningReplay.scores.at(-1).home===64,'later genuine winning field goal can record a fresh replay');
  resetMatchPresentation();
+ // Sudden death ends on the first successful free throw, even on a multi-shot foul.
+ running=true;paused=false;currentQuarter=7;homeScore=50;awayScore=50;remaining=1;
+ home.concat(away,benchPlayers,opponentBench).forEach(p=>{p.gameBox={pts:0,fouls:0,fta:0,ftm:0};});
+ userThrows([.5]);
+ check(homeScore===51&&gameStat(home[0]).fta===1&&!has(document.body,'RELEASE SHOT')&&!paused,'sudden death home first made free throw closes remaining attempts');
+ running=true;paused=false;currentQuarter=7;homeScore=50;awayScore=50;remaining=1;
+ cpuThrows([0,0]);
+ check(awayScore===51&&gameStat(away[0]).fta===1,'sudden death CPU first made free throw ends series');
+ running=true;paused=false;currentQuarter=7;homeScore=50;awayScore=50;remaining=1;
+ away[0].gameBox={pts:0,fouls:0,fta:0,ftm:0};home[1].gameBox.fouls=5;
+ cpuThrows([.99,0]);
+ check(awayScore===51&&gameStat(away[0]).fta===2,'sudden death missed first attempt retains second attempt');
+ activeSeasonFixture=null;update(.016);
+ check(!running,'sudden death winning free throw cannot be blocked by forced substitution');
+ resetMatchPresentation();
  return results;
 }
 `;

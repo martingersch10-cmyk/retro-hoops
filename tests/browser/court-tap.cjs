@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright-core'),bin=require('@sparticuz/chromium').default;
+const repo=process.env.RETRO_REPO||path.resolve(__dirname,'..','..');
+const hook=`
+window.qa={setup(){inbound=null;givePossession('away',away[0]);controls.reset();home.forEach((p,i)=>{p.x=i?420+i*80:110;p.y=i?200:270;});controlled=home[1];const p=home[0],r=canvas.getBoundingClientRect(),m=ctx.getTransform();return {name:p.name,before:controlled.name,x:r.left+(m.e+p.x*m.a)*r.width/canvas.width,y:r.top+(m.f+(p.y-15)*m.d)*r.height/canvas.height,rect:{w:r.width,h:r.height},dpr:window.devicePixelRatio};},control(){return controlled.name;}};`;
+(async()=>{const b=await chromium.launch({executablePath:await bin.executablePath(),args:bin.args,headless:true});try{for(const [width,height,dpr] of [[1280,720,1],[844,390,2]]){const ctx=await b.newContext({viewport:{width,height},deviceScaleFactor:dpr,hasTouch:width<900,serviceWorkers:'block'}),p=await ctx.newPage();
+await p.route('http://retro.test/**',async r=>{const n=new URL(r.request().url()).pathname.slice(1)||'index.html',f=path.join(repo,n);if(!fs.existsSync(f)||!fs.statSync(f).isFile())return r.abort();return n==='src/game.js'?r.fulfill({body:fs.readFileSync(f,'utf8')+hook,contentType:'text/javascript'}):r.fulfill({path:f});});
+await p.goto('http://retro.test/',{waitUntil:'domcontentloaded'});const act=l=>width<900?l.tap():l.click();for(const s of ['.rh-career-pick','#create-career-btn','.rh-menu-footer .rh-primary','#start-btn'])await act(p.locator(s).first());await act(p.getByRole('button',{name:'JUMP',exact:true}));const point=await p.evaluate(()=>qa.setup());assert.notEqual(point.before,point.name);
+assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y).id,point),'court');
+if(width<900)await p.touchscreen.tap(point.x,point.y);else await p.mouse.click(point.x,point.y);
+const selected=await p.evaluate(()=>qa.control());console.log(width,height,point,'selected',selected);assert.equal(selected,point.name);await ctx.close();}}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1});
