@@ -16,7 +16,7 @@ For exact approved rules and menu behavior (including which earlier decisions ha
 
 ## Run locally
 
-Serve the repository using a static HTTP server, e.g. `python3 -m http.server 8000`, then open http://localhost:8000. For touch controls, use a landscape viewport; the in-game control guide and settings explain the available actions. Career progress is local to the browser. Export a backup before clearing browser data.
+Serve the repository using a static HTTP server, e.g. `python3 -m http.server 8000`, then open http://localhost:8000. For touch controls, use a landscape viewport; the in-game control guide and settings explain the available actions. Career progress is local to the browser. Career progress is saved automatically; clearing browser data can remove it. The career statistics export is a report, not a restorable save.
 
 ## Test and release
 

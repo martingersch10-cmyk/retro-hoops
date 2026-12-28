@@ -19,3 +19,5 @@ The timeout regression checks that manual Pause and dead-ball Timeout remain sep
 ```sh
 RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/timeout.cjs
 ```
+
+Follow-up optional browser checks (same disposable dependency setup and NODE_PATH): `accessibility.cjs`, `tutorial-comprehensive.cjs`, `main-settings.cjs`, `compact-overlays.cjs`, `compact-pagination.cjs`, and `menu-audit.cjs`. The last emits layout findings, including unreadably scaled pages; a completed audit is not a claim that all menus are release-ready.

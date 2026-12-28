@@ -67,10 +67,10 @@ let scale = 1, running = false, paused = false, last = 0, elapsed = 0, remaining
 let homeScore = 0, awayScore = 0, messageTimer = 0, aiTimer = 0, stealCooldown = 0;
 let timeoutsRemaining = 2;
 const GAME_SETTINGS_KEY='retro-hoops-settings-v1';
-const gameSettings={difficulty:'normal',quarterLength:2,musicVolume:35,sfxVolume:70,joystickSide:'left',actionSide:'right',colorblind:false,adaptiveDifficulty:false,jersey:'auto'};
+const gameSettings={difficulty:'normal',quarterLength:2,musicVolume:35,sfxVolume:70,joystickSide:'left',actionSide:'right',colorblind:false,motionPreference:'system',adaptiveDifficulty:false,jersey:'auto'};
 function normalizeButtonPositions(input){const out={};for(const key of ['dribble','shoot','pass','switch']){const p=input?.[key];if(Number.isFinite(p?.x)&&Number.isFinite(p?.y))out[key]={x:Math.max(5,Math.min(95,p.x)),y:Math.max(10,Math.min(90,p.y))};}return out;}
 function applyControlLayout(){const joystick=document.getElementById('joystick'),actions=document.querySelector('.game-actions');if(joystick){joystick.dataset.side=gameSettings.joystickSide;joystick.style.left=gameSettings.joystickSide==='right'?'auto':'18px';joystick.style.right=gameSettings.joystickSide==='right'?'18px':'auto';joystick.style.bottom=gameSettings.joystickSide===gameSettings.actionSide?'112px':'17px';}if(actions){actions.style.left=gameSettings.actionSide==='left'?'16px':'auto';actions.style.right=gameSettings.actionSide==='right'?'16px':'auto';}}
-function loadGameSettings(){try{const saved=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY)||'{}');gameSettings.difficulty=['easy','normal','hard'].includes(saved.difficulty)?saved.difficulty:'normal';const music=Number(saved.musicVolume??35),sfx=Number(saved.sfxVolume??70);gameSettings.quarterLength=[2,3,4,5].includes(Number(saved.quarterLength))?Number(saved.quarterLength):2;gameSettings.musicVolume=Number.isFinite(music)?clamp(music,0,100):35;gameSettings.sfxVolume=Number.isFinite(sfx)?clamp(sfx,0,100):70;gameSettings.colorblind=saved.colorblind===true;gameSettings.adaptiveDifficulty=saved.adaptiveDifficulty===true;gameSettings.jersey=['auto','home','away','alternate'].includes(saved.jersey)?saved.jersey:'auto';gameSettings.joystickSide=saved.joystickSide==='right'?'right':'left';gameSettings.actionSide=saved.actionSide==='left'?'left':'right';gameSettings.buttonPositions=normalizeButtonPositions(saved.buttonPositions);applyControlLayout();}catch(e){console.warn('Settings could not be loaded',e);}}
+function loadGameSettings(){try{const saved=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY)||'{}');gameSettings.difficulty=['easy','normal','hard'].includes(saved.difficulty)?saved.difficulty:'normal';const music=Number(saved.musicVolume??35),sfx=Number(saved.sfxVolume??70);gameSettings.quarterLength=[2,3,4,5].includes(Number(saved.quarterLength))?Number(saved.quarterLength):2;gameSettings.musicVolume=Number.isFinite(music)?clamp(music,0,100):35;gameSettings.sfxVolume=Number.isFinite(sfx)?clamp(sfx,0,100):70;gameSettings.colorblind=saved.colorblind===true;gameSettings.motionPreference=['system','reduced','full'].includes(saved.motionPreference)?saved.motionPreference:'system';gameSettings.adaptiveDifficulty=saved.adaptiveDifficulty===true;gameSettings.jersey=['auto','home','away','alternate'].includes(saved.jersey)?saved.jersey:'auto';gameSettings.joystickSide=saved.joystickSide==='right'?'right':'left';gameSettings.actionSide=saved.actionSide==='left'?'left':'right';gameSettings.buttonPositions=normalizeButtonPositions(saved.buttonPositions);applyControlLayout();}catch(e){console.warn('Settings could not be loaded',e);}}
 function resetControlLayout(key=null){
  gameSettings.buttonPositions=normalizeButtonPositions(gameSettings.buttonPositions);
  if(key===null){gameSettings.joystickSide='left';gameSettings.actionSide='right';gameSettings.buttonPositions={};}
@@ -80,10 +80,13 @@ function resetControlLayout(key=null){
  else return;
  saveGameSettings();applyControlLayout();controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);controls.setButtonPositions(gameSettings.buttonPositions);
 }
-function saveGameSettings(){try{localStorage.setItem(GAME_SETTINGS_KEY,JSON.stringify(gameSettings));}catch(e){console.warn('Settings could not be saved',e);}}
-loadGameSettings();
+function reducedMotionEnabled(){return gameSettings.motionPreference==='reduced'||(gameSettings.motionPreference!=='full'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);}
+function applyMotionPreference(){document.documentElement?.setAttribute('data-reduced-motion',String(reducedMotionEnabled()));}
+function saveGameSettings(){applyMotionPreference();try{localStorage.setItem(GAME_SETTINGS_KEY,JSON.stringify(gameSettings));}catch(e){console.warn('Settings could not be saved',e);}}
+loadGameSettings();applyMotionPreference();
+window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',applyMotionPreference);
 let shotClock = 24, shotClockShotInFlight = false, lastClockWarning=24;
-const clockWarningStyle=document.createElement('style');clockWarningStyle.textContent='@keyframes shotClockFlash{50%{opacity:.35}} #shot-clock.urgent{color:#ff5656;animation:shotClockFlash .5s infinite}';document.head.appendChild(clockWarningStyle);
+const clockWarningStyle=document.createElement('style');clockWarningStyle.textContent='@keyframes shotClockFlash{50%{opacity:.35}} #shot-clock.urgent{color:#ff5656;animation:shotClockFlash .5s infinite} :root[data-reduced-motion="true"] #shot-clock.urgent{animation:none}';document.head.appendChild(clockWarningStyle);
 let inbound = null;
 const customCourtImage = new Image();
 let customCourtReady = false;
@@ -924,7 +927,9 @@ function movePlayer(p,tx,ty,dt,factor=1){
   const conditionFactor=.75+(p.stats.condition/400);
   const step=Math.min(len,130*p.speed*clamp((p.stats.speed??75)/75,.55,1.32)*factor*fatigue*conditionFactor*defensiveRecoveryFactor(p,performance.now())*dt*(performance.now()<(p.fakeRecoveryUntil||0) ? .35:1));
   const oldX=p.x,oldY=p.y;p.x=clamp(p.x+dx/len*step,45,915);p.y=clamp(p.y+dy/len*step,55,485);p.passVx=(p.x-oldX)/Math.max(dt,.001);p.passVy=(p.y-oldY)/Math.max(dt,.001);p.passVelocityAt=performance.now();
-  if(step>.1){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5)*(p.side==='away'?.85:1)*agingFatigueMultiplier(p));}
+  // Charge only actual motion. Six court units/second preserves the old 0.1-unit threshold at 60 Hz.
+  // An AI holding a spot or pressed against the court boundary is not running.
+  if(Math.hypot(p.x-oldX,p.y-oldY)>dt*6){p.movingThisFrame=true;p.stats.stamina=Math.max(0,p.stats.stamina-dt*(.7+factor*.5)*(p.side==='away'?.85:1)*agingFatigueMultiplier(p));}
 }
 function goalSideTarget(mark,hoop,gap=78,lane=0){
   const dx=hoop.x-mark.x,dy=hoop.y-mark.y,len=Math.hypot(dx,dy)||1;
@@ -1560,10 +1565,11 @@ function update(dt){
     const userIsDefending=possession==='away';
     if((userHasBall&&!controlled.dribblePickedUp)||userIsDefending||looseOnFloor){
       const tilt=clamp(Math.hypot(move.x,move.y),0,1),sprint=clamp((tilt-.72)/.28,0,1);const speedRating=controlled.stats.speed??75;const fatigue=.65+.35*(controlled.stats.stamina??100)/100;const movementSpeed=defensiveRecoveryFactor(controlled,performance.now())*(95+85*sprint)*(.65+speedRating/200)*fatigue*(controlled===ball.owner?ballHandlingFatigue(controlled.stats.stamina):1)*(defensiveStance(controlled)?.87:1);
+      const oldX=controlled.x,oldY=controlled.y;
       controlled.x=clamp(controlled.x+move.x*movementSpeed*dt,72,888);
       controlled.y=clamp(controlled.y+move.y*movementSpeed*dt,72,468);
       if(userIsDefending&&ball.owner?.side==='away'&&Math.hypot(move.x,move.y)>.05){const carrier=ball.owner,dx=carrier.x-controlled.x,dy=carrier.y-controlled.y,d=Math.hypot(dx,dy);if(d>24&&d<65&&(move.x*dx+move.y*dy)/d>.15){const assist=18*dt*clamp((65-d)/25,0,1);controlled.x=clamp(controlled.x+dx/d*assist,72,888);controlled.y=clamp(controlled.y+dy/d*assist,72,468);}}
-      if(Math.hypot(move.x,move.y)>.05){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*(.15+.65*tilt+2.2*sprint)*agingFatigueMultiplier(controlled));}
+      if(tilt>.05&&Math.hypot(controlled.x-oldX,controlled.y-oldY)>dt*6){controlled.movingThisFrame=true;controlled.stats.stamina=Math.max(0,controlled.stats.stamina-dt*(.15+.65*tilt+2.2*sprint)*agingFatigueMultiplier(controlled));}
     }else if(ball.owner&&ball.owner.side==='home'){
       movePlayer(controlled,ball.owner.x+35,ball.owner.y,dt,1);
     }
@@ -1826,36 +1832,36 @@ function updateVisualGait(p,sprinting,moving,now){
  const phase=(old.phase+(moving?dt/(420-160*(old.blend+blend)/2):0))%1;
  return p.visualGait={blend,phase,at:now};
 }
-function drawPlayer(p){
+function drawPlayer(p,reduced=reducedMotionEnabled()){
  if(running&&!eligibleOnCourt(p))return;
- const moving=!!p.movingThisFrame,hasBall=ball.owner===p,celebrating=p.celebrationUntil>performance.now(),action=p.actionUntil&&p.actionUntil>performance.now()?p.action:celebrating?'jump':null;
+ const moving=!!p.movingThisFrame,hasBall=ball.owner===p,celebrating=p.celebrationUntil>performance.now(),action=p.actionUntil&&p.actionUntil>performance.now()?p.action:celebrating&&!reduced?'jump':null;
  const dx=p.x-(p.animationStartX??p.x),dy=p.y-(p.animationStartY??p.y),sideways=isSidewaysDefense(dx,dy,ball.x-p.x,ball.y-p.y);
  const now=performance.now(),reaction=running&&!paused?activeContactReaction(p,now):null,loose=!action&&!reaction&&p.looseAnimation?.until>now?p.looseAnimation:null;
  const basePose=action==='shoot'||action==='layup'||action==='contactLayup'?'shoot':action==='block'?'block':action==='jump'||action==='dunk'||action==='contactDunk'?'jump':movementPose(moving,p.side!==possession,p===controlled?Math.hypot(move.x,move.y)>.9:(Math.hypot(p.passVx||0,p.passVy||0)>130),hasBall,sideways);
  const gait=updateVisualGait(p,basePose==='sprint',basePose==='sprint'||basePose==='run',now),pose=reaction&&(!action||reaction.level==='knockdown')?reaction.level:loose?loose.pose:['run','sprint'].includes(basePose)?'gait':basePose;
- const frame=pose==='gait'?Math.floor(gait.phase*8):reaction?Math.floor((now-reaction.start)/80)%4:pose==='slide'?Math.floor(performance.now()/125)%4:pose==='sprint'?Math.floor(performance.now()/65)%4:pose==='run'?Math.floor(performance.now()/105)%4:pose==='dribble'?Math.floor(performance.now()/145)%4:pose==='idle'?Math.floor(performance.now()/420)%2:Math.floor(performance.now()/95)%3;
+ const frame=pose==='gait'?Math.floor(gait.phase*8):reaction?Math.floor((now-reaction.start)/80)%4:pose==='slide'?Math.floor(performance.now()/125)%4:pose==='sprint'?Math.floor(performance.now()/65)%4:pose==='run'?Math.floor(performance.now()/105)%4:pose==='dribble'?Math.floor(performance.now()/145)%4:pose==='idle'?(reduced?0:Math.floor(performance.now()/420)%2):Math.floor(performance.now()/95)%3;
  const visual=gameSettings.colorblind?{...p,color:p.side==='home'?'#0072B2':'#E69F00',dark:p.side==='home'?'#D6EAF8':'#493400'}:p;const sprite=pixelSprite(visual,pose,frame,pose==='gait'?Math.round(gait.blend*4):0).canvas;
  ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.fillStyle='#39291f55';ctx.fillRect(-12,13,24,4);ctx.imageSmoothingEnabled=false;
  const lift=pose==='slide'?-4:defensiveStance(p)&&!action?-3:action==='contactDunk'?15:action==='contactLayup'?7:action==='dunk'?18:action==='layup'?9:(pose==='jump'||pose==='block')?Math.abs(Math.sin(performance.now()/85))*7:pose==='shoot'?Math.abs(Math.sin(performance.now()/100))*4:0;
  const direction=smoothSpriteDirection(p,now);if(!action&&moving)ctx.rotate(direction+(pose==='gait'?sprintBodyLean(p,'sprint')*gait.blend:0));if(reaction&&pose===reaction.level){const progress=clamp((now-reaction.start)/(reaction.until-reaction.start),0,1);ctx.rotate(reaction.sign*(pose==='knockdown'?Math.min(1,progress*5,(1-progress)*5)*1.5:Math.sin(progress*Math.PI)*(pose==='stumble'?.42:.16)));}if(pose==='dive')ctx.rotate(loose.sign*1.15);if(pose==='reach')ctx.rotate(loose.sign*.28);if(action==='contactDunk'||action==='contactLayup')ctx.rotate(.12*Math.sin(performance.now()/70));ctx.drawImage(sprite,-18,pose==='knockdown'||pose==='dive'?-21:-42-lift,36,48);if(celebrating){ctx.fillStyle=p.celebrationKind==='buzzer'?'#ffe36b':'#ff914d';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText(p.celebrationKind==='buzzer'?'★':'⚡',0,-50-lift);}
- if(gameSettings.colorblind){ctx.strokeStyle=p.side==='home'?'#0072B2':'#E69F00';ctx.lineWidth=3;ctx.beginPath();if(p.side==='home')ctx.arc(0,17,8,0,Math.PI*2);else{ctx.moveTo(0,8);ctx.lineTo(9,24);ctx.lineTo(-9,24);ctx.closePath();}ctx.stroke();}
+ if(gameSettings.colorblind){ctx.strokeStyle=p.side==='home'?'#0072B2':'#E69F00';ctx.lineWidth=3;ctx.beginPath();if(p.side==='home')ctx.arc(0,17,8,0,Math.PI*2);else{ctx.moveTo(0,8);ctx.lineTo(9,24);ctx.lineTo(-9,24);ctx.closePath();}ctx.strokeStyle='#15202b';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=p.side==='home'?'#0072B2':'#E69F00';ctx.lineWidth=3;ctx.stroke();}
  if(p===controlled){const label=p.name;ctx.font='bold 13px monospace';ctx.textAlign='center';const w=ctx.measureText(label).width+8;ctx.fillStyle='#142323e8';ctx.fillRect(-w/2,-66-lift,w,17);ctx.fillStyle='#fff';ctx.fillText(label,0,-53-lift);ctx.strokeStyle='#fff4a6';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-5,22,27,0,0,Math.PI*2);ctx.stroke();}
  ctx.restore();
 }
-function drawPixelBall(){
- const bob=ball.owner?Math.abs(Math.sin(performance.now()/115))*3:0;const size=12;
- ctx.save();ctx.translate(Math.round(ball.x),Math.round(ball.y-ball.z-bob));ctx.rotate(Math.floor(performance.now()/85)%4*Math.PI/2);ctx.fillStyle='#a94e24';ctx.fillRect(-6,-6,12,12);ctx.fillStyle='#f6bd73';ctx.fillRect(-5,-6,10,2);ctx.fillRect(-5,4,10,2);ctx.fillRect(-1,-6,2,12);ctx.fillRect(-6,-1,12,2);ctx.fillStyle='#6b321d';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,2,2,2);ctx.restore();
+function drawPixelBall(reduced=reducedMotionEnabled()){
+ const bob=ball.owner&&!reduced?Math.abs(Math.sin(performance.now()/115))*3:0;const size=12;
+ ctx.save();ctx.translate(Math.round(ball.x),Math.round(ball.y-ball.z-bob));if(!reduced)ctx.rotate(Math.floor(performance.now()/85)%4*Math.PI/2);ctx.fillStyle='#a94e24';ctx.fillRect(-6,-6,12,12);ctx.fillStyle='#f6bd73';ctx.fillRect(-5,-6,10,2);ctx.fillRect(-5,4,10,2);ctx.fillRect(-1,-6,2,12);ctx.fillRect(-6,-1,12,2);ctx.fillStyle='#6b321d';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,2,2,2);ctx.restore();
 }
 function reactBench(side,now=performance.now()){for(const p of side==='home'?benchPlayers:opponentBench)p.benchReactUntil=now+900;}
 function benchSpriteLayout(count,side){return Array.from({length:count},(_,i)=>({x:(side==='home'?375:585)+(i-(count-1)/2)*25,y:522}));}
-function drawReserveBenches(now=performance.now()){
- if(!running||practiceMode)return;for(const [side,reserves] of [['home',benchPlayers],['away',opponentBench]]){const players=reserves.filter(p=>p.name).slice(0,5),spots=benchSpriteLayout(players.length,side);if(!players.length)continue;const visualTeam=side==='home'?homeTeam:awayTeam;ctx.fillStyle='#293444';ctx.fillRect(spots[0].x-13,516,players.length*25,9);players.forEach((p,i)=>{const excited=p.benchReactUntil>now,sprite=pixelSprite({...p,color:gameSettings.colorblind?(side==='home'?'#0072B2':'#E69F00'):visualTeam.primary},excited?'jump':'idle',excited?Math.floor(now/90)%3:0).canvas;ctx.drawImage(sprite,spots[i].x-9,spots[i].y-(excited?27+Math.abs(Math.sin(now/90))*4:21),18,excited?26:20);});}
+function drawReserveBenches(now=performance.now(),reduced=reducedMotionEnabled()){
+ if(!running||practiceMode)return;for(const [side,reserves] of [['home',benchPlayers],['away',opponentBench]]){const players=reserves.filter(p=>p.name).slice(0,5),spots=benchSpriteLayout(players.length,side);if(!players.length)continue;const visualTeam=side==='home'?homeTeam:awayTeam;ctx.fillStyle='#293444';ctx.fillRect(spots[0].x-13,516,players.length*25,9);players.forEach((p,i)=>{const excited=p.benchReactUntil>now,sprite=pixelSprite({...p,color:gameSettings.colorblind?(side==='home'?'#0072B2':'#E69F00'):visualTeam.primary},excited?'jump':'idle',excited&&!reduced?Math.floor(now/90)%3:0).canvas;ctx.drawImage(sprite,spots[i].x-9,spots[i].y-(excited?27+(reduced?0:Math.abs(Math.sin(now/90))*4):21),18,excited?26:20);});}
 }
 function render(){
-  ctx.save();ctx.clearRect(0,0,W,H);drawCourt();drawFranchiseCourtBrand();if(!customCourtReady)drawHoops();drawReserveBenches();
+  const reduced=reducedMotionEnabled();ctx.save();ctx.clearRect(0,0,W,H);drawCourt();drawFranchiseCourtBrand();if(!customCourtReady)drawHoops();drawReserveBenches(performance.now(),reduced);
   // Offseason releases can leave vacant lineup slots until the roster is filled.
-  [...home,...away].filter(p=>p.name).sort((a,b)=>a.y-b.y).forEach(drawPlayer);
-  drawPixelBall();
+  [...home,...away].filter(p=>p.name).sort((a,b)=>a.y-b.y).forEach(p=>drawPlayer(p,reduced));
+  drawPixelBall(reduced);
   ctx.restore();
 }
 function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);render();captureReplayFrame(t);updateReplayButton();updatePossessionIndicator();updateCrowd(t);syncManualPauseButton();requestAnimationFrame(loop);}
@@ -2021,8 +2027,14 @@ function renderBenchPanel() {
     const name=document.createElement('strong');name.textContent=player.name;const meta=document.createElement('small');meta.textContent='RESERVE · #'+player.number+' · OVR '+playerProfileOverall(player.stats)+' · '+Math.round(player.stats.stamina??100)+'% STA'+(player.stats.injuryDaysRemaining>0?' · INJURED '+player.stats.injuryDaysRemaining+'D':'');
     const availability=rosterAvailability(player);if(availability.reasons.length||availability.warnings.length){row.style.border='2px solid #e8b75d';meta.textContent+=' · '+rosterAvailabilityText(player);}info.append(name,meta);appendEmergencyBadge(info,player.name);const action=document.createElement('button');action.type='button';const fouledOut=running&&hasFouledOut(player);action.textContent=contractExpired(player.name)?'CONTRACT EXPIRED':fouledOut?'FOULED OUT':player.stats.injuryDaysRemaining>0?'OUT':'SUB IN';action.disabled=contractExpired(player.name)||fouledOut||player.stats.injuryDaysRemaining>0;action.addEventListener('click',()=>makeSubstitution(selectedSubSlot,index));row.append(info,action);benchPanel.appendChild(row);
   });
-  const close=document.createElement('button');close.type='button';close.className='close-bench';close.textContent='CLOSE';close.addEventListener('click',()=>{benchPanel.classList.remove('open');if(!running&&careerStarted)openDashboardView('roster');});benchPanel.appendChild(close);if(realMenuDOM()){const kids=Array.from(benchPanel.children),benchIndex=kids.indexOf(reserveHeading),start=document.createElement('div'),reserves=document.createElement('div');start.className=reserves.className='rh-sub-column';start.append(...kids.slice(2,benchIndex));reserves.append(...kids.slice(benchIndex,-1));const grid=document.createElement('div');grid.className='rh-sub-grid';grid.append(start,reserves);benchPanel.replaceChildren(heading,status,grid,close);}
+  const close=document.createElement('button');close.type='button';close.className='close-bench';close.textContent='CLOSE';close.addEventListener('click',()=>{benchPanel.classList.remove('open');if(!running&&careerStarted)openDashboardView('roster');});benchPanel.appendChild(close);if(realMenuDOM()){const kids=Array.from(benchPanel.children),benchIndex=kids.indexOf(reserveHeading),start=document.createElement('div'),reserves=document.createElement('div');start.className=reserves.className='rh-sub-column';start.append(...kids.slice(2,benchIndex));reserves.append(...kids.slice(benchIndex,-1));const grid=document.createElement('div');grid.className='rh-sub-grid';grid.append(start,reserves);const stage=document.createElement('div');stage.className='rh-sub-stage';stage.appendChild(grid);benchPanel.replaceChildren(heading,status,stage,close);requestAnimationFrame(fitBenchGrid);}
 }
+function fitBenchGrid(){
+ const stage=benchPanel.querySelector('.rh-sub-stage'),grid=stage?.querySelector('.rh-sub-grid');
+ if(!grid||!stage.clientHeight)return;
+ grid.style.transform='none';grid.style.transform='scale('+Math.min(1,stage.clientHeight/Math.max(1,grid.scrollHeight))+')';
+}
+if(typeof window.addEventListener==='function')window.addEventListener('resize',fitBenchGrid);
 function makeSubstitution(slot,reserveIndex){if(managerCareer.retired)return;
   if(running&&!inbound&&!quarterBreak)return;
   if(slot<0||slot>=home.length||reserveIndex<0||reserveIndex>=benchPlayers.length)return;
@@ -2404,6 +2416,7 @@ function renderMainCareerChoices(){
   slots.appendChild(row);
  }
  const old=host.querySelector('.rh-career-slots');if(old?.className==='rh-career-slots')old.replaceWith(slots);else host.appendChild(slots);
+ if(!host.querySelector('#main-settings-btn')){const settings=document.createElement('button');settings.id='main-settings-btn';settings.className='secondary-btn';settings.textContent='SETTINGS';settings.onclick=()=>{ui.overlay.classList.add('hidden');openDashboardView('settings');};host.appendChild(settings);}
 }
 function renderCareerSlots(container,previous=null){
  const box=document.createElement('section');box.dataset.careerSlots='';box.style.cssText='display:grid;gap:8px;margin:10px 0';
@@ -3442,7 +3455,13 @@ function prospectProfile(teamCode,name,index){
 function scoutProspect(teamCode,name,index){const team=seasonTeamByCode[teamCode],key=teamCode+'|'+name;if(!team||team===homeTeam||team.roster.indexOf(name)<5)return;if(managerData.scoutedPlayers[key]?.scouted)return;if(managerData.cash<50000){seasonState.lastResult='Scouting a player costs $50,000.';return;}managerData.cash-=50000;const profile=prospectProfile(teamCode,name,index);profile.scouted=true;managerData.scoutedPlayers[key]=profile;managerData.scoutingReports.unshift({day:coaching.day,player:name,team:teamCode,cost:50000});managerData.scoutingReports=managerData.scoutingReports.slice(0,20);seasonState.lastResult='SCOUTING REPORT COMPLETE · '+name+' · OVR '+profile.overall+' · POT '+profile.potential;saveCareer();}
 function recruitProspect(teamCode,name,index,years=2){if(isEmergencyReplacement(name)){seasonState.lastResult='Emergency replacements cannot change franchises.';return false;}if(!tradingOpen()){seasonState.lastResult=tradeWindowMessage();return;}const team=seasonTeamByCode[teamCode],key=teamCode+'|'+name,profile=team&&managerData.scoutedPlayers[key]?.scouted?prospectProfile(teamCode,name,index):null;if(!team||!profile?.scouted){seasonState.lastResult='Scout this player before making a recruitment offer.';return;}const rosterIndex=team.roster.indexOf(name);if(rosterIndex<5){seasonState.lastResult='Only reserve players are currently available on the transfer market.';return;}if(homeTeam.roster.length>=rosterLimit()){seasonState.lastResult='Roster limit reached. Release a reserve first.';return;}if(team.roster.length<=5){seasonState.lastResult='The other team must keep at least five players.';return;}if(capChargedPayroll()+profile.salary>(managerData.salaryCap||30000000)){seasonState.lastResult='Recruitment offer exceeds your current salary cap.';return;}const existingStats=new Map(home.concat(benchPlayers).map(p=>[p.name,{...p.stats}]));team.roster.splice(rosterIndex,1);homeTeam.roster.push(name);recordFranchiseArrival(homeTeam,name);managerData.contracts[name]={salary:profile.salary,years:Math.min(4,Math.max(1,Number(years)||2)),bonus:0};delete managerData.scoutedPlayers[key];rebuildTeams();home.concat(benchPlayers).forEach(p=>{if(existingStats.has(p.name))p.stats={...p.stats,...existingStats.get(p.name)};});const recruited=benchPlayers.find(p=>p.name===name);if(recruited){initializeDraftedStats(recruited,profile);recruited.stats.salary=profile.salary;}managerData.transactions.unshift({day:coaching.day,label:'Recruited '+name+' from '+team.city,amount:0});seasonState.lastResult='RECRUITMENT COMPLETE · '+name+' joins on a '+managerData.contracts[name].years+'-year deal.';saveCareer();}
 
-function openDashboardView(view){seasonState.view=view;renderSeasonPanel();seasonPanel.classList.add('open');}
+let compactContractsParent='front-office-home',compactPlaybookParent='front-office-home';
+function openDashboardView(view){
+ const from=seasonState.view;
+ if(view==='contracts'&&from!=='contracts')compactContractsParent=['roster','roster-stats'].includes(from)?'dashboard':'front-office-home';
+ if(view==='playbook'&&from!=='playbook')compactPlaybookParent=from==='practice-team'?'practice-team':'front-office-home';
+ seasonState.view=view;renderSeasonPanel();seasonPanel.classList.add('open');
+}
 function nextFranchiseGame(){if(seasonState.phase!=='regular')return null;return seasonState.fixtures.filter(r=>Number.isFinite(r.day)).flatMap(r=>r.games.map(g=>({...g,round:r.round}))).find(g=>!g.played&&(g.home===homeTeam.short||g.away===homeTeam.short));}
 function nextGameDay(game){if(!game)return Infinity;const fixture=seasonState.fixtures.find(r=>r.round===game.round);return fixture?(fixture.day||game.day||Infinity):Infinity;}
 function updateNextActionButton(){const game=nextFranchiseGame(),gameToday=!!game&&coaching.day>=nextGameDay(game);if(game)playNextButton.textContent='CONTINUE';else if(seasonState.phase==='regular')playNextButton.textContent='SEASON COMPLETE';else if(seasonState.phase==='complete')playNextButton.textContent='SEASON COMPLETE';else if(['playoffs','conferenceFinals','finals'].includes(seasonState.phase))playNextButton.textContent='PLAYOFFS ▶';else playNextButton.textContent='📅 NEXT DAY';playNextButton.disabled=running||(!game&&seasonState.phase==='regular')||seasonState.phase==='complete';}
@@ -3803,7 +3822,7 @@ function renderTrophyCelebration(container,champion){
  const key=seasonState.seasonNumber+':'+champion.short;
  if(managerData.trophyCelebrationKey===key)return;
  managerData.trophyCelebrationKey=key;playChampionshipSound();
- if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||typeof trophy.animate!=='function')return;
+ if(reducedMotionEnabled()||typeof trophy.animate!=='function')return;
  const animations=[],dots=[];
  animations.push(trophy.animate([{transform:'translateY(14px) scale(.65)',opacity:.2},{transform:'translateY(-8px) scale(1.12)',opacity:1,offset:.55},{transform:'translateY(0) scale(1)',opacity:1}],{duration:3000,easing:'ease-out'}));
  const skip=seasonButton('SKIP CELEBRATION',()=>{if(!skip.disabled)finish();},true);card.appendChild(skip);
@@ -3903,29 +3922,31 @@ function franchiseRecordBook(teamCode=null){
  const best=(list,k)=>list.reduce((winner,row)=>Number(row[k])>0&&(!winner||Number(row[k])>Number(winner[k]))?row:winner,null);
  return keys.map(key=>({key,career:best([...careerTotals.values()],key),season:best(seasons,key),game:best(games,key),careerTotals:[...careerTotals.values()],seasonTotals:seasons}));
 }
+let compactRecordTeam=null;
 function renderFranchiseRecords(){
  const heading=document.createElement('h3');heading.textContent='FRANCHISE & LEAGUE RECORD BOOK';seasonPanel.appendChild(heading);
  seasonPanel.appendChild(managerCard('ALL-TIME PLAYER RECORDS','Regular-season totals and averages. Career average records require three completed seasons in the selected franchise (or across the league). Current-season records update automatically.'));
- const selector=managerSelect([{value:'',label:'ENTIRE LEAGUE'},...TEAMS.map(t=>({value:t.short,label:t.city+' '+t.name}))],homeTeam.short);
+ const selector=managerSelect([{value:'',label:'ENTIRE LEAGUE'},...TEAMS.map(t=>({value:t.short,label:t.city+' '+t.name}))],compactRecordTeam??homeTeam.short);
  seasonPanel.appendChild(selector);
- const content=document.createElement('div');seasonPanel.appendChild(content);
+ const content=document.createElement('div');if(!realMenuDOM())seasonPanel.appendChild(content);
+ const group=()=>{if(!realMenuDOM())return content;const el=document.createElement('section');el.className='rh-record-group';seasonPanel.appendChild(el);return el;};
  const labels={pts:'POINTS',reb:'REBOUNDS',ast:'ASSISTS',stl:'STEALS',blk:'BLOCKS'};
  const draw=()=>{
   content.replaceChildren();
   const records=franchiseRecordBook(selector.value);
   for(const [type,title] of [['career','CAREER TOTALS'],['season','SINGLE-SEASON TOTALS'],['game','SINGLE-GAME RECORDS']]){
-   const h=document.createElement('h3');h.textContent=title;content.appendChild(h);
+   const section=group(),h=document.createElement('h3');h.textContent=title;section.appendChild(h);
    for(const entry of records){
     const row=entry[type];
     const detail=!row?'No record yet':row.name+' · '+Number(row[entry.key]).toLocaleString()+' · '+(type==='career'?'Seasons '+row.firstSeason+'–'+row.season:type==='game'?'Season '+row.season+', Game '+row.game:'Season '+row.season);
-    content.appendChild(managerCard(labels[entry.key],detail));
+    section.appendChild(managerCard(labels[entry.key],detail));
    }
   }
-  const h=document.createElement('h3');h.textContent='CAREER AVERAGE RECORDS';content.appendChild(h);
+  const section=group(),h=document.createElement('h3');h.textContent='CAREER AVERAGE RECORDS';section.appendChild(h);
   const averages=careerAverageRecords(records[0]?.seasonTotals||[],new Set(managerCareer.archivedSeasons||[]));
-  for(const {key,record} of averages)content.appendChild(managerCard(labels[key]+' PER GAME',record?record.name+' · '+record.value.toFixed(1)+' · '+record.seasons+' completed seasons':'No eligible record yet'));
+  for(const {key,record} of averages)section.appendChild(managerCard(labels[key]+' PER GAME',record?record.name+' · '+record.value.toFixed(1)+' · '+record.seasons+' completed seasons':'No eligible record yet'));
  };
- selector.addEventListener('change',draw);draw();
+ selector.addEventListener('change',()=>{if(realMenuDOM()){compactRecordTeam=selector.value;compactMenuPage=0;renderSeasonPanel();}else draw();});draw();
 }
 function championshipRings(name){
  return (seasonState.championHistory||[]).filter(c=>Array.isArray(c.roster)&&c.roster.some(p=>p.name===name)).map(c=>({season:c.season,team:c.team})).sort((a,b)=>a.season-b.season);
@@ -4180,27 +4201,42 @@ function renderLastMatchBox(){
  }
  renderPlayoffEliminationSummary();
 }
+// Preserve the original six indexes: completed lessons in older saves remain valid.
 const tutorialLessons=[
- {title:'Movement and shooting',text:'Move with the joystick. Full tilt sprints. Tap Shoot to pump fake; hold and release to shoot. A pump fake picks up your dribble.',q:'What happens after a pump fake?',choices:['You can keep dribbling','You must pass or shoot','You automatically shoot'],answer:1,mode:'shooting'},
- {title:'Passing',text:'Tap a teammate to target a pass. Use the pass button for a chest pass, or hold and swipe up for a lob or down for a bounce pass.',q:'Which gesture makes a lob pass?',choices:['Swipe up while holding Pass','Swipe down while holding Pass','Tap Shoot'],answer:0,mode:'passing'},
- {title:'Defense',text:'Use Switch to select a defender. Move in front of the ball handler and use steal or block at the right time. Trap and double-team can pressure the ball.',q:'Which position gives the better shot contest?',choices:['Behind the shooter','Far from the shooter','In front of the shooter'],answer:2,mode:'defense'},
- {title:'Team tactics',text:'Choose an offered play as your point guard advances. Use Pick & Roll to call your center for a screen. Call a basketball timeout on a dead ball; the separate pause does not restore stamina.',q:'What does Pick & Roll do?',choices:['Calls a screen from the center','Uses a timeout','Automatically shoots'],answer:0,mode:'scrimmage'},
- {title:'Franchise management',text:'Use the roster to manage contracts and substitutions. Trades close halfway through the regular season. Upgrade the fixed budget and cap with coaching credits; fans do not generate revenue.',q:'What increases the salary cap?',choices:['Ticket sales','Coaching credits','Winning a single game'],answer:1,view:'finances'},
- {title:'Season planning',text:'Use off days for team practice, individual practice or rest. Scout prospects before the draft and balance the payroll and roster limit. Free practice does not advance your career.',q:'Which choice helps players recover?',choices:['Rest day','Trading a draft pick','Playing a practice scrimmage'],answer:0,view:'development'}
+ {title:'Movement and shooting',text:'The joystick moves the ball handler on offense; full tilt sprints and uses stamina. Tap Shoot to pump fake, then pass or shoot without dribbling again. Hold and release Shoot in the green zone. Swipe Dribble sideways for crossover, up for spin, down for stepback.',q:'What happens after a pump fake?',choices:['You can keep dribbling','You must pass or shoot','You automatically shoot'],answer:1,mode:'shooting'},
+ {title:'Passing',text:'Tap a teammate to target a pass. Tap Pass for a chest pass, or hold and swipe up for a lob or down for a bounce pass. Hold Shoot and use Pass for a jump pass. Badly timed passes can go out of bounds.',q:'Which gesture makes a lob pass?',choices:['Swipe up while holding Pass','Swipe down while holding Pass','Tap Shoot'],answer:0,mode:'passing'},
+ {title:'Defense',text:'Use Switch or tap a defender to control them. Stay between the shooter and basket. Steal when close; repeatedly reaching risks fouls. Time Block to contest or jump for a rebound. Trap and double-team pressure the ball.',q:'Which position gives the better shot contest?',choices:['Behind the shooter','Far from the shooter','In front of the shooter'],answer:2,mode:'defense'},
+ {title:'Team tactics',text:'Choose one of the offered plays. Pick & Roll calls the center for a screen. Use spacing to find open teammates. In Team Practice, rehearse 5v5 or design a play in Create New Play; no season progress is advanced.',q:'What does Pick & Roll do?',choices:['Calls a screen from the center','Uses a timeout','Automatically shoots'],answer:0,mode:'scrimmage'},
+ {title:'Franchise management',text:'Use Roster and player profiles to set the lineup and manage contracts. Use 5 coaching credits in Finances to increase the budget and salary cap by $1m; fan support does not generate income. Ordinary contracts start at the $1m minimum.',q:'What increases the salary cap?',choices:['Ticket sales','Coaching credits','Winning a single game'],answer:1,view:'finances'},
+ {title:'Season planning',text:'Use off days for team practice, individual training or rest. Scout prospects before the draft and manage payroll. Continue advances the day or opens the matchup; playing and simulating both count. Free court practice does not advance the career.',q:'Which choice helps players recover?',choices:['Rest day','Trading a draft pick','Playing a practice scrimmage'],answer:0,view:'development'},
+ {title:'Shot timing and free throws',text:'Hold Shoot, then release in the moving meter’s green zone, centered around 77.5%. Range, defense, ratings and stamina affect normal shots. In a free throw, tap Release Shot when the needle enters the green zone for an on-target make.',q:'When should you release a free throw?',choices:['When the needle enters the green zone','Immediately every time','Only when the needle reaches the far edge'],answer:0,mode:'shooting'},
+ {title:'Clocks and possession',text:'Watch the possession arrow and 24-second shot clock. Move the ball across half court within eight seconds; do not return to the backcourt. The controlled ball handler cannot stay in the offensive lane for three seconds. When the ball goes out, possession goes to the team that did not touch it last.',q:'What happens if you run out of shot-clock time?',choices:['The other team receives possession','The game clock stops permanently','You keep the ball with a new clock'],answer:0,mode:'scrimmage'},
+ {title:'Fouls, timeouts and overtime',text:'Six personal fouls end a player’s current game, including overtime; the player can return next game. Use timeouts only at dead balls, unlike Pause. Use breaks to recover stamina and make eligible substitutions. Two one-minute overtimes are followed by sudden death if still tied.',q:'When can a player who fouled out return?',choices:['At halftime of the same game','In the next game if otherwise eligible','Never'],answer:1,view:'roster'},
+ {title:'Roster and injuries',text:'Keep five healthy contracted players available. Injured or expired players cannot enter; check return dates and renew or release contracts. Emergency replacements are available for a shortage, are 40 OVR and cost $0. Normal roster limits are 8 in season and 10 in offseason.',q:'When are emergency replacements offered?',choices:['Whenever you want a stronger player','If you have fewer than five healthy contracted players','Only after winning a championship'],answer:1,view:'roster'},
+ {title:'Trading and drafting',text:'In Trade Center, set players available, untouchable or actively shopping. Sell one player for draft picks; review and accept or decline the stable offer. The deadline is mid-season. The draft has three rounds. Scout prospects to reveal potential in their profiles.',q:'What can you receive for selling a player?',choices:['Draft picks','An unlimited salary budget','Another club’s player directly'],answer:0,view:'trades'},
+ {title:'Career saves and replays',text:'Progress autosaves in the current browser career slot; in a match it checkpoints at quarter breaks. Stay in the browser to keep live progress. Career statistics export is a JSON report, not a full save. Replays show the recorded moment; Skip returns to the live game or menu.',q:'When is an unfinished game autosaved for reload?',choices:['At quarter breaks','Every time you touch the ball','Only when you take a screenshot'],answer:0,view:'settings'}
 ];
 function renderTutorial(){
- const h=document.createElement('h3');h.textContent='INTERACTIVE TUTORIAL';seasonPanel.appendChild(h);
- const completed=new Set(managerData.tutorialCompleted||[]);
- const progress=managerCard('LEARN RETRO HOOPS',completed.size+' / '+tutorialLessons.length+' lessons completed. No rewards or career effects.');seasonPanel.appendChild(progress);
+ const completed=new Set((Array.isArray(managerData.tutorialCompleted)?managerData.tutorialCompleted:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<tutorialLessons.length));
+ const cards=[];
+ const updateProgress=()=>cards.forEach(({progress,heading,lesson,index})=>{
+  progress.textContent='LESSON '+(index+1)+' / '+tutorialLessons.length+' · '+completed.size+' COMPLETED · NO CAREER REWARDS';
+  heading.textContent=(completed.has(index)?'✓ ':'')+lesson.title;
+ });
  tutorialLessons.forEach((lesson,i)=>{
-  const card=managerCard((completed.has(i)?'✓ ':'')+lesson.title,lesson.text);
-  const question=document.createElement('p');question.textContent=lesson.q;const status=document.createElement('p');status.setAttribute('role','status');card.appendChild(question);
-  lesson.choices.forEach((choice,j)=>card.appendChild(seasonButton(choice,()=>{if(j===lesson.answer){completed.add(i);managerData.tutorialCompleted=[...completed];saveCareer();status.textContent='Correct! Lesson completed.';progress.querySelector('p').textContent=completed.size+' / '+tutorialLessons.length+' lessons completed. No rewards or career effects.';}else status.textContent='Not quite. Review the explanation and try again.';})));
+  const card=managerCard(lesson.title,lesson.text);
+  card.classList.add('rh-tutorial-lesson');card.dataset.lessonIndex=i;
+  const heading=card.children[0],progress=document.createElement('small');progress.className='season-muted';
+  card.prepend(progress);cards.push({progress,heading,lesson,index:i});
+  const question=document.createElement('p');question.textContent=lesson.q;
+  question.style.fontWeight='700';const status=document.createElement('p');status.setAttribute('role','status');card.appendChild(question);
+  lesson.choices.forEach((choice,j)=>card.appendChild(seasonButton(choice,()=>{if(j===lesson.answer){completed.add(i);managerData.tutorialCompleted=[...completed];updateProgress();status.textContent='Correct! Lesson completed.';}else status.textContent='Not quite. Review the explanation and try again.';if(realMenuDOM())requestAnimationFrame(compactFit);})));
   card.appendChild(status);
   if(lesson.mode)card.appendChild(seasonButton('TRY IT ON THE COURT',()=>beginPractice(lesson.mode),!practiceCanStart(homeTeam)));
   if(lesson.view)card.appendChild(seasonButton('OPEN RELATED MENU',()=>openDashboardView(lesson.view)));
   seasonPanel.appendChild(card);
  });
+ updateProgress();
 }
 function personalityFor(name){
  let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
@@ -4283,11 +4319,20 @@ function renderRetiredManager(){
 }
 /* Menu presentation lives above the existing career/game engine. No sample saves or
    simulated UI-only results: every action uses the existing career functions. */
-const RH_MENU_NAMES={dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE','practice-team':'TEAM PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
+const RH_MENU_NAMES={dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE','practice-team':'TEAM PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',tutorial:'INTERACTIVE TUTORIAL',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
 function menuTitle(view){return RH_MENU_NAMES[view]||view.replaceAll('-',' ').toUpperCase();}
 function realMenuDOM(){return typeof document.createElement('div').getClientRects==='function';}
 let compactMenuPage=0,compactMenuKey='',compactProfileTab='Attributes',compactDraftPane='Prospects',compactTradeTab='New trade';
-function menuBack(){const v=seasonState.view;openDashboardView(['trades','draft','finances','staff','jobs','overview','contracts','player-search','comparison','playbook'].includes(v)?'front-office-home':v==='practice-team'?'practice':v==='practice'?'development':v==='tutorial'?'settings':'dashboard');}
+function returnToMainCareer(){
+ seasonPanel.classList.remove('open');seasonState.view='dashboard';document.body.classList.remove('dashboard-active');
+ document.getElementById('team-picker').classList.add('hidden');document.getElementById('career-home').classList.remove('hidden');
+ ui.overlay.classList.remove('hidden');renderMainCareerChoices();
+}
+function menuBack(){
+ const v=seasonState.view;
+ if(v==='settings'&&!careerStarted){returnToMainCareer();return;}
+ openDashboardView(v==='contracts'?compactContractsParent:v==='playbook'?compactPlaybookParent:['career-history','career-stats'].includes(v)?'overview':['trades','draft','finances','staff','jobs','overview','player-search','comparison'].includes(v)?'front-office-home':v==='practice-team'?'practice':v==='practice'?'development':v==='tutorial'?'settings':'dashboard');
+}
 function menuNav(items,active){const nav=document.createElement('div');nav.className='rh-menu-tabs';for(const [label,fn] of items){const b=seasonButton(label,fn);if(label===active)b.classList.add('active');nav.appendChild(b);}return nav;}
 function menuTablePages(node,size=8){
  const table=node.matches('table')?node:node.querySelector('table');
@@ -4308,8 +4353,8 @@ function compactFrame(nodes,{title=null,nav=null,back=menuBack,primary=null,key=
  if(compactMenuKey!==key){compactMenuKey=key;compactMenuPage=0;}
  seasonPanel.classList.add('rh-menu');seasonPanel.dataset.menuView=key;seasonPanel.replaceChildren();
  const top=document.createElement('header');top.className='rh-menu-header';
- const brand=document.createElement('strong');brand.textContent='RETRO HOOPS';const team=document.createElement('small');team.textContent='SEASON '+seasonState.seasonNumber+' · '+homeTeam.city+' '+homeTeam.name;
- const settings=seasonButton('Settings',()=>openDashboardView('settings'));const main=seasonButton('Main menu',()=>{if(!saveCareer())return;careerStarted=false;location.reload();});top.append(brand,team,main,settings);seasonPanel.appendChild(top);
+ const brand=document.createElement('strong');brand.textContent='RETRO HOOPS';const team=document.createElement('small');team.textContent=careerStarted?'SEASON '+seasonState.seasonNumber+' · '+homeTeam.city+' '+homeTeam.name:'GLOBAL SETTINGS';
+ const settings=seasonButton('Settings',()=>openDashboardView('settings'));const main=seasonButton('Main menu',()=>{if(!careerStarted){returnToMainCareer();return;}if(!saveCareer())return;careerStarted=false;location.reload();});top.append(brand,team,main,settings);seasonPanel.appendChild(top);
  if(title){const h=document.createElement('h2');h.className='rh-menu-title';h.textContent=title;seasonPanel.appendChild(h);}
  if(nav)seasonPanel.appendChild(nav);
  const stage=document.createElement('div');stage.className='rh-menu-stage';seasonPanel.appendChild(stage);
@@ -4322,6 +4367,8 @@ function compactFrame(nodes,{title=null,nav=null,back=menuBack,primary=null,key=
  if(key==='roster'){const last=nodes.findIndex(n=>n.classList?.contains('roster-grid')&&nodes.slice(0,nodes.indexOf(n)).some(x=>x.classList?.contains('roster-grid')));if(last>=0){const main=nodes.slice(0,last+1).filter(n=>!n.classList?.contains('season-card'));page(main);nodes=nodes.filter((n,i)=>i>last||!main.includes(n));}}
  for(const node of nodes){
   if(node.classList?.contains('manager-actions'))continue;
+  if(node.classList.contains('rh-tutorial-lesson')){flush();page([node]);continue;}
+  if(node.classList.contains('rh-record-group')||node.classList.contains('rh-control-edit')){flush();page([node]);continue;}
   if(node.classList.contains('rh-own-picks')){const leading=batch;batch=[];page([...leading,node]);continue;}
   if(node.matches('table')||node.querySelector('table')){const leading=batch;batch=[];const tp=menuTablePages(node,8);tp.forEach((t,i)=>page(i===0?[...leading,t]:[t]));continue;}
   if(node.classList.contains('rh-draft-grid')){const leading=batch;batch=[];chunkGrid(node,5).forEach((g,i)=>page(i===0?[...leading,g]:[g]));continue;}
@@ -4346,6 +4393,7 @@ function renderSeasonPanel(searchQuery=''){
  let nav=null,items=filtered;
  if(['standings','playoffs','stats','championship-history','franchise-records','award-history','hall','achievements'].includes(view))nav=menuNav([['Standings',()=>openDashboardView('standings')],['Playoffs',()=>openDashboardView('playoffs')],['Statistics',()=>openDashboardView('stats')],['History',()=>openDashboardView('championship-history')],['Records',()=>openDashboardView('franchise-records')],['Awards',()=>openDashboardView('award-history')],['Hall of fame',()=>openDashboardView('hall')],['Achievements',()=>openDashboardView('achievements')]],({standings:'Standings',playoffs:'Playoffs',stats:'Statistics','championship-history':'History','franchise-records':'Records','award-history':'Awards',hall:'Hall of fame',achievements:'Achievements'})[view]);
  if(['roster','roster-stats','contracts'].includes(view))nav=menuNav([['Lineup',()=>openDashboardView('roster')],['Statistics',()=>openDashboardView('roster-stats')],['Contracts',()=>openDashboardView('contracts')]],view==='roster'?'Lineup':view==='roster-stats'?'Statistics':'Contracts');
+ if(view==='tutorial')items=items.filter(n=>n.classList.contains('rh-tutorial-lesson'));
  if(view==='trades'){nav=items.find(n=>n.classList.contains('rh-menu-tabs'));items=items.filter(n=>n!==nav);}
  if(view==='standings'){const conf=items.find(n=>n.classList.contains('season-tabs'));if(conf){items=items.filter(n=>n!==conf);const group=document.createElement('div');group.className='rh-subnav';group.append(nav,conf);nav=group;}}
  if(view==='development'){const players=items.filter(n=>n.classList.contains('season-card')&&n.querySelector('select'));if(players.length){const grid=document.createElement('div');grid.className='rh-training-grid';grid.append(...players);items=items.filter(n=>!players.includes(n));items.splice(Math.min(2,items.length),0,grid);}}
@@ -4535,10 +4583,10 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
 }else if(seasonState.view==='settings'){
   seasonActionBar.classList.remove("visible");
   const h=document.createElement('h3');h.textContent='GAME SETTINGS';seasonPanel.appendChild(h);
-  seasonPanel.appendChild(seasonButton('INTERACTIVE TUTORIAL',()=>openDashboardView('tutorial')));
-  const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});const difficultyLabel=document.createElement('label');difficultyLabel.textContent='DIFFICULTY';difficultyLabel.style.display='block';difficultyLabel.style.marginTop='12px';const difficultySelect=managerSelect(['easy','normal','hard'].map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)})),gameSettings.difficulty);difficultySelect.setAttribute('aria-label','Difficulty');difficultySelect.addEventListener('change',()=>{gameSettings.difficulty=difficultySelect.value;saveGameSettings();});matchCard.append(quarterLabel,quarterSelect,difficultyLabel,difficultySelect);const adaptive=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=gameSettings.adaptiveDifficulty;check.onchange=()=>{gameSettings.adaptiveDifficulty=check.checked;saveGameSettings();};adaptive.append(check,document.createTextNode(' Adaptive difficulty (adjusts between games)'));matchCard.appendChild(adaptive);const access=managerCard('ACCESSIBILITY','Blue and orange teams with circle and triangle indicators.');const cb=document.createElement('input');cb.type='checkbox';cb.checked=gameSettings.colorblind;cb.onchange=()=>{gameSettings.colorblind=cb.checked;saveGameSettings();};const label=document.createElement('label');label.append(cb,document.createTextNode(' Colorblind-friendly mode'));access.appendChild(label);seasonPanel.append(matchCard,access);
+  if(careerStarted)seasonPanel.appendChild(seasonButton('INTERACTIVE TUTORIAL',()=>openDashboardView('tutorial')));
+  const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});const difficultyLabel=document.createElement('label');difficultyLabel.textContent='DIFFICULTY';difficultyLabel.style.display='block';difficultyLabel.style.marginTop='12px';const difficultySelect=managerSelect(['easy','normal','hard'].map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)})),gameSettings.difficulty);difficultySelect.setAttribute('aria-label','Difficulty');difficultySelect.addEventListener('change',()=>{gameSettings.difficulty=difficultySelect.value;saveGameSettings();});matchCard.append(quarterLabel,quarterSelect,difficultyLabel,difficultySelect);const adaptive=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=gameSettings.adaptiveDifficulty;check.onchange=()=>{gameSettings.adaptiveDifficulty=check.checked;saveGameSettings();};adaptive.append(check,document.createTextNode(' Adaptive difficulty (adjusts between games)'));matchCard.appendChild(adaptive);const access=managerCard('ACCESSIBILITY','Blue/orange teams with outlined symbols. Motion effects do not change controls or timing.');const cb=document.createElement('input');cb.type='checkbox';cb.checked=gameSettings.colorblind;cb.onchange=()=>{gameSettings.colorblind=cb.checked;saveGameSettings();};const label=document.createElement('label');label.append(cb,document.createTextNode(' Colorblind-friendly mode'));access.appendChild(label);const motionLabel=document.createElement('label');motionLabel.textContent='Motion effects';motionLabel.style.display='block';const motionSelect=managerSelect([{value:'system',label:'System setting'},{value:'reduced',label:'Reduced motion'},{value:'full',label:'Full motion'}],gameSettings.motionPreference);motionSelect.setAttribute('aria-label','Motion effects');motionSelect.addEventListener('change',()=>{gameSettings.motionPreference=motionSelect.value;saveGameSettings();});motionLabel.appendChild(motionSelect);access.appendChild(motionLabel);seasonPanel.append(matchCard,access);
   const audioCard=managerCard('AUDIO SETTINGS','Adjust music and sound effects independently. Championship victory audio and crowd cheers use the sound effects volume. Set either slider to 0 to mute it.');
-  const addVolumeControl=(label,key)=>{const wrap=document.createElement('div');wrap.style.margin='12px 0';const line=document.createElement('div');line.style.display='flex';line.style.justifyContent='space-between';line.style.alignItems='center';line.style.gap='8px';const name=document.createElement('label');name.textContent=label;name.style.fontWeight='900';const value=document.createElement('strong');value.textContent=gameSettings[key]+'%';line.append(name,value);const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(gameSettings[key]);slider.style.width='100%';slider.setAttribute('aria-label',label+' volume');slider.addEventListener('input',()=>{gameSettings[key]=Number(slider.value);value.textContent=slider.value+'%';saveGameSettings();applyAudioSettings();if(key==='musicVolume'&&running&&gameSettings.musicVolume>0)startMusic();});wrap.append(line,slider);audioCard.appendChild(wrap);};
+  const addVolumeControl=(label,key)=>{const wrap=document.createElement('div');wrap.style.margin='12px 0';const line=document.createElement('div');line.style.display='flex';line.style.justifyContent='space-between';line.style.alignItems='center';line.style.gap='8px';const name=document.createElement('label');name.textContent=label;name.style.fontWeight='900';const value=document.createElement('strong');value.textContent=gameSettings[key]+'%';line.append(name,value);const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(gameSettings[key]);slider.style.width='100%';slider.setAttribute('aria-label',label);slider.addEventListener('input',()=>{gameSettings[key]=Number(slider.value);value.textContent=slider.value+'%';saveGameSettings();applyAudioSettings();if(key==='musicVolume'&&running&&gameSettings.musicVolume>0)startMusic();});wrap.append(line,slider);audioCard.appendChild(wrap);};
   addVolumeControl('MUSIC VOLUME','musicVolume');addVolumeControl('SOUND EFFECTS VOLUME','sfxVolume');seasonPanel.appendChild(audioCard);
   const controlCard=managerCard('TOUCH CONTROLS','Choose which side of the screen the joystick and action buttons use. Changes apply immediately in gameplay.');
   const addSideSelect=(label,key)=>{const wrap=document.createElement('div');wrap.style.margin='12px 0';const name=document.createElement('label');name.textContent=label;name.style.display='block';name.style.fontWeight='900';name.style.marginBottom='6px';const select=document.createElement('select');select.style.width='100%';select.style.padding='10px';select.style.borderRadius='6px';[['left','Bottom left'],['right','Bottom right']].forEach(([value,text])=>{const o=document.createElement('option');o.value=value;o.textContent=text;select.appendChild(o);});select.value=gameSettings[key];select.addEventListener('change',()=>{gameSettings[key]=select.value;saveGameSettings();applyControlLayout();controls.setLayout(gameSettings.joystickSide,gameSettings.actionSide);updateControlPreview();});const reset=document.createElement('button');reset.textContent='RESET '+label;reset.onclick=()=>{resetControlLayout(key);renderSeasonPanel();};wrap.append(name,select,reset);controlCard.appendChild(wrap);};
@@ -4551,9 +4599,13 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
     function sync(){x.disabled=y.disabled=!custom.checked;gameSettings.buttonPositions=normalizeButtonPositions(gameSettings.buttonPositions);if(custom.checked)gameSettings.buttonPositions[key]={x:Number(x.value),y:Number(y.value)};else delete gameSettings.buttonPositions[key];saveGameSettings();controls.setButtonPositions(gameSettings.buttonPositions);}
     x.disabled=y.disabled=!custom.checked;custom.onchange=sync;x.onchange=sync;y.onchange=sync;const reset=document.createElement('button');reset.textContent='RESET '+key.toUpperCase();reset.onclick=()=>{resetControlLayout(key);renderSeasonPanel();};row.appendChild(reset);buttonEditor.append(row);
   }
-  const resetButtons=document.createElement('button');resetButtons.textContent='RESET ENTIRE CONTROL LAYOUT';resetButtons.onclick=()=>{resetControlLayout();renderSeasonPanel();};buttonEditor.append(resetButtons);controlCard.appendChild(buttonEditor);
+  const resetButtons=document.createElement('button');resetButtons.textContent='RESET ENTIRE CONTROL LAYOUT';resetButtons.onclick=()=>{resetControlLayout();renderSeasonPanel();};buttonEditor.append(resetButtons);if(!realMenuDOM())controlCard.appendChild(buttonEditor);
   const preview=document.createElement('div');preview.className='control-layout-preview';preview.innerHTML='<span>JOYSTICK</span><span>SHOOT · PASS · SWITCH</span>';const updateControlPreview=()=>{const same=gameSettings.joystickSide===gameSettings.actionSide;preview.style.flexDirection=same?'column':'row';preview.style.alignItems=same?(gameSettings.joystickSide==='left'?'flex-start':'flex-end'):'center';preview.style.justifyContent=same?'center':'space-between';preview.firstElementChild.style.order=gameSettings.joystickSide==='left'?0:2;preview.lastElementChild.style.order=gameSettings.actionSide==='left'?0:2;};updateControlPreview();controlCard.appendChild(preview);seasonPanel.appendChild(controlCard);
-  seasonPanel.appendChild(managerCard('CAREER SAVE','Three separate local careers. Progress is saved automatically in this browser.'));renderCareerSlots(seasonPanel);
+  if(realMenuDOM()){
+   seasonPanel.appendChild(buttonHeading);seasonPanel.appendChild(buttonHint);
+   Array.from(buttonEditor.children).forEach(row=>{row.classList.add('rh-control-edit');seasonPanel.appendChild(row);});
+  }
+  if(careerStarted){seasonPanel.appendChild(managerCard('CAREER SAVE','Three separate local careers. Progress is saved automatically in this browser.'));renderCareerSlots(seasonPanel);}
   }else if(seasonState.view==='hall'){
   renderHallOfFame();
   }else if(seasonState.view==='draft'){

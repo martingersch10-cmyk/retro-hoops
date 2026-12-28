@@ -48,6 +48,27 @@ export function runTests(){
  resetControlLayout('joystickSide');check(gameSettings.joystickSide==='left'&&gameSettings.actionSide==='left','individual joystick reset');
  resetControlLayout();check(gameSettings.joystickSide==='left'&&gameSettings.actionSide==='right'&&Object.keys(gameSettings.buttonPositions).length===0&&gameSettings.sfxVolume===30,'full control reset preserves non-layout settings');
  const settings=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY));check(settings.sfxVolume===30&&Object.keys(settings.buttonPositions).length===0,'layout reset persisted');
+ // Legacy settings follow the system, and explicit overrides survive reload without touching game controls.
+ const oldMedia=window.matchMedia;let systemReduced=true;window.matchMedia=()=>({matches:systemReduced});
+ gameSettings.motionPreference='system';check(reducedMotionEnabled(),'system reduced motion honoured');systemReduced=false;
+ check(!reducedMotionEnabled(),'system full motion honoured when preference changes');
+ const timing=playerReleaseDuration(home[0]),windowWidth=shotWindow(home[0]),center=SHOT_RELEASE_CENTER;
+ gameSettings.motionPreference='reduced';gameSettings.colorblind=true;gameSettings.musicVolume=15;gameSettings.sfxVolume=30;
+ saveGameSettings();gameSettings.motionPreference='full';gameSettings.colorblind=false;gameSettings.musicVolume=35;gameSettings.sfxVolume=70;loadGameSettings();
+ check(reducedMotionEnabled()&&gameSettings.motionPreference==='reduced'&&gameSettings.colorblind&&gameSettings.musicVolume===15&&gameSettings.sfxVolume===30,'reduced motion, colorblind mode and independent audio volumes survive reload');
+ check(playerReleaseDuration(home[0])===timing&&shotWindow(home[0])===windowWidth&&SHOT_RELEASE_CENTER===center,'reduced motion leaves shot timing and accuracy unchanged');
+ const previousAudio=[audioContext,sfxBus,musicBus],gains={};audioContext={currentTime:5};
+ sfxBus={gain:{setTargetAtTime:v=>{gains.sfx=v}}};musicBus={gain:{setTargetAtTime:v=>{gains.music=v}}};applyAudioSettings();
+ check(gains.sfx===.3&&gains.music===.15,'audio sliders independently set their actual buses');
+ gameSettings.musicVolume=0;applyAudioSettings();check(gains.music===0&&gains.sfx===.3,'muting music leaves sound effects active');
+ gameSettings.musicVolume=15;gameSettings.sfxVolume=0;applyAudioSettings();check(gains.music===.15&&gains.sfx===0,'muting sound effects leaves music active');
+ [audioContext,sfxBus,musicBus]=previousAudio;gameSettings.sfxVolume=30;
+
+ resetControlLayout();check(gameSettings.motionPreference==='reduced'&&gameSettings.colorblind&&gameSettings.musicVolume===15&&gameSettings.sfxVolume===30,'control layout reset preserves accessibility and audio settings');
+ systemReduced=true;gameSettings.motionPreference='full';saveGameSettings();loadGameSettings();check(!reducedMotionEnabled(),'explicit full motion overrides system and survives reload');
+ const legacy=JSON.parse(localStorage.getItem(GAME_SETTINGS_KEY));delete legacy.motionPreference;localStorage.setItem(GAME_SETTINGS_KEY,JSON.stringify(legacy));loadGameSettings();
+ check(gameSettings.motionPreference==='system'&&reducedMotionEnabled(),'legacy settings without preference safely follow system');
+ window.matchMedia=oldMedia;
  saveCareer();const saved=decodeCareerSave(localStorage.getItem(CAREER_SAVE_KEY));check(saved.managerCareer.awardCandidates.some(x=>x.type==='MVP'),'award candidate rankings persisted');
  seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);check(ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')),'emergency replacements available');
  const emergencies=homeTeam.roster.filter(n=>n.startsWith('Emergency '));check(emergencies.length===2&&emergencies.every(n=>managerData.contracts[n].salary===0&&managerData.contracts[n].years===1),'emergency contract exactly one season at zero salary');

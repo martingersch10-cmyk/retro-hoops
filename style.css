@@ -395,7 +395,7 @@ body #season-panel.rh-menu .rh-player-middle .roster-portrait{height:88px!import
 #season-panel.rh-menu .roster-stat b{font-size:15px!important}
 .overlay:not(.pregame-ready) .manager-start-panel{width:min(750px,92vw)!important;max-height:100%!important;overflow:hidden!important;padding:12px!important;background:#17283b!important;border:1px solid #3c5268!important}
 .overlay:not(.pregame-ready) .manager-start-panel h1{font-size:clamp(26px,6vw,51px)!important;margin:5px 0!important}
-.overlay:not(.pregame-ready) #career-home>button{display:none!important}
+.overlay:not(.pregame-ready) #career-home>button:not(#main-settings-btn){display:none!important}
 .rh-career-slots{display:grid;gap:6px;width:100%;margin:4px 0}
 .rh-career-slot{display:flex;align-items:center;gap:6px;padding:4px;background:#203248;border:1px solid #3c5268;border-radius:7px}
 .rh-career-slot .rh-career-pick{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;flex:1;gap:2px 10px;text-align:left;border:0;background:transparent;color:#f7e9c9;padding:6px 9px;min-height:54px}
@@ -467,3 +467,62 @@ body #bench-panel.open{inset:4vh 4vw!important;max-height:92dvh!important;overfl
  #manual-pause-button{margin-left:auto;padding:5px 7px;height:30px}
  .scoreboard{width:min(calc(100% - 176px),590px)}
 }
+
+/* Reduced decorative motion: gameplay clocks, input timing and essential action cues remain unchanged. */
+:root[data-reduced-motion="true"] #season-panel button,:root[data-reduced-motion="true"] #season-panel .roster-player-card{transition:none!important}
+
+
+/* Keep all three career choices and Settings visible on short landscape screens. */
+#main-settings-btn{min-height:34px;height:auto;font-size:12px;padding:5px 10px}
+@media (orientation:landscape) and (max-height:600px){
+ .overlay:not(.pregame-ready) .manager-start-panel{padding:7px!important}
+ .overlay:not(.pregame-ready) .manager-start-panel h1{font-size:26px!important;margin:1px 0!important}
+ .overlay:not(.pregame-ready) .manager-start-panel>p{margin:2px 0 4px;font-size:11px}
+ .overlay:not(.pregame-ready) .manager-start-panel>.eyebrow,.overlay:not(.pregame-ready) .manager-start-panel>small{font-size:9px}
+ #career-home{gap:3px;margin:3px auto 4px}
+ #career-home .rh-career-slots{gap:3px;margin:0}
+ #career-home .rh-career-slot{padding:2px}
+ #career-home .rh-career-slot .rh-career-pick{min-height:43px;padding:3px 6px;gap:1px 7px}
+ #career-home .rh-career-pick small,#career-home .rh-career-pick span{font-size:10px}
+ #career-home .rh-career-pick strong{font-size:13px}
+ #career-home .rh-career-pick b{font-size:11px}
+ #career-home .rh-career-slot>button:not(.rh-career-pick){min-height:32px;padding:4px;font-size:11px}
+ #main-settings-btn{min-height:28px;font-size:11px;padding:3px 6px}
+}
+
+/* A wide two-column lineup panel, with a fixed visible Close control. */
+body #bench-panel.open{width:auto!important;display:grid!important;grid-template-rows:auto auto minmax(0,1fr) auto;gap:5px;box-sizing:border-box}
+#bench-panel .rh-sub-stage{min-height:0;overflow:hidden}
+#bench-panel .rh-sub-grid{transform-origin:top center}
+#bench-panel .close-bench{min-height:30px;margin:0}
+@media (orientation:landscape) and (max-height:600px){
+ #bench-panel h3{font-size:13px;margin:2px 0!important}
+ #bench-panel .bench-status{padding:3px;margin:0;font-size:11px}
+ #bench-panel .rh-sub-column{gap:3px}
+ #bench-panel .rh-sub-column .sub-row{padding:3px!important}
+ #bench-panel .rh-sub-column .sub-row strong{font-size:12px!important}
+ #bench-panel .rh-sub-column .sub-row small{font-size:10px!important}
+ #bench-panel .rh-sub-column button{min-height:27px!important;font-size:10px!important;padding:3px 5px!important}
+ .overlay.pregame-ready .manager-start-panel{padding:6px 10px!important;gap:3px!important}
+ .overlay.pregame-ready #pregame-jersey{gap:3px!important}
+ .rh-pregame-matchup>div{grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 6px;padding:4px}
+ .rh-pregame-matchup .rh-team-badge{grid-row:1/3;width:34px;height:34px;font-size:12px}
+ .rh-pregame-matchup strong{font-size:12px}
+ .rh-pregame-matchup small{font-size:10px}
+ .rh-pregame-lineup>div{font-size:10px;padding:3px}
+ #pregame-jersey h3{font-size:12px;margin:1px 0!important}
+ #pregame-jersey select{min-height:28px!important;padding:3px!important}
+ #pregame-jersey button{min-height:30px!important;padding:4px!important}
+}
+#season-panel.rh-menu .rh-record-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#season-panel.rh-menu .rh-record-group h3{grid-column:1/-1}
+#season-panel.rh-menu .rh-control-edit{margin:0!important;padding:8px;background:#203248;border-radius:7px;gap:6px}
+#season-panel.rh-menu .rh-control-edit input[type=range]{width:100%}
+body:not(.in-game) #bench-panel.open{z-index:1000}
+body:has(#bench-panel.open) #season-action-bar{display:none!important}
+@media (orientation:landscape) and (max-height:390px){
+ #career-home{width:min(480px,100%);grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:8px}
+ #career-home .rh-career-slots{grid-column:1}
+ #career-home #main-settings-btn{grid-column:2;width:auto}
+}
+body:has(.overlay.pregame-ready) :is(#franchise-toggle,#coach-toggle,#manage-toggle,#season-toggle,#sound-toggle,#bench-toggle,#player-stats,#season-action-bar,#dashboard-settings-btn,#dashboard-front-office-btn,#dashboard-roster-btn,#dashboard-hall-btn,#dashboard-profile-btn){display:none!important}
