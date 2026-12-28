@@ -526,3 +526,46 @@ body:has(#bench-panel.open) #season-action-bar{display:none!important}
  #career-home #main-settings-btn{grid-column:2;width:auto}
 }
 body:has(.overlay.pregame-ready) :is(#franchise-toggle,#coach-toggle,#manage-toggle,#season-toggle,#sound-toggle,#bench-toggle,#player-stats,#season-action-bar,#dashboard-settings-btn,#dashboard-front-office-btn,#dashboard-roster-btn,#dashboard-hall-btn,#dashboard-profile-btn){display:none!important}
+
+/* Short landscape menu chrome leaves the usable height for actual content. */
+@media (orientation:landscape) and (max-height:475px){
+ #season-panel.rh-menu .rh-menu-header{min-height:34px;padding:2px 8px;gap:5px}
+ #season-panel.rh-menu .rh-menu-header strong{font-size:14px!important}
+ #season-panel.rh-menu .rh-menu-title{font-size:19px!important;margin:3px 8px!important}
+ #season-panel.rh-menu .rh-menu-footer{min-height:38px;padding:2px 8px;gap:5px}
+ body #season-panel.rh-menu .rh-menu-header button,body #season-panel.rh-menu .rh-menu-footer button{min-height:32px!important;font-size:11px!important;padding:3px 7px!important}
+ body #season-panel.rh-menu .rh-menu-tabs{flex-wrap:nowrap!important;gap:3px;margin:2px auto;width:calc(100% - 16px)}
+ body #season-panel.rh-menu .rh-menu-tabs button{flex:1 1 0!important;min-height:32px!important;font-size:10px!important;padding:2px 3px!important}
+ #season-panel.rh-menu .rh-subnav{width:calc(100% - 16px)}
+ body #season-panel.rh-menu .rh-subnav .rh-menu-tabs{width:100%;margin:2px auto}
+ body #season-panel.rh-menu .rh-subnav .season-tabs{margin:1px 0!important;gap:3px!important}
+ body #season-panel.rh-menu .rh-subnav .season-tabs button{min-height:28px!important;font-size:10px!important;padding:2px 6px!important}
+ #season-panel.rh-menu .rh-menu-stage{padding:3px 8px}
+ body #season-panel.rh-menu .season-card,body #season-panel.rh-menu .manager-profile-row{padding:5px!important;margin:3px 0!important}
+ body #season-panel.rh-menu .season-card p{font-size:12px!important;margin:2px 0!important}
+ body #season-panel.rh-menu .season-card>strong{font-size:13px!important}
+ body #season-panel.rh-menu h3{font-size:14px!important;margin:3px 0!important}
+ body #season-panel.rh-menu td,body #season-panel.rh-menu th{padding:3px 4px!important;font-size:11px!important}
+ #season-panel.rh-menu .rh-playoff-bracket{grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-template-rows:16px repeat(4,48px)!important;min-width:0!important;gap:4px!important;padding:3px!important}
+ #season-panel.rh-menu .rh-playoff-bracket .season-card{padding:2px!important}
+ #season-panel.rh-menu .rh-playoff-bracket .season-card>div{padding:1px!important}
+ #season-panel.rh-menu .rh-playoff-bracket .playoff-team-logo{flex-basis:16px!important;width:16px!important;height:16px!important;font-size:9px!important}
+}
+
+/* Off days must be playable without scrolling a clipped activity dialog. */
+#off-day-choice{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;align-content:start;box-sizing:border-box;overflow:auto!important;max-height:90dvh}
+#off-day-title{font-size:clamp(13px,2.6vw,20px);margin:0;line-height:1.2}
+#off-day-choice .rh-offday-intensity{display:flex;align-items:center;gap:8px;font-size:12px}
+#off-day-choice .rh-offday-intensity select{max-width:180px;min-height:30px;font-size:12px;padding:3px 6px}
+#off-day-choice .rh-offday-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:0;gap:8px}
+#off-day-choice .rh-offday-option{display:flex;flex-direction:column;gap:5px;min-width:0;padding:7px;background:#203248;border-radius:7px;border:1px solid #3c5268;box-sizing:border-box}
+#off-day-choice .rh-offday-option button{width:100%;min-height:38px;font-size:12px;padding:5px 6px}
+#off-day-choice .rh-offday-option p{font-size:12px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+#off-day-choice .rh-offday-cancel{justify-self:start;min-height:32px;padding:4px 12px;font-size:12px}
+@media(orientation:landscape) and (max-height:390px){
+ #off-day-choice{inset:3vh 5vw!important;padding:8px!important;gap:5px;max-height:94dvh}
+ #off-day-choice .rh-offday-option{padding:5px;gap:4px}
+ #off-day-choice .rh-offday-option button{min-height:34px}
+ #off-day-choice .rh-offday-option p{font-size:11px}
+}
+@media(orientation:portrait){#off-day-choice{grid-template-rows:auto auto auto auto}#off-day-choice .rh-offday-options{grid-template-columns:1fr}}

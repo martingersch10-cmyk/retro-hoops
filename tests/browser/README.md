@@ -21,3 +21,5 @@ RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/
 ```
 
 Follow-up optional browser checks (same disposable dependency setup and NODE_PATH): `accessibility.cjs`, `tutorial-comprehensive.cjs`, `main-settings.cjs`, `compact-overlays.cjs`, `compact-pagination.cjs`, and `menu-audit.cjs`. The last emits layout findings, including unreadably scaled pages; a completed audit is not a claim that all menus are release-ready.
+
+For saved career entry and off-day menus, run `continue-flow.cjs` and `off-day.cjs` in the same disposable Node project. Example: `HEIGHT=280 node tests/browser/off-day.cjs rest team individual cancel`. Optional `WEBKIT=1` for off-day/dynamic-menus and `--webkit` for continue-flow require locally available Playwright WebKit; this emulates phone dimensions and is not physical-device certification. The `phone-menu-audit.cjs` and `phone-trade.cjs` regression checks cover compact menu pages and the first trade offer.

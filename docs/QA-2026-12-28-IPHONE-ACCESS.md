@@ -1,0 +1,16 @@
+# iPhone landscape Continue / menu access
+
+Baseline: 308f9aabf58dd2b57763debc86aeaaca5e3311ca; five live core asset hashes matched GitHub before testing.
+
+## Reproduced and corrected
+
+- On a saved regular-season off day (Day 3, next fixture Day 4), Continue legitimately opens the activity selection. At 667×280 in an actual headless WebKit engine with iPhone user-agent/touch/landscape dimensions, the old dialog had 402px of content in a 250px viewport and the Rest Day button was occluded. This prevents advancing to Tip Off. The activity dialog now places its three options in responsive columns, keeps Cancel and training intensity accessible, and displays the next game day. Verified at 667×280 in WebKit: all four button centers within the screen and hit targets correct, client and scroll height both 261px. Rest, team practice, individual practice (including the training-summary Continue), and Cancel all tested; all successful choices advance one day only, then Continue → Tip Off reaches the Jump Ball. Genuine short-roster safeguards still route to Roster without advancing.
+- Dashboard retains the approved CONTINUE button and clearly labels the next action: game day / Tip Off, off-day activity, insufficient eligible roster, playoffs or offseason draft.
+- Comparison dropdowns previously changed a detached table (the visible comparison did not change). Selecting a player now updates the actual paginated table. Player Search previously rendered thousands of pixels of results into a compact single page, leaving most unreachable; paginated results preserve the query and allow further selection.
+- Short-landscape menu chrome/pagination now uses the available height better: compact tabs, smaller table pages, training/trade cards, draft-pick pages and bracket. Normal menu pages retain their navigation and controls.
+
+## Verification
+
+Fresh and reloaded saved career Continue → dashboard → Tip Off → Jump → active game verified in headless WebKit at 844×390, 812×375, 667×320, 667×280 and 568×280 (before, as applicable, and after candidate at selected sizes). Chromium touch tests verified saved game day, off day, eligible-reserve substitution, and roster shortage routing. Actual WebKit comparison selection/search pagination verified at 844×390 and 667×320. Chromium audit of 145 compact pages per size at 844×390 and 667×320 found no clipped controls, internal page scrolling, offscreen footers, JS errors or scale below .3 in fresh-career fixture. Three actual Back paths verified. 20 dependency-free suites passed; broad legacy expectations about superseded UI are not restored. Existing physical iOS and later career scenario certification remains separate; the WebKit Linux runner is a browser-engine test, not a physical iPhone. Existing user saves were not accessed or reset.
+
+An actual 667×320 touch navigation run also opened the roster profile tabs, all eight league tabs and Full League, selected and applied an individual training assignment, navigated Practice → Team Practice → Playbook and Back, entered the Front Office destinations, changed trade status, switched trade tabs, checked draft ownership year/pick paging, Settings and Back. Day/round stayed unchanged; no JS errors. Trade cards are reachable on the first page at both phone sizes.
