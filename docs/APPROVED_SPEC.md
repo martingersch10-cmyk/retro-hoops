@@ -1,6 +1,6 @@
 # RETRO HOOPS — Approved product specification
 
-Version: 2026-12-28.1
+Version: 2026-12-28.2
 Reference implementation: main at 9b3342b35a5cbfc3a7ec138a46d0ff8f14ccc363
 Repository: https://github.com/martingersch10-cmyk/retro-hoops
 Playable preview: https://martingersch10-cmyk.github.io/retro-hoops/
@@ -25,7 +25,7 @@ Status: consolidated approved product direction; not a blanket claim that each f
 
 ## Latest compact menu navigation (approved Dec 20 era)
 - Dark navy, cream, orange coherent retro design. All normal landscape menus compact and scroll-free, with fixed footer/navigation and pagination for long lists. Resize intelligently; actual physical iPhone/iPad validation still required. Earlier request to restore classic scrollable screen referred to older redesign and is superseded by later approved compact prototype. Don't revert the newer approved compact menus.
-- Main Menu: all three career slots directly, occupied resumes, empty creates; deletion double-confirmation. Settings accessible.
+- Main Menu: Franchise HQ is the main menu. Reopening a valid selected career goes straight to HQ (or its saved quarter-break checkpoint). Main menu buttons return to HQ without switching or reloading the career. First-time and recovery onboarding permits career selection if no active career can open. Settings → Manage Careers is the separate place to choose or create another of the three slots; deletion requires double confirmation. This supersedes the earlier direct-slot main menu decision (December 28).
 - Career Dashboard: season/day, team/record, timeline today + next 4 days ONLY, home vs PHX / away @ PHX; notifications, Roster, League, Development, Front Office; Continue at bottom right. On game day opens pregame, rest day advances exactly one day, offseason advances event. No standalone Schedule button, no separate full-season calendar, no redundant Next Game card.
 - Roster: lineup/stats/contracts; player cards with name and portrait, position/OVR, PTS/AST/REB, morale face, condition percent, injury/return date. Starting five/bench, manage rotation; profile opens by tap. Player profile contains Overview/Attributes, Statistics, Contract, History; all attributes compact numeric 0–99 (not bulky progress bars). Season and career stats include manual/sim, persist across trade; Back returns to actual originating screen and search text even after changing tabs (Q389).
 - League: standings, playoff bracket (projected until actual), league leaders, history. Highlight user's team; series results and advancing teams; colored outlines/logo, smaller logos for eliminated teams. League player search. No second calendar.

@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{chromium,webkit}=require('playwright-core'),bin=require('@sparticuz/chromium').default;
+const repo=process.env.RETRO_REPO||path.resolve(__dirname,'..','..');
+(async()=>{const b=process.env.WEBKIT?await webkit.launch({headless:true}):await chromium.launch({args:bin.args,executablePath:await bin.executablePath(),headless:true});try{
+const c=await b.newContext({viewport:{width:667,height:320},hasTouch:true,isMobile:true,serviceWorkers:'block'}),p=await c.newPage();p.setDefaultTimeout(30000);
+await p.route('http://retro.test/**',async r=>{const f=path.join(repo,new URL(r.request().url()).pathname.slice(1)||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();});
+await p.goto('http://retro.test/');await p.evaluate(()=>{localStorage.setItem('retro-hoops-active-slot','1');localStorage.setItem('retro-hoops-career-v1','synthetic unreadable save');localStorage.setItem('retro-hoops-career-v1-slot-2','unselected synthetic save');});
+await p.reload();await p.locator('.career-open-warning:visible').waitFor();assert.equal(await p.locator('#season-panel.open').count(),0);const slots=await p.evaluate(()=>[localStorage.getItem('retro-hoops-active-slot'),localStorage.getItem('retro-hoops-career-v1'),localStorage.getItem('retro-hoops-career-v1-slot-2')]);assert.deepEqual(slots,['1','synthetic unreadable save','unselected synthetic save']);console.log('PASS unreadable selected save preserved; no unexpected career switch or overwrite');await c.close();
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

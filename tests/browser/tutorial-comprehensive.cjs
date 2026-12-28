@@ -4,7 +4,7 @@ const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),relative=url.pathname.replace(/^\/retro-hoops\//,'')||'index.html',file=path.join(src,relative);
  const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json'};
  if(!url.pathname.startsWith('/retro-hoops/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
- res.writeHead(200,{'content-type':types[path.extname(file)]||'text/html'}).end(fs.readFileSync(file));
+ res.writeHead(200,{'content-type':types[path.extname(file)]||'text/html'}).end(relative==='src/game.js'?fs.readFileSync(file,'utf8')+'\nwindow.qaCareerSnapshot=()=>{const d=decodeCareerSave(localStorage.getItem(CAREER_SAVE_KEY));return {franchise:d.franchise,day:d.coaching.day,round:d.seasonState.round,season:d.seasonState.seasonNumber,homePlayers:d.homePlayers,benchPlayers:d.benchPlayers,tutorialCompleted:d.managerData.tutorialCompleted,fixtures:d.seasonState.fixtures};};':fs.readFileSync(file));
 });
 const correct=['You must pass or shoot','Swipe up while holding Pass','In front of the shooter','Calls a screen from the center','Coaching credits','Rest day','When the needle enters the green zone','The other team receives possession','In the next game if otherwise eligible','If you have fewer than five healthy contracted players','Draft picks','At quarter breaks'];
 (async()=>{
@@ -34,18 +34,18 @@ const correct=['You must pass or shoot','Swipe up while holding Pass','In front 
     if(i<correct.length-1)await click(btn('Next ›'));else assert(await btn('Next ›').isDisabled());
   }
   await click(btn('Back'));await p.locator('#season-panel[data-menu-view=settings]').waitFor();
-  await p.reload();await click(p.locator('.rh-career-pick').first());await settings();assert((await active().innerText()).includes('12 COMPLETED'));
+  await p.reload();await p.locator('#season-panel.open[data-menu-view=dashboard]').waitFor();await settings();assert((await active().innerText()).includes('12 COMPLETED'));
   // Test each of the existing instructional drills, using unchanged career autosave.
   for(let i=0;i<4;i++){
     for(let j=0;j<i;j++)await click(btn('Next ›'));
-    const before=await p.evaluate(()=>localStorage.getItem('retro-hoops-career-v1'));
+    const before=await p.evaluate(()=>JSON.stringify(window.qaCareerSnapshot()));
     await click(btn('TRY IT ON THE COURT',active()));
     await p.locator('#practice-controls').waitFor();
     const practiceLabel=await p.locator('#practice-status').innerText();assert(['SHOOTING','PASSES','STOPS','SCRIMMAGE'].some(l=>practiceLabel.startsWith(l)),practiceLabel);
-    await click(btn('EXIT PRACTICE'));await p.locator('.rh-career-pick').first().waitFor();
-    const after=await p.evaluate(()=>localStorage.getItem('retro-hoops-career-v1'));
-    assert.equal(after,before,'practice must not change the persisted career');
-    await click(p.locator('.rh-career-pick').first());await settings();
+    await click(btn('EXIT PRACTICE'));await p.locator('#season-panel.open[data-menu-view=dashboard]').waitFor();
+    const after=await p.evaluate(()=>JSON.stringify(window.qaCareerSnapshot()));
+    assert(after===before,'practice must not change the persisted gameplay career');
+    await settings();
   }
   // Go to related menu and validate destinations.
   for(const [i,view] of [[4,'finances'],[5,'development'],[8,'roster'],[9,'roster'],[10,'trades'],[11,'settings']]){

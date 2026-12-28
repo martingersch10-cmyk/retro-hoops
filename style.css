@@ -569,3 +569,19 @@ body:has(.overlay.pregame-ready) :is(#franchise-toggle,#coach-toggle,#manage-tog
  #off-day-choice .rh-offday-option p{font-size:11px}
 }
 @media(orientation:portrait){#off-day-choice{grid-template-rows:auto auto auto auto}#off-day-choice .rh-offday-options{grid-template-columns:1fr}}
+
+/* A restored quarter checkpoint must always have a reachable Resume button. */
+@media (orientation:landscape) and (max-height:600px){
+ #pause-overlay{z-index:50}
+ #pause-overlay .timeout-panel{box-sizing:border-box;width:min(94vw,720px)!important;max-width:none!important;max-height:calc(100dvh - 12px)!important;padding:8px 10px!important;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;align-items:center;overflow:auto!important}
+ #timeout-title{grid-column:1/-1;grid-row:1;font-size:clamp(18px,3vw,28px)!important;line-height:1.1;margin:0!important}
+ #timeout-message{grid-column:1/-1;grid-row:2;font-size:12px!important;margin:0!important;line-height:1.2}
+ #pause-overlay .rh-break-stats{grid-column:1/-1;grid-row:3;display:flex!important;align-items:center;flex-wrap:wrap;gap:5px 10px!important;max-height:min(25dvh,72px)!important;overflow:auto!important;margin:0!important;font-size:11px!important;line-height:1.15}
+ #pause-overlay .rh-break-stats p{margin:0!important;font-size:11px}
+ #pause-overlay .timeout-panel>select{grid-row:4;min-width:0;width:100%;min-height:30px;padding:3px 5px;font-size:12px}
+ #pause-overlay .rh-break-presets{grid-column:1/-1;grid-row:5;gap:3px!important;font-size:11px;justify-content:center}
+ #pause-overlay .rh-break-presets button{min-height:27px;padding:3px 6px;font-size:11px}
+ #pause-overlay .rh-break-sub{grid-row:6;grid-column:1;min-height:34px;padding:4px;font-size:11px}
+ #pause-overlay .rh-break-designer{grid-row:6;grid-column:2;min-height:34px;padding:4px;font-size:11px}
+ #pause-overlay #resume-btn{grid-row:6;grid-column:3/5;min-height:36px;margin:0;width:100%;padding:4px 8px;font-size:15px!important}
+}

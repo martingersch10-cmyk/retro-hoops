@@ -1889,7 +1889,7 @@ document.getElementById('start-btn').addEventListener('click',()=>{if(running||m
 });
 document.getElementById('pregame-back-btn').addEventListener('click',()=>{document.getElementById('pregame-jersey')?.remove();activeSeasonFixture=null;ui.overlay.classList.add('hidden');ui.overlay.classList.remove('pregame-ready');document.getElementById('pregame-back-btn').hidden=true;document.getElementById('career-home').hidden=false;document.querySelector('.manager-start-panel small').hidden=false;seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');seasonActionBar.classList.add('visible');});
 document.getElementById('timeout-btn').addEventListener('click',()=>{if(!running||paused||!inbound||timeoutsRemaining<=0)return;timeoutsRemaining--;reassessOpponentAtBreak('timeout');defensePicker.value=managerData.defensiveScheme||'Man-to-man';home.concat(benchPlayers,away,opponentBench).forEach(p=>p.stats.stamina=Math.min(100,p.stats.stamina+10));paused=true;refreshBreakStats();controls.setActionsVisible(false);document.getElementById('timeout-title').textContent='TIMEOUT';document.getElementById('timeout-message').textContent=timeoutsRemaining+' TIMEOUT'+(timeoutsRemaining===1?'':'S')+' REMAINING';ui.pause.classList.remove('hidden');ui.timeout.textContent=timeoutsRemaining>0?'TIMEOUT · '+timeoutsRemaining:'NO TIMEOUTS';ui.timeout.disabled=timeoutsRemaining<=0;});
-const breakStats=document.createElement('div');breakStats.style.cssText='max-height:30vh;overflow:auto;text-align:left;font-size:12px';document.getElementById('resume-btn').before(breakStats);
+const breakStats=document.createElement('div');breakStats.className='rh-break-stats';breakStats.style.cssText='max-height:30vh;overflow:auto;text-align:left;font-size:12px';document.getElementById('resume-btn').before(breakStats);
 function refreshBreakStats(){refreshOffense();breakStats.replaceChildren();const score=document.createElement('p');score.textContent=homeTeam.name+' '+homeScore+' – '+awayScore+' '+awayTeam.name;breakStats.append(score);
  if(quarterBreak){
   breakStats.style.cssText='text-align:left;font-size:12px;display:grid;gap:6px;margin-bottom:12px';
@@ -1904,7 +1904,7 @@ function refreshBreakStats(){refreshOffense();breakStats.replaceChildren();const
  }
  breakStats.style.cssText='max-height:30vh;overflow:auto;text-align:left;font-size:12px';
  [home.concat(benchPlayers),away.concat(opponentBench)].forEach((team,i)=>{const totals=team.reduce((a,p)=>{const b=gameStat(p);return {pts:a.pts+b.pts,reb:a.reb+b.reb,ast:a.ast+b.ast};},{pts:0,reb:0,ast:0});const h=document.createElement('strong');h.textContent=(i?awayTeam.name:homeTeam.name)+' · '+totals.pts+' PTS · '+totals.reb+' REB · '+totals.ast+' AST';breakStats.append(h);team.forEach(p=>{const b=gameStat(p),row=document.createElement('div');row.textContent=p.name+' · '+b.pts+' PTS · '+b.reb+' REB · '+b.ast+' AST · '+(b.fouls||0)+' PF'+(!i?' · '+Math.round(p.stats.stamina)+'% stamina · '+(p.stats.minutesPlayed||0).toFixed(1)+' MIN':'');breakStats.append(row);});});}
-const breakSub=document.createElement('button');breakSub.textContent='SUBSTITUTIONS';breakSub.onclick=()=>{renderBenchPanel();benchPanel.style.zIndex='10000';benchPanel.classList.add('open');};document.getElementById('resume-btn').before(breakSub);
+const breakSub=document.createElement('button');breakSub.className='rh-break-sub';breakSub.textContent='SUBSTITUTIONS';breakSub.onclick=()=>{renderBenchPanel();benchPanel.style.zIndex='10000';benchPanel.classList.add('open');};document.getElementById('resume-btn').before(breakSub);
 function offenseSelect(label,key,values){const el=document.createElement('select');el.setAttribute('aria-label',label);values.forEach(v=>el.add(new Option(v,v)));el.value=managerData[key]||values[0];el.onchange=()=>{managerData[key]=el.value;saveCareer();};document.getElementById('resume-btn').before(el);return el;}
 const offensePicker=offenseSelect('Offensive tactic','offensiveScheme',['Balanced','Inside scoring','Perimeter shooting','Pick-and-roll','Isolation','Post-up','Fast breaks']);
 const pacePicker=offenseSelect('Offensive pace','offensivePace',['Normal','Slow','Fast']);
@@ -1916,7 +1916,7 @@ function validatedTacticalPreset(p,roster){
  if(!p)return null;
  return {offensiveScheme:['Balanced','Inside scoring','Perimeter shooting','Pick-and-roll','Isolation','Post-up','Fast breaks'].includes(p.offensiveScheme)?p.offensiveScheme:'Balanced',offensivePace:['Normal','Slow','Fast'].includes(p.offensivePace)?p.offensivePace:'Normal',defensiveScheme:['Man-to-man','Full-court press','Trap defense'].includes(p.defensiveScheme)?p.defensiveScheme:'Man-to-man',preferredScorer:roster.includes(p.preferredScorer)?p.preferredScorer:'No preference'};
 }
-const presetPanel=document.createElement('section');presetPanel.style.cssText='display:flex;flex-wrap:wrap;gap:5px;align-items:center';presetPanel.append(document.createTextNode('TACTICAL PRESETS '));
+const presetPanel=document.createElement('section');presetPanel.className='rh-break-presets';presetPanel.style.cssText='display:flex;flex-wrap:wrap;gap:5px;align-items:center';presetPanel.append(document.createTextNode('TACTICAL PRESETS '));
 for(let i=0;i<3;i++){
  const load=document.createElement('button'),save=document.createElement('button');load.textContent='LOAD '+(i+1);save.textContent='SAVE '+(i+1);
  load.onclick=()=>{if(!running||!paused)return;const p=validatedTacticalPreset(managerData.tacticalPresets?.[i],homeTeam.roster);if(!p){setMessage('PRESET EMPTY');return;}Object.assign(managerData,p);refreshOffense();defensePicker.value=p.defensiveScheme;setMessage('TACTICS '+(i+1)+' LOADED');saveCareer();};
@@ -1924,7 +1924,7 @@ for(let i=0;i<3;i++){
  presetPanel.append(load,save);
 }
 document.getElementById('resume-btn').before(presetPanel);
-const designerButton=document.createElement('button');designerButton.textContent='DRAW UP PLAY';designerButton.onclick=openPlayDesigner;document.getElementById('resume-btn').before(designerButton);
+const designerButton=document.createElement('button');designerButton.className='rh-break-designer';designerButton.textContent='DRAW UP PLAY';designerButton.onclick=openPlayDesigner;document.getElementById('resume-btn').before(designerButton);
 let quarterBreak=false;
 let doubleTeamActive=false;
 const doubleTeamButton=document.createElement('button');doubleTeamButton.textContent='DOUBLE TEAM';doubleTeamButton.setAttribute('aria-pressed','false');doubleTeamButton.style.cssText='position:fixed;right:12px;top:140px;z-index:30;display:none';document.body.append(doubleTeamButton);
@@ -2399,7 +2399,7 @@ function switchCareerSlot(slot,erase=false){
   return;
  }
  if(careerStarted&&!careerSlotRemoved&&!saveCareer())return alert('Current career could not be saved. You can delete an unused slot to free space.');
- try{localStorage.setItem(CAREER_SLOT_KEY,String(slot));}catch(e){showCareerSaveWarning(e);return;}careerStarted=false;location.reload();
+ try{localStorage.setItem(CAREER_SLOT_KEY,String(slot));}catch(e){showCareerSaveWarning(e);return;}try{if(typeof sessionStorage!=='undefined')sessionStorage.setItem('retro-hoops-open-selected','1');}catch{}careerStarted=false;location.reload();
 }
 function renderMainCareerChoices(){
  const host=document.getElementById('career-home'), slots=document.createElement('div');slots.className='rh-career-slots';
@@ -3141,7 +3141,7 @@ function simulateOffseasonOpponentTrades(){
 function advanceDraft(skip=false){do{const slot=currentDraftSlot();if(seasonState.phase!=='draft'||!slot||slot.team===homeTeam.short)return;if(!canAffordDraft(seasonTeamByCode[slot.team],slot)){passDraftSlot();continue;}const best=seasonState.draft.map((p,i)=>({p,i})).filter(x=>!x.p.selected).sort((a,b)=>opponentRosterValue(seasonTeamByCode[slot.team],b.p,seasonTeamByCode[slot.team].roster,slot.round)-opponentRosterValue(seasonTeamByCode[slot.team],a.p,seasonTeamByCode[slot.team].roster,slot.round))[0];if(!best)return;draftPlayer(best.i,true);}while(skip);}
 
 function seasonTable(conf){const teams=sortedConference(conf);return '<table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PF</th><th>PA</th></tr></thead><tbody>'+teams.map((t,i)=>{const s=seasonState.standings[t.short];return '<tr><td>'+(i+1)+'</td><td>'+t.city+' '+t.name+'</td><td>'+s.w+'-'+s.l+'</td><td>'+s.pf+'</td><td>'+s.pa+'</td></tr>';}).join('')+'</tbody></table>';}
-function seasonButton(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.addEventListener('click',()=>{if(managerCareer.retired)return;fn();saveCareer();});return b;}
+function seasonButton(label,fn,disabled=false,allowRetiredNavigation=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.addEventListener('click',()=>{if(managerCareer.retired&&!allowRetiredNavigation)return;fn();saveCareer();});return b;}
 function signFreeAgent(){seasonState.lastResult='Free-agent signing is disabled. Use trades and the draft.';return false;}
 function contractSalaryDemand(profile){
  const rating=profile.overall??70,age=profile.age??25,potential=profile.potential??rating;
@@ -4331,11 +4331,11 @@ function renderRetiredManager(){
  seasonPanel.appendChild(managerCard('CAREER RECORD',managerCareer.regularWins+'–'+managerCareer.regularLosses+' · '+managerCareer.championships+' championships · '+managerCareer.seasonsManaged+' completed seasons'));
  for(const row of managerCareer.history||[])seasonPanel.appendChild(managerCard('S'+row.season+' · '+row.team,row.wins+'–'+row.losses+' · '+row.playoffResult));
  for(const award of managerCareer.awards||[])if((managerCareer.history||[]).some(row=>row.season===award.season&&row.team===award.team))seasonPanel.appendChild(managerCard(award.type,'S'+award.season+' · '+award.team));
- const exportButton=document.createElement('button');exportButton.textContent='EXPORT CAREER STATISTICS (JSON)';exportButton.onclick=exportCareerStatistics;seasonPanel.appendChild(exportButton);renderCareerSlots(seasonPanel);
+ const exportButton=document.createElement('button');exportButton.textContent='EXPORT CAREER STATISTICS (JSON)';exportButton.onclick=exportCareerStatistics;seasonPanel.appendChild(exportButton);
 }
 /* Menu presentation lives above the existing career/game engine. No sample saves or
    simulated UI-only results: every action uses the existing career functions. */
-const RH_MENU_NAMES={dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE','practice-team':'TEAM PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',tutorial:'INTERACTIVE TUTORIAL',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
+const RH_MENU_NAMES={'career-slots':'MANAGE CAREERS',dashboard:'FRANCHISE HQ',roster:'ROSTER',contracts:'CONTRACTS','roster-stats':'ROSTER STATISTICS',standings:'LEAGUE STANDINGS',stats:'LEAGUE STATISTICS',playoffs:'PLAYOFFS',development:'DEVELOPMENT',practice:'PRACTICE','practice-team':'TEAM PRACTICE',trades:'TRADE CENTER',draft:'DRAFT BOARD','front-office-home':'FRONT OFFICE',overview:'MANAGER CAREER',jobs:'COACHING JOBS',staff:'COACHING STAFF',finances:'FINANCES',settings:'SETTINGS',tutorial:'INTERACTIVE TUTORIAL',playbook:'PLAYBOOK',hall:'HALL OF FAME','last-game':'GAME RESULTS','career-history':'CAREER HISTORY','career-stats':'CAREER STATISTICS'};
 function menuTitle(view){return RH_MENU_NAMES[view]||view.replaceAll('-',' ').toUpperCase();}
 function realMenuDOM(){return typeof document.createElement('div').getClientRects==='function';}
 let compactMenuPage=0,compactMenuKey='',compactProfileTab='Attributes',compactDraftPane='Prospects',compactTradeTab='New trade';
@@ -4344,9 +4344,14 @@ function returnToMainCareer(){
  document.getElementById('team-picker').classList.add('hidden');document.getElementById('career-home').classList.remove('hidden');
  ui.overlay.classList.remove('hidden');renderMainCareerChoices();
 }
+function openMainMenu(){
+ if(!careerStarted){returnToMainCareer();return;}
+ // HQ is the main menu. Navigating within a career must not reload or change slots.
+ compactMenuKey='';compactMenuPage=0;openDashboardView('dashboard');
+}
 function menuBack(){
  const v=seasonState.view;
- if(v==='settings'&&!careerStarted){returnToMainCareer();return;}
+ if(v==='settings'&&!careerStarted){returnToMainCareer();return;}if(v==='career-slots'){openDashboardView('settings');return;}
  openDashboardView(v==='contracts'?compactContractsParent:v==='playbook'?compactPlaybookParent:['career-history','career-stats'].includes(v)?'overview':['trades','draft','finances','staff','jobs','overview','player-search','comparison'].includes(v)?'front-office-home':v==='practice-team'?'practice':v==='practice'?'development':v==='tutorial'?'settings':'dashboard');
 }
 function menuNav(items,active){const nav=document.createElement('div');nav.className='rh-menu-tabs';for(const [label,fn] of items){const b=seasonButton(label,fn);if(label===active)b.classList.add('active');nav.appendChild(b);}return nav;}
@@ -4370,7 +4375,7 @@ function compactFrame(nodes,{title=null,nav=null,back=menuBack,primary=null,key=
  seasonPanel.classList.add('rh-menu');seasonPanel.dataset.menuView=key;seasonPanel.replaceChildren();
  const top=document.createElement('header');top.className='rh-menu-header';
  const brand=document.createElement('strong');brand.textContent='RETRO HOOPS';const team=document.createElement('small');team.textContent=careerStarted?'SEASON '+seasonState.seasonNumber+' · '+homeTeam.city+' '+homeTeam.name:'GLOBAL SETTINGS';
- const settings=seasonButton('Settings',()=>openDashboardView('settings'));const main=seasonButton('Main menu',()=>{if(!careerStarted){returnToMainCareer();return;}if(!saveCareer())return;careerStarted=false;location.reload();});top.append(brand,team,main,settings);seasonPanel.appendChild(top);
+ const settings=seasonButton('Settings',()=>openDashboardView('settings'),false,true);const main=seasonButton('Main menu',openMainMenu,false,true);top.append(brand,team,main,settings);seasonPanel.appendChild(top);
  if(title){const h=document.createElement('h2');h.className='rh-menu-title';h.textContent=title;seasonPanel.appendChild(h);}
  if(nav)seasonPanel.appendChild(nav);
  const stage=document.createElement('div');stage.className='rh-menu-stage';seasonPanel.appendChild(stage);
@@ -4396,9 +4401,9 @@ function compactFrame(nodes,{title=null,nav=null,back=menuBack,primary=null,key=
  }
  flush();if(!pages.length)page([managerCard('NO ITEMS','There is nothing to display yet.')]);
  const footer=document.createElement('footer');footer.className='rh-menu-footer';
- const b=seasonButton(dashboard?'Main menu':'Back',dashboard?()=>{if(saveCareer()){careerStarted=false;location.reload();}}:back);
- const pager=document.createElement('div');pager.className='rh-pager';const prev=seasonButton('‹ Previous',()=>show(compactMenuPage-1)),next=seasonButton('Next ›',()=>show(compactMenuPage+1)),count=document.createElement('small');pager.append(prev,count,next);footer.append(b,pager);
- if(primary)footer.append(primary);else if(dashboard){const c=seasonButton('CONTINUE',()=>{if(seasonState.phase==='draft'||seasonState.phase==='complete')openDashboardView('draft');else advanceDashboardDay();});c.className='rh-primary';const action=document.createElement('div');action.className='rh-dashboard-continue';action.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;flex:none';const caption=document.createElement('small');caption.className='rh-continue-caption';caption.id='dashboard-continue-caption';caption.style.cssText='font-size:9px;font-weight:700;line-height:1.1;color:#e2e8f0;text-align:center;white-space:nowrap';caption.textContent=dashboardContinueCaption();c.setAttribute('aria-describedby',caption.id);action.append(c,caption);footer.appendChild(action);}else{const spacer=document.createElement('span');footer.appendChild(spacer);}
+ const b=seasonButton(dashboard?'Main menu':'Back',dashboard?openMainMenu:back,false,true);
+ const pager=document.createElement('div');pager.className='rh-pager';const prev=seasonButton('‹ Previous',()=>show(compactMenuPage-1),false,true),next=seasonButton('Next ›',()=>show(compactMenuPage+1),false,true),count=document.createElement('small');pager.append(prev,count,next);footer.append(b,pager);
+ if(primary)footer.append(primary);else if(dashboard&&!managerCareer.retired){const c=seasonButton('CONTINUE',()=>{if(seasonState.phase==='draft'||seasonState.phase==='complete')openDashboardView('draft');else advanceDashboardDay();});c.className='rh-primary';const action=document.createElement('div');action.className='rh-dashboard-continue';action.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;flex:none';const caption=document.createElement('small');caption.className='rh-continue-caption';caption.id='dashboard-continue-caption';caption.style.cssText='font-size:9px;font-weight:700;line-height:1.1;color:#e2e8f0;text-align:center;white-space:nowrap';caption.textContent=dashboardContinueCaption();c.setAttribute('aria-describedby',caption.id);action.append(c,caption);footer.appendChild(action);}else{const spacer=document.createElement('span');footer.appendChild(spacer);}
  seasonPanel.appendChild(footer);
  function show(n){compactMenuPage=Math.max(0,Math.min(pages.length-1,n));pages.forEach((x,i)=>x.hidden=i!==compactMenuPage);prev.disabled=compactMenuPage===0;next.disabled=compactMenuPage===pages.length-1;count.textContent=(compactMenuPage+1)+' / '+pages.length;pager.hidden=pages.length<2;requestAnimationFrame(compactFit);}
  show(compactMenuPage);
@@ -4463,7 +4468,7 @@ function renderDraftPickSaleCenter(){
 }
 function renderSeasonPanelLegacy(searchQuery=''){
  seasonPanel.replaceChildren();
- if(managerCareer.retired){renderRetiredManager();return;}
+ if(managerCareer.retired&&!['settings','career-slots'].includes(seasonState.view)){renderRetiredManager();return;}
  seasonActionBar.classList.add('visible');
  if(seasonState.view==='ceremony'){renderSeasonCeremony();saveCareer();return;}if(seasonState.view==='dashboard'){renderDashboard();saveCareer();return;}
  document.body.classList.remove('dashboard-active');
@@ -4601,7 +4606,7 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
 }else if(seasonState.view==='settings'){
   seasonActionBar.classList.remove("visible");
   const h=document.createElement('h3');h.textContent='GAME SETTINGS';seasonPanel.appendChild(h);
-  if(careerStarted)seasonPanel.appendChild(seasonButton('INTERACTIVE TUTORIAL',()=>openDashboardView('tutorial')));
+  if(careerStarted){seasonPanel.appendChild(seasonButton('MANAGE CAREERS',()=>openDashboardView('career-slots'),false,true));if(!managerCareer.retired)seasonPanel.appendChild(seasonButton('INTERACTIVE TUTORIAL',()=>openDashboardView('tutorial')));}
   const matchCard=managerCard('MATCH SETTINGS','Choose how long each of the four quarters lasts. Changes apply to your next game.');const quarterLabel=document.createElement('label');quarterLabel.textContent='QUARTER LENGTH';quarterLabel.style.display='block';quarterLabel.style.fontWeight='900';quarterLabel.style.marginTop='8px';const quarterSelect=managerSelect([2,3,4,5].map(v=>({value:String(v),label:v+' minutes'})),String(gameSettings.quarterLength));quarterSelect.setAttribute('aria-label','Quarter length');quarterSelect.addEventListener('change',()=>{gameSettings.quarterLength=Number(quarterSelect.value);saveGameSettings();});const difficultyLabel=document.createElement('label');difficultyLabel.textContent='DIFFICULTY';difficultyLabel.style.display='block';difficultyLabel.style.marginTop='12px';const difficultySelect=managerSelect(['easy','normal','hard'].map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)})),gameSettings.difficulty);difficultySelect.setAttribute('aria-label','Difficulty');difficultySelect.addEventListener('change',()=>{gameSettings.difficulty=difficultySelect.value;saveGameSettings();});matchCard.append(quarterLabel,quarterSelect,difficultyLabel,difficultySelect);const adaptive=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=gameSettings.adaptiveDifficulty;check.onchange=()=>{gameSettings.adaptiveDifficulty=check.checked;saveGameSettings();};adaptive.append(check,document.createTextNode(' Adaptive difficulty (adjusts between games)'));matchCard.appendChild(adaptive);const access=managerCard('ACCESSIBILITY','Blue/orange teams with outlined symbols. Motion effects do not change controls or timing.');const cb=document.createElement('input');cb.type='checkbox';cb.checked=gameSettings.colorblind;cb.onchange=()=>{gameSettings.colorblind=cb.checked;saveGameSettings();};const label=document.createElement('label');label.append(cb,document.createTextNode(' Colorblind-friendly mode'));access.appendChild(label);const motionLabel=document.createElement('label');motionLabel.textContent='Motion effects';motionLabel.style.display='block';const motionSelect=managerSelect([{value:'system',label:'System setting'},{value:'reduced',label:'Reduced motion'},{value:'full',label:'Full motion'}],gameSettings.motionPreference);motionSelect.setAttribute('aria-label','Motion effects');motionSelect.addEventListener('change',()=>{gameSettings.motionPreference=motionSelect.value;saveGameSettings();});motionLabel.appendChild(motionSelect);access.appendChild(motionLabel);seasonPanel.append(matchCard,access);
   const audioCard=managerCard('AUDIO SETTINGS','Adjust music and sound effects independently. Championship victory audio and crowd cheers use the sound effects volume. Set either slider to 0 to mute it.');
   const addVolumeControl=(label,key)=>{const wrap=document.createElement('div');wrap.style.margin='12px 0';const line=document.createElement('div');line.style.display='flex';line.style.justifyContent='space-between';line.style.alignItems='center';line.style.gap='8px';const name=document.createElement('label');name.textContent=label;name.style.fontWeight='900';const value=document.createElement('strong');value.textContent=gameSettings[key]+'%';line.append(name,value);const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(gameSettings[key]);slider.style.width='100%';slider.setAttribute('aria-label',label);slider.addEventListener('input',()=>{gameSettings[key]=Number(slider.value);value.textContent=slider.value+'%';saveGameSettings();applyAudioSettings();if(key==='musicVolume'&&running&&gameSettings.musicVolume>0)startMusic();});wrap.append(line,slider);audioCard.appendChild(wrap);};
@@ -4623,7 +4628,10 @@ const h=document.createElement('h3');h.textContent='PLAYBOOK';seasonPanel.append
    seasonPanel.appendChild(buttonHeading);seasonPanel.appendChild(buttonHint);
    Array.from(buttonEditor.children).forEach(row=>{row.classList.add('rh-control-edit');seasonPanel.appendChild(row);});
   }
-  if(careerStarted){seasonPanel.appendChild(managerCard('CAREER SAVE','Three separate local careers. Progress is saved automatically in this browser.'));renderCareerSlots(seasonPanel);}
+  }else if(seasonState.view==='career-slots'){
+   seasonActionBar.classList.remove('visible');
+   seasonPanel.appendChild(managerCard('CAREER MANAGEMENT','Switch or start a separate career. Your current career is saved before switching.'));
+   renderCareerSlots(seasonPanel);
   }else if(seasonState.view==='hall'){
   renderHallOfFame();
   }else if(seasonState.view==='draft'){
@@ -4829,4 +4837,16 @@ document.getElementById('new-career-btn').addEventListener('click',()=>{if(caree
 document.getElementById('create-career-btn').addEventListener('click',()=>{beginNewCareer(teamSelect.value);ui.overlay.classList.add('hidden');seasonState.view='dashboard';renderSeasonPanel();seasonPanel.classList.add('open');});
 document.getElementById('load-career-btn').addEventListener('click',()=>{if(loadCareer()){openLoadedCareer();}else alert('No valid career save found on this device.');});
 document.getElementById('load-career-btn').disabled=!localStorage.getItem(CAREER_SAVE_KEY);
-if(typeof sessionStorage!=='undefined'&&sessionStorage.getItem('retro-hoops-open-selected')==='1'){sessionStorage.removeItem('retro-hoops-open-selected');if(localStorage.getItem(CAREER_SAVE_KEY)&&loadCareer())openLoadedCareer();else document.getElementById('new-career-btn').click();}
+let explicitlySelectedCareer=false;
+try{if(typeof sessionStorage!=='undefined'&&sessionStorage.getItem('retro-hoops-open-selected')==='1'){sessionStorage.removeItem('retro-hoops-open-selected');explicitlySelectedCareer=true;}}catch{}
+if(realMenuDOM()&&localStorage.getItem(CAREER_SAVE_KEY)){
+ // Never overwrite a corrupt save or silently switch to a different slot.
+ // A valid saved career opens straight to HQ (or its existing quarter checkpoint).
+ if(loadCareer())openLoadedCareer();
+ else{
+  careerStarted=false;document.body.classList.add('manager-start');
+  const warning=document.createElement('small');warning.className='career-open-warning';
+  warning.textContent='The selected career could not be opened. Its save has not been changed.';
+  document.getElementById('career-home').prepend(warning);
+ }
+}else if(explicitlySelectedCareer&&!localStorage.getItem(CAREER_SAVE_KEY))document.getElementById('new-career-btn').click();

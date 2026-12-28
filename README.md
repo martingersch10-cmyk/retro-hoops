@@ -7,7 +7,7 @@ A mobile-first, touch-controlled arcade basketball and franchise management game
 ## Current design
 
 - Five-on-five overhead basketball, with passing, shooting, rebounding, defense, fouls, substitutions, play calling, stamina and overtime.
-- Three browser-local career slots, 20 fictional teams and a combined playable/simulated season, playoffs and championship history.
+- Franchise HQ main menu with three browser-local career slots managed from Settings, 20 fictional teams and a combined playable/simulated season, playoffs and championship history.
 - Compact franchise menus, player development and practice, roster management, contracts, emergency replacements and a three-round draft.
 - Player-for-draft-pick sales with protected players, stable offers and eligibility checks.
 - Responsive touch-first browser game with an offline PWA shell after first successful online load.
