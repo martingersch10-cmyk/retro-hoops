@@ -46,6 +46,32 @@ export function runTests(){
  for(const [team,score] of [[box.home,box.homeScore],[box.away,box.awayScore]])if(box.rows.filter(r=>r.team===team).reduce((sum,r)=>sum+r.pts,0)!==score)throw Error('box mismatch');
  result.push('regular simulation score and box');
  running=true;paused=false;const oldTimeouts=timeoutsRemaining;document.visibilityState='hidden';globalThis.testVisibility();if(!paused||!manualPausePanel||timeoutsRemaining!==oldTimeouts)throw Error('pause failed');manualPausePanel.children.at(-1).onclick();if(paused)throw Error('resume failed');running=false;document.visibilityState='visible';result.push('visibility pause/resume');
+ // Pause/timeout Resume must preserve the inbound side's action visibility.
+ const actionPanel=findClass(canvas.parentElement,'game-actions');
+ assert.ok(actionPanel,'real action panel');
+ running=true;paused=false;quarterBreak=false;timeoutsRemaining=2;
+ for(const side of ['away','home']){
+  beginInbound(side,side==='home'?58:902,270,true);
+  const visible=side==='home',beforeTimeouts=timeoutsRemaining;
+  assert.equal(actionPanel.style.display==='flex',visible,'inbound actions before pause');
+  manualPause();assert.equal(actionPanel.style.display,'none');
+  manualPausePanel.children.at(-1).onclick();
+  assert.equal(paused,false);assert.equal(inbound.side,side);
+  assert.equal(actionPanel.style.display==='flex',visible,'manual Resume respects inbound side');
+  document.visibilityState='hidden';globalThis.testVisibility();
+  manualPausePanel.children.at(-1).onclick();document.visibilityState='visible';
+  assert.equal(actionPanel.style.display==='flex',visible,'interruption Resume respects inbound side');
+  assert.equal(timeoutsRemaining,beforeTimeouts);
+  ui.timeout.listeners.click[0]();
+  assert.equal(timeoutsRemaining,beforeTimeouts-1);assert.equal(actionPanel.style.display,'none');
+  document.getElementById('resume-btn').listeners.click[0]();
+  assert.equal(paused,false);assert.equal(inbound.side,side);
+  assert.equal(actionPanel.style.display==='flex',visible,'timeout Resume respects inbound side');
+  result.push(side+' inbound Resume visibility');
+ }
+ inbound=null;givePossession('home',home[0]);manualPause();
+ manualPausePanel.children.at(-1).onclick();assert.equal(actionPanel.style.display,'flex');
+ running=false;result.push('live play Resume enables actions');
  seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')))throw Error('emergency roster failed');if(homeTeam.roster.length!==5||home.filter(p=>playerProfileOverall(p.stats)===40&&playerSalary(p.name)===0).length!==2)throw Error('emergency rating or count');result.push('emergency minimum roster');
  if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))||homeTeam.roster.length!==5)throw Error('duplicate emergency players');result.push('emergency idempotence');
  return result;

@@ -25,3 +25,9 @@ Follow-up optional browser checks (same disposable dependency setup and NODE_PAT
 For saved career entry and off-day menus, run `continue-flow.cjs` and `off-day.cjs` in the same disposable Node project. Example: `HEIGHT=280 node tests/browser/off-day.cjs rest team individual cancel`. Optional `WEBKIT=1` for off-day/dynamic-menus and `--webkit` for continue-flow require locally available Playwright WebKit; this emulates phone dimensions and is not physical-device certification. The `phone-menu-audit.cjs` and `phone-trade.cjs` regression checks cover compact menu pages and the first trade offer.
 
 The current main menu is Franchise HQ. `main-menu-hq.cjs` checks direct selected-career launch, Main menu navigation, Settings → Manage Careers, slot isolation and retired archive access. `career-recovery.cjs` verifies an unreadable selected test save is not overwritten or silently switched. Both run in desktop or touch browser; set `WEBKIT=1` to use an available Playwright WebKit runner.
+
+The inbound Resume regression uses a disposable game and the actual controls and Pause/Timeout/Resume handlers. The test holds an inbound long enough to tap the controls, then lets the normal inbound pass proceed. It checks opponent and own inbounds, interrupted sessions, live play, quarter breaks and overtime tip-off.
+
+```sh
+RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/inbound-resume.cjs
+```
