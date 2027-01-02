@@ -11,7 +11,7 @@ class Element {
 }
 function get(id){if(!ids.has(id)){let e=new Element();ids.set(id,e);e.parentElement=new Element();}return ids.get(id)}
 globalThis.document={body:new Element('body'),head:new Element('head'),visibilityState:'visible',getElementById:get,querySelector:get,querySelectorAll:()=>[],createElement:x=>new Element(x),createElementNS:(_,x)=>new Element(x),createTextNode:x=>String(x),addEventListener:(n,f)=>handlers.set(n,f)};
-globalThis.window=globalThis;globalThis.addEventListener=()=>{};globalThis.Image=class{set src(v){this._src=v}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};globalThis.Option=class{constructor(t,v){this.textContent=t;this.value=v}};globalThis.location={reload(){},href:'http://localhost/'};globalThis.confirm=()=>true;
+globalThis.window=globalThis;globalThis.addEventListener=(n,f)=>handlers.set(n,f);globalThis.Image=class{set src(v){this._src=v}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};globalThis.Option=class{constructor(t,v){this.textContent=t;this.value=v}};globalThis.location={reload(){},href:'http://localhost/'};globalThis.confirm=()=>true;
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
 const path=process.cwd()+'/src/game.js';
 const code=fs.readFileSync(path,'utf8');
@@ -72,6 +72,39 @@ export function runTests(){
  inbound=null;givePossession('home',home[0]);manualPause();
  manualPausePanel.children.at(-1).onclick();assert.equal(actionPanel.style.display,'flex');
  running=false;result.push('live play Resume enables actions');
+ // Interrupted live replays must not silently resume play when the clip finishes.
+ const savedRAF=globalThis.requestAnimationFrame;let nextReplayFrame;
+ globalThis.requestAnimationFrame=f=>{nextReplayFrame=f;return 1;};
+ try{
+  for(const [side,mode] of [['away','expiry'],['home','skip'],['away','pagehide'],['home','ordinary'],[null,'postgame']]){
+   running=side!==null;paused=false;quarterBreak=false;
+   if(side)beginInbound(side,side==='home'?58:902,270,true);
+   else inbound=null;
+   replayOffer={label:'HIGHLIGHT DUNK',frames:[document.createElement('canvas'),document.createElement('canvas')],scores:[null,null]};
+   playHighlightReplay();assert.ok(replayPanel);assert.equal(paused,true);
+   const before={remaining,elapsed,timeoutsRemaining,ballX:ball.x,ballY:ball.y,stamina:home[0].stats.stamina};
+   if(mode!=='ordinary'){
+    document.visibilityState='hidden';globalThis.testVisibility();
+    if(mode==='pagehide')globalThis.testPageHide();
+    document.visibilityState='visible';
+   }
+   if(mode==='expiry'||mode==='pagehide')nextReplayFrame(performance.now()+10000);
+   else replayPanel.children.at(-1).onclick();
+   assert.equal(replayPanel,null);
+   if(!side||mode==='ordinary'){assert.equal(paused,false);assert.equal(manualPausePanel,null);continue;}
+   assert.equal(paused,true,'interrupted replay must keep live play paused');
+   assert.ok(manualPausePanel,'interrupted replay requires Resume');
+   assert.equal(manualPausePanel.children[0].textContent,'GAME INTERRUPTED · PAUSED');
+   assert.equal(actionPanel.style.display,'none');
+   update(.04);
+   assert.deepEqual({remaining,elapsed,timeoutsRemaining,ballX:ball.x,ballY:ball.y,stamina:home[0].stats.stamina},before);
+   manualPausePanel.children.at(-1).onclick();
+   assert.equal(paused,false);assert.equal(inbound.side,side);
+   assert.equal(actionPanel.style.display==='flex',side==='home');
+  }
+ }finally{globalThis.requestAnimationFrame=savedRAF;}
+ running=false;result.push('interrupted replay expiry/skip/pagehide and normal/postgame replay');
+
  seasonState.phase='complete';homeTeam.roster=homeTeam.roster.slice(0,3);if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG')))throw Error('emergency roster failed');if(homeTeam.roster.length!==5||home.filter(p=>playerProfileOverall(p.stats)===40&&playerSalary(p.name)===0).length!==2)throw Error('emergency rating or count');result.push('emergency minimum roster');
  if(!ensureEmergencyRoster(Array(emergencyRosterPlan().needed).fill('PG'))||homeTeam.roster.length!==5)throw Error('duplicate emergency players');result.push('emergency idempotence');
  return result;
@@ -79,6 +112,7 @@ export function runTests(){
 `;
 const temp=path.replace('game.js','game.test-temp.mjs');fs.writeFileSync(temp,code+hook);
 globalThis.testVisibility=()=>handlers.get('visibilitychange')?.();
+globalThis.testPageHide=()=>handlers.get('pagehide')?.();
 try{
  const m=await import('file://'+temp);
  assert.equal(m.emergencyReplacementCount(['a','b','c'],new Map()),2);

@@ -1671,7 +1671,7 @@ function playMusicTone(frequency,duration=.19,level=.09,wave='square'){const now
 function startMusic(){if(gameSettings.musicVolume<=0||musicTimer!==null||!ensureAudio())return;const melody=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,987.77,880,783.99,659.25,587.33];musicStep=0;musicTimer=setInterval(()=>{if(!running||paused||gameSettings.musicVolume<=0)return;const note=melody[musicStep%melody.length];playMusicTone(note,.2,.075,'square');if(musicStep%4===0)playMusicTone([130.81,146.83,164.81,146.83][Math.floor(musicStep/4)%4],.32,.11,'triangle');musicStep++;},250);}
 function stopMusic(){if(musicTimer!==null){clearInterval(musicTimer);musicTimer=null;}}
 
-let winningReplay=null,recentReplayFrames=[],replayOffer=null,replayLastSample=-Infinity,replayPanel=null,crowdSource=null,crowdGain=null,crowdLastUpdate=-Infinity,crowdSurgeUntil=0,crowdFanLevel=.65,crowdHome=true,crowdPlayoff=false;
+let winningReplay=null,recentReplayFrames=[],replayOffer=null,replayLastSample=-Infinity,replayPanel=null,replayInterrupted=false,crowdSource=null,crowdGain=null,crowdLastUpdate=-Infinity,crowdSurgeUntil=0,crowdFanLevel=.65,crowdHome=true,crowdPlayoff=false;
 function shotQualityLabel(accuracy){return accuracy>=.8?'EXCELLENT SHOT':accuracy>=.6?'GOOD SHOT':accuracy>=.4?'FAIR SHOT':'POOR SHOT';}
 function showMoment(id,message,duration=1500){
  document.getElementById(id)?.remove();
@@ -1732,13 +1732,18 @@ function replayPlayback(clip,elapsed){
 function replayScoreText(clip,index){const score=clip.scores?.[index];return score?score.homeName+' '+score.home+' — '+score.away+' '+score.awayName+(score.period&&score.clock?' · '+score.period+' '+score.clock:''):'SCORE UNAVAILABLE';}
 function playHighlightReplay(){
  if(!replayAvailable(running,paused,inbound,replayOffer)||replayPanel||practiceMode)return;
- const clip=replayOffer;replayOffer=null;const previousPause=paused;paused=true;
+ const clip=replayOffer;replayOffer=null;const previousPause=paused;paused=true;replayInterrupted=false;
  const panel=document.createElement('section');replayPanel=panel;panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#101827ed;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:8px;box-sizing:border-box;text-align:center;color:#fff4d9;font:bold 16px monospace';
  const title=document.createElement('strong');title.textContent='INSTANT REPLAY · '+clip.label;
  const scoreline=document.createElement('div');scoreline.className='replay-scoreboard';scoreline.textContent=replayScoreText(clip,0);scoreline.style.cssText='font:bold 15px monospace;color:#ffe29a;white-space:nowrap';
  const screen=document.createElement('canvas');screen.width=320;screen.height=180;screen.style.cssText='width:min(94vw,720px,calc((100vh - 134px)*1.77778));width:min(94vw,720px,calc((100dvh - 134px)*1.77778));height:auto;aspect-ratio:16/9;flex:none;image-rendering:pixelated';
  const g=screen.getContext('2d');const close=document.createElement('button');close.textContent='CLOSE REPLAY';close.setAttribute('aria-label','Skip replay immediately');close.style.cssText='min-height:44px;padding:0 14px;flex:none;';let raf=0;
- function finish(){cancelAnimationFrame(raf);panel.remove();replayPanel=null;paused=previousPause;}
+ function finish(){
+  if(replayPanel!==panel)return;
+  cancelAnimationFrame(raf);panel.remove();replayPanel=null;paused=previousPause;
+  // A replay pauses live play already; honor interruption once the replay closes.
+  const interrupted=replayInterrupted;replayInterrupted=false;if(interrupted)manualPause(true);
+ }
  close.onclick=finish;panel.append(title,scoreline,screen,close);document.body.appendChild(panel);
  const start=performance.now();function frame(t){const playback=replayPlayback(clip,t-start);g.drawImage(clip.frames[playback.index],0,0);scoreline.textContent=replayScoreText(clip,playback.index);if(!playback.done)raf=requestAnimationFrame(frame);else finish();}g.drawImage(clip.frames[0],0,0);raf=requestAnimationFrame(frame);
 }
@@ -2449,6 +2454,7 @@ function showCareerSaveWarning(error){
 }
 let manualPausePanel=null,loadedQuarterCheckpoint=null;
 function manualPause(interrupted=false){
+ if(interrupted===true&&running&&replayPanel){replayInterrupted=true;return;}
  if(!running||paused||manualPausePanel)return;
  paused=true;controls.reset();controls.setActionsVisible(false);
  const panel=document.createElement('section');manualPausePanel=panel;panel.style.cssText='position:fixed;inset:0;z-index:99998;background:#101827e8;color:white;display:grid;place-content:center;gap:16px;text-align:center';

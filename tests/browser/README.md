@@ -31,3 +31,9 @@ The inbound Resume regression uses a disposable game and the actual controls and
 ```sh
 RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/inbound-resume.cjs
 ```
+
+The replay interruption regression seeds earned dunk highlights through the scoring handler, opens the actual replay via mouse/touch, simulates visibility/pagehide notifications and switches tabs. It checks both inbound sides, replay expiry and Skip, frozen clock/ball until Resume, no timeout or stamina change, ordinary Skip and postgame replay. The headless shell does not emit native visibility events when switching tabs, so lifecycle notifications are explicitly dispatched; verify actual app switching on physical iOS separately.
+
+```sh
+RETRO_REPO="$PWD" NODE_PATH=/path/to/disposable/node_modules node tests/browser/replay-interrupt.cjs
+```
